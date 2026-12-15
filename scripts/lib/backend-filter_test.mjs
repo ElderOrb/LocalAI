@@ -109,6 +109,7 @@ const includesWindows = [
   { backend: "localai-proxy", lang: "go", "tag-suffix": "-windows-amd64-localai-proxy" },
   { backend: "cloud-proxy", lang: "go", "tag-suffix": "-windows-amd64-cloud-proxy" },
   { backend: "faster-whisper", lang: "python", "tag-suffix": "-windows-amd64-faster-whisper" },
+  { backend: "transformers", lang: "python", "tag-suffix": "-windows-amd64-transformers" },
 ];
 
 const run = (changedFiles, previousMatrix) =>
@@ -499,6 +500,17 @@ test("faster-whisper resolves to backend/python on Windows", () => {
   );
 });
 
+test("transformers resolves to backend/python on Windows", () => {
+  assert.equal(
+    inferBackendPathWindows({
+      backend: "transformers",
+      lang: "python",
+      "tag-suffix": "-windows-amd64-transformers",
+    }),
+    "backend/python/transformers/"
+  );
+});
+
 test("a Python backend source change triggers only its Windows build", () => {
   const { filteredWindows, changedBackends } = run([
     "backend/python/faster-whisper/backend.py",
@@ -511,7 +523,7 @@ test("a Python backend source change triggers only its Windows build", () => {
 test("the shared Python runtime rebuilds the Python Windows entries", () => {
   const { filteredWindows } = run(["backend/python/common/libbackend.ps1"]);
 
-  assert.deepEqual(names(filteredWindows), ["faster-whisper"]);
+  assert.deepEqual(names(filteredWindows), ["faster-whisper", "transformers"]);
 });
 
 test("the Windows Python build script rebuilds the Python Windows entries", () => {
@@ -521,7 +533,7 @@ test("the Windows Python build script rebuilds the Python Windows entries", () =
 
   assert.deepEqual(filtered, []);
   assert.deepEqual(filteredDarwin, []);
-  assert.deepEqual(names(filteredWindows), ["faster-whisper"]);
+  assert.deepEqual(names(filteredWindows), ["faster-whisper", "transformers"]);
 });
 
 test("editing the Windows matrix entry rebuilds it", () => {
