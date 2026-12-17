@@ -47,7 +47,7 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
     return (
       <div className="ao-agent ao-agent--empty" data-testid="delegation-agent-block">
         {select}
-        {several && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setup.removeAgent(row.key)} data-testid="delegation-remove-agent">{t('delegation.removeAgent')}</Button>}
+        {(several || row.extra) && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setup.removeAgent(row.key)} data-testid="delegation-remove-agent">{t('delegation.removeAgent')}</Button>}
       </div>
     )
   }
@@ -60,7 +60,7 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
       <div className="ao-agent__head">
         <span className="ao-avatar" aria-hidden="true">{monogram(name)}</span>
         <div className="ao-agent__who">
-          <h4 className="ao-agent__name">{name}{main && <Tag tone="accent" testId="delegation-role">{title(main)}</Tag>}</h4>
+          <h4 className="ao-agent__name">{name}{main && <Tag tone="accent" testId="delegation-role">{title(main)}</Tag>}{main && <Tag testId="default-chip" aria-describedby="ao-setup-default-agents">{t('setup.defaultChip')}</Tag>}</h4>
           <span className="ao-note">{(main && keyWords(main, 'description', i18n.language)) || (declared.length ? (main ? '' : t('setup.noRole')) : label)}</span>
         </div>
         <div className="ao-agent__acts">

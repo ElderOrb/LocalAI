@@ -75,7 +75,8 @@ var _ = Describe("the delegation routes", func() {
 					return asks(false, contract.InboxPostOp)
 				case "helper":
 					return DelegationAsks{Ops: []string{contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.AgentRunOp, contract.AgentResultOp},
-						SeveralAgents: true, Delegation: helperDeclares}, true, nil
+						SeveralAgents: true, Delegation: helperDeclares,
+						Resource: &DelegationNounView{Noun: "bed", NounPlural: "beds", Nouns: map[string]contract.ResourceText{"de": {Noun: "Beet", NounPlural: "Beete"}}}}, true, nil
 				}
 				return DelegationAsks{}, false, nil
 			},
@@ -313,6 +314,29 @@ var _ = Describe("the delegation routes", func() {
 		`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]},` +
 		`{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}}]}`
 
+	It("reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one", func() {
+		var kept, fresh int
+		inner := deps.AgentTools
+		deps.AgentTools = func(ctx context.Context, o, ag string) (AgentToolChoices, error) {
+			fresh++
+			return inner(ctx, o, ag)
+		}
+		deps.AgentToolsRead = func(ctx context.Context, o, ag string) (AgentToolChoices, error) {
+			kept++
+			return inner(ctx, o, ag)
+		}
+		build()
+		code, _, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		Expect(fresh).To(BeNumerically(">", 0), "a choice is checked against a list built now")
+		fresh, kept = 0, 0
+		code, out, body := req(http.MethodGet, "runner", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents).To(HaveLen(2))
+		Expect(kept).To(BeNumerically(">=", 2), "each delegated agent, and the list the person picks from")
+		Expect(fresh).To(BeZero())
+	})
+
 	It("keeps an agent the caller did not review waiting when they save another", func() {
 		code, _, body := req(http.MethodPut, "runner", two)
 		Expect(code).To(Equal(200), body)
@@ -420,6 +444,48 @@ var _ = Describe("the delegation routes", func() {
 		Entry("an unknown field in an agent", 400, `{"delegatedAgents":[{"agent":"ag2","owner":"bob"}]}`),
 		Entry("too many agents", 400, `{"delegatedAgents":[`+strings.Repeat(`{"agent":"ag2"},`, contract.MaxDelegatedAgents)+`{"agent":"ag2"}]}`),
 	)
+
+	Describe("agents without a role, for an add-on that declares roles", func() {
+		const (
+			other  = `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"],"roles":[]}`
+			worker = `{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"},"roles":["worker"]}`
+		)
+
+		It("stores them after the agents that hold a role, with their own tools, and gives them none", func() {
+			code, out, body := req(http.MethodPut, "helper", `{"delegatedAgents":[`+other+`,`+worker+`]}`)
+			Expect(code).To(Equal(200), body)
+			Expect(out.DelegatedAgents).To(Equal([]DelegatedAgentState{
+				{Agent: "ag2", Roles: []string{"worker"}, AgentTools: []string{"write_file"}, ToolsChanged: []string{}},
+				{Agent: "ag1", Roles: []string{}, AgentTools: []string{"web_search"}, ToolsChanged: []string{}},
+			}))
+			Expect(out.Agent).To(Equal("ag2"), "a client of one agent reads an agent with a role")
+			d, _, _ := store.Get(context.Background(), owner, "helper")
+			Expect(d.Agents()[1].Roles).To(BeEmpty())
+			_, ok := d.AgentWithRole("checker")
+			Expect(ok).To(BeFalse())
+		})
+
+		It("keeps them without a role when a save leaves the roles out", func() {
+			code, _, body := req(http.MethodPut, "helper", `{"delegatedAgents":[`+other+`,`+worker+`]}`)
+			Expect(code).To(Equal(200), body)
+			code, out, body := req(http.MethodPut, "helper", `{"delegatedAgents":[`+
+				`{"agent":"ag1","agentActs":["act.spend"]},{"agent":"ag2"}]}`)
+			Expect(code).To(Equal(200), body)
+			Expect(out.DelegatedAgents).To(HaveLen(2))
+			Expect(out.DelegatedAgents[0].Agent).To(Equal("ag2"))
+			Expect(out.DelegatedAgents[0].Roles).To(Equal([]string{"worker"}))
+			Expect(out.DelegatedAgents[1].Roles).To(BeEmpty())
+		})
+
+		It("keeps an agent whose every role is taken away", func() {
+			code, _, body := req(http.MethodPut, "helper", `{"delegatedAgents":[`+worker+`]}`)
+			Expect(code).To(Equal(200), body)
+			code, out, body := req(http.MethodPut, "helper", `{"delegatedAgents":[{"agent":"ag2","roles":[]}]}`)
+			Expect(code).To(Equal(200), body)
+			Expect(out.DelegatedAgents).To(HaveLen(1))
+			Expect(out.DelegatedAgents[0].Roles).To(BeEmpty())
+		})
+	})
 
 	It("gives an add-on built before several agents only one", func() {
 		code, out, body := req(http.MethodPut, "oldrunner", `{"agent":"ag2"}`)
@@ -544,6 +610,24 @@ var _ = Describe("the delegation routes", func() {
 		Expect(code).To(Equal(400), body)
 		_, found, _ = store.Get(ctx, owner, "runner")
 		Expect(found).To(BeFalse())
+	})
+
+	It("gives the word the add-on declares for its resources", func() {
+		code, out, body := req(http.MethodGet, "helper", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.Resource).To(Equal(&DelegationNounView{Noun: "bed", NounPlural: "beds", Nouns: map[string]contract.ResourceText{"de": {Noun: "Beet", NounPlural: "Beete"}}}))
+		code, _, body = req(http.MethodGet, "notes", "")
+		Expect(code).To(Equal(200), body)
+		Expect(body).NotTo(ContainSubstring(`"resource"`))
+	})
+
+	It("reads that word from the manifest, and none from a manifest without one", func() {
+		texts := map[string]contract.ResourceText{"it": {Noun: "aiuola"}}
+		Expect(nounView(&contract.ResourceTools{Noun: "bed", NounPlural: "beds"}, texts)).To(Equal(&DelegationNounView{Noun: "bed", NounPlural: "beds", Nouns: texts}))
+		// Without a plural the noun stands for both.
+		Expect(nounView(&contract.ResourceTools{Noun: "bed"}, nil)).To(Equal(&DelegationNounView{Noun: "bed", NounPlural: "bed"}))
+		Expect(nounView(&contract.ResourceTools{}, texts)).To(BeNil())
+		Expect(nounView(nil, texts)).To(BeNil())
 	})
 
 	It("shows the purposes and roles the add-on declares, and reads a single connection as one for every purpose", func() {

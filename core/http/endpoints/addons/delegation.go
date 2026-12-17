@@ -125,6 +125,8 @@ type DelegationResponse struct {
 	// (capabilities.delegation). Empty when it declares none.
 	Purposes []DelegationKeyView `json:"purposes"`
 	Roles    []DelegationKeyView `json:"roles"`
+	// Resource is the add-on's word for its resources, when it declares one.
+	Resource *DelegationNounView `json:"resource,omitempty"`
 	// InboxRemindersOnly says that the inbox shown here was chosen for
 	// reminders only and that the add-on now asks for an operation that would
 	// use it. It does not use it until the person saves again.
@@ -287,6 +289,8 @@ type DelegationAsks struct {
 	// Delegation is what the manifest declares in capabilities.delegation:
 	// the suggested agent setup, the agent roles and the notify purposes.
 	Delegation *contract.DelegationCapability
+	// Resource is the add-on's word for its resources; nil when it has none.
+	Resource *DelegationNounView
 	// Reminders says that the host reminds people of what the add-on reports.
 	// A person then chooses the inbox, connections and purposes for it; it
 	// grants the add-on no operation.
@@ -315,6 +319,10 @@ type DelegationDeps struct {
 	// AgentTools lists the tools that a run of the owner's agent can be
 	// given. ErrNoAgent means the agent is not the owner's.
 	AgentTools func(ctx context.Context, owner, agent string) (AgentToolChoices, error)
+	// AgentToolsRead is AgentTools for a read that only shows the state of a
+	// delegation and may be a few seconds old. Nil: AgentTools is used.
+	// A read that stores the person's choice must use AgentTools.
+	AgentToolsRead func(ctx context.Context, owner, agent string) (AgentToolChoices, error)
 	// AgentToolsWith is AgentTools for the agent as it would be after changes
 	// that are not saved. It writes nothing. Nil when the owner cannot set an
 	// agent up.
@@ -339,7 +347,7 @@ func GatewayDelegationAsks(gw *gateway.Gateway) func(ctx context.Context, a cont
 		}
 		for _, app := range list.Apps {
 			if app.ID == addonID {
-				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation, Reminders: app.Reminders}, true, nil
+				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation, Resource: nounView(app.Resources, app.ResourceTexts), Reminders: app.Reminders}, true, nil
 			}
 		}
 		return none, false, nil
@@ -394,6 +402,14 @@ func (r *DelegationResponse) first() {
 	r.AgentTools, r.ToolsChanged, r.Reconfirm, r.AgentGone = f.AgentTools, f.ToolsChanged, f.Reconfirm, f.AgentGone
 }
 
+// agentToolsRead is the read of the tools of an agent for what the page shows.
+func (d DelegationDeps) agentToolsRead() func(ctx context.Context, owner, agent string) (AgentToolChoices, error) {
+	if d.AgentToolsRead != nil {
+		return d.AgentToolsRead
+	}
+	return d.AgentTools
+}
+
 // delegatedAgentState reads one delegated agent against the agent as it is
 // now: an allowed tool that changed is off until the caller allows it again.
 func delegatedAgentState(ctx context.Context, deps DelegationDeps, owner string, ag delegations.DelegatedAgent, own []DelegationAgentOption, roles []string) DelegatedAgentState {
@@ -402,7 +418,7 @@ func delegatedAgentState(ctx context.Context, deps DelegationDeps, owner string,
 		st.AgentGone = true
 		return st
 	}
-	now, err := deps.AgentTools(ctx, owner, ag.Agent)
+	now, err := deps.agentToolsRead()(ctx, owner, ag.Agent)
 	if err != nil && !errors.Is(err, ErrNoAgent) {
 		// One agent that cannot be read does not take the page away: the
 		// person still sees the others, changes them and can stop.
@@ -454,7 +470,7 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 		Agent: d.Agent, AgentTools: []string{}, ToolsChanged: []string{}, Agents: []DelegationAgentOption{}, ToolChoices: []DelegationToolOption{}, ToolActs: []string{},
 		DelegatedAgents: []DelegatedAgentState{}, ToolNamesShown: d.ToolNamesShown(), SeveralAgents: asked.SeveralAgents,
 		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed(), InboxRemindersOnly: inboxWidens, ConnectionsRemindersOnly: connectionsWiden,
-		Connections: connectionViews(d, asked.Delegation.PurposeIDs()), Purposes: purposeViews(asked.Delegation), Roles: roleViews(asked.Delegation)}
+		Connections: connectionViews(d, asked.Delegation.PurposeIDs()), Purposes: purposeViews(asked.Delegation), Roles: roleViews(asked.Delegation), Resource: asked.Resource}
 	roles := asked.Delegation.RoleIDs()
 	if !asksForAgents(asks) || deps.Agents == nil || deps.AgentTools == nil {
 		for _, ag := range d.Agents() {
@@ -485,7 +501,9 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 		pick = d.Agent
 	}
 	if pick != "" && slices.ContainsFunc(out.Agents, func(o DelegationAgentOption) bool { return o.ID == pick }) {
-		read := deps.AgentTools
+		// What the person is shown may be a few seconds old: the choice they
+		// save is checked against a list built then (checkAgentChoice).
+		read := deps.agentToolsRead()
 		if changes := previewChanges(c, id); len(changes) > 0 {
 			// The tools the agent would have: only for changes that a setup
 			// may apply now, so a preview shows nothing an apply could not.
@@ -723,6 +741,9 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 				ag.Roles = w.Roles
 				chosen = append(chosen, ag)
 			}
+			slices.SortStableFunc(chosen, func(a, b delegations.DelegatedAgent) int {
+				return delegations.CompareRoleHolders(a.Roles, b.Roles)
+			})
 		}
 		if req.ToolCalls && (!slices.Contains(asks.Ops, contract.ToolCallOp) || len(chosen) == 0) {
 			return failure(c, 400, "Direct tool calls need an add-on that asks for them and an agent")
