@@ -25,7 +25,8 @@ func readBackendFile(name string) string {
 
 // A later patch can include an earlier switch in unchanged context.
 func addedEnvReads(patch string) []string {
-	re := regexp.MustCompile(`getenv\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
+	// getenv, or a helper that takes the name and calls getenv
+	re := regexp.MustCompile(`\w+\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
 	var names []string
 	for line := range strings.SplitSeq(patch, "\n") {
 		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") {
@@ -40,9 +41,11 @@ func addedEnvReads(patch string) []string {
 // notSwitches are LLAMA_LOCALAI variables that have no model option or
 // editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
+	"LLAMA_LOCALAI_GLUE_TRACE":               "prints a count of the glue fusions that ran, for debugging and tests",
 	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
 	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
-	"LLAMA_LOCALAI_DFLASH_TAP":               "which tensor of a Qwen4 layer a DFlash2 drafter reads (mix: the attention pre-mix, the default; mean: the stream mean as upstream), for A/B tests and to go back",
+	"LLAMA_LOCALAI_DFLASH_TAP":               "keeps the layer input for a Qwen4 DFlash2 drafter that has no target_feature_tap key (0136), for A/B tests and to go back",
+	"LLAMA_LOCALAI_MIXED_CPU_PIN":            "restores the upstream pin of the mixed-batch embedding path to the CPU (0137), for A/B tests and to go back",
 	"LLAMA_LOCALAI_RAM_MIB":                  "overrides the RAM budget of disk streaming, to test a model that does not fit",
 	"LLAMA_LOCALAI_STREAM_MADV":              "turns off the mapping advice of disk streaming, for A/B tests",
 	"LLAMA_LOCALAI_EXPERT_READAHEAD":         "turns off the expert read-ahead of disk streaming, for A/B tests",
@@ -55,6 +58,11 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST":  "whether fit_stream lets the prompt ubatch take up to 1 GiB of the device tier before it lowers the ubatch (auto: on Apple silicon), for A/B tests",
 	"LLAMA_LOCALAI_MOE_PREFETCH_MIB":         "the memory of the read-ahead slots of MoE streaming, which fit_stream takes from the device tier, for tuning",
 	"LLAMA_LOCALAI_MOE_PREFETCH_THREADS":     "the number of read-ahead threads of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_DISK_ASYNC_READ":          "backend-only switch of 0100 (0 reads the disk prompt cache on the server loop again); there is no model option",
+	"LLAMA_LOCALAI_HC_POST":                  "backend-only A/B switch of 0116 (the gated residual update with the norm of the next mix); unset follows localai_hc_norm (0097)",
+	"LLAMA_LOCALAI_HC_GATE":                  "backend-only A/B switch of 0117 (the gate of a mix computed inside the DSV4_HC_PRE); unset follows localai_hc_norm (0097)",
+	"LLAMA_LOCALAI_SKIP_PREFETCH":            "backend-only A/B switch of 0118 (the read-ahead hints of a per-layer embedding table that is in memory); 0 always issues the hints",
+	"LLAMA_LOCALAI_INT8_DENSE_FIRST":         "the first block of the int8 dense projections of 0122 (default 8), for tests and tuning",
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
 }
 
@@ -93,6 +101,11 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_gdn_mma":              "LLAMA_LOCALAI_GDN_MMA",
 			"localai_ssm_conv_prefill":     "LLAMA_LOCALAI_SSM_CONV_PREFILL",
 			"localai_direct_pack":          "LLAMA_LOCALAI_DIRECT_PACK",
+			"localai_expert_pf":            "LLAMA_LOCALAI_EXPERT_PF",
+			"localai_moe_groups":           "LLAMA_LOCALAI_MOE_GROUPS",
+			"localai_int8_dense":           "LLAMA_LOCALAI_INT8_DENSE",
+			"localai_glue":                 "LLAMA_LOCALAI_GLUE",
+			"localai_gdn_ninfer":           "LLAMA_LOCALAI_GDN_NINFER",
 		}))
 	})
 
@@ -159,7 +172,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {
@@ -178,7 +191,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		}
 		for _, s := range lc.PatchSwitches {
 			src := readBackendFile(filepath.Join("patches", s.Patch))
-			Expect(src).To(ContainSubstring(fmt.Sprintf(`getenv("%s")`, s.Env)), s.Patch)
+			// The patch reads the variable with getenv, or hands its name to a small helper that does.
+			Expect(src).To(MatchRegexp(fmt.Sprintf(`\w+\("%s"\)`, s.Env)), s.Patch)
 			row, ok := rows[s.Patch]
 			Expect(ok).To(BeTrue(), "PATCHES.md has no row for %s", s.Patch)
 			// A patch that is on by default runs unless the variable is "0";

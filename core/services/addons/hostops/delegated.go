@@ -60,7 +60,7 @@ type NotifyBinding struct {
 // NoNotifyChatText is the refusal of a connection that has no chat for
 // notifications and no single chat that the host can take. It says where the
 // person fixes it.
-const NoNotifyChatText = "the chosen connection has no chat for notifications: the person opens the connection and sets \"Send my reminders and run results to\", or pairs their own chat"
+const NoNotifyChatText = "the chosen connection has no chat for notifications: the person opens the connection and sets \"Send my reminders and notices to\", or pairs their own chat"
 
 // NotifyPost is one message to send.
 type NotifyPost struct {
@@ -362,9 +362,6 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 			if !ok {
 				continue
 			}
-			if view.Agent == nil {
-				view.Agent = &contract.DelegationAgent{Name: name, Tools: len(a.Tools)}
-			}
 			ref := contract.DelegationAgentRef{ID: a.Agent, Name: name}
 			if lim, ok := h.Agents.(AgentLimiter); ok {
 				// The limit the owner set on the agent; absent when none.
@@ -392,6 +389,13 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 				ref.Roles = roles
 			}
 			view.Agents = append(view.Agents, ref)
+		}
+		slices.SortStableFunc(view.Agents, func(a, b contract.DelegationAgentRef) int {
+			return delegations.CompareRoleHolders(a.Roles, b.Roles)
+		})
+		if len(view.Agents) > 0 {
+			first, _ := d.AgentByID(view.Agents[0].ID)
+			view.Agent = &contract.DelegationAgent{Name: view.Agents[0].Name, Tools: len(first.Tools)}
 		}
 		h.addTools(ctx, d, view.Agents)
 	}

@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, Callout, EmptyState, LoadError, SkeletonRows, Switch, Tag } from '../../ui'
 import { MAX_AGENTS } from '../../../addons/delegationCalls'
-import { agentName, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
+import { agentName, canAddOther, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
 import AgentCard from './AgentCard'
 import ConnectionsSection from './ConnectionsSection'
+import ResourceNote from './ResourceNote'
 import Attention from './SetupNotices'
 
 // "Your setup": what the person lets the add-on use for them. Only what it
@@ -39,7 +40,8 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
   const models = draft.model && !setup.models.includes(draft.model) ? [draft.model, ...setup.models] : setup.models
   const card = (row, i) => <AgentCard key={row.key} app={app} setup={setup} row={row} number={i + 1} onTools={onTools} onNavigate={onNavigate} />
   // With roles the cards follow the roles the add-on declares: one card for an
-  // agent that has several, and an empty one for a role nobody has.
+  // agent that has several, and an empty one for a role nobody has. The agents
+  // that hold none come after, in a part of their own.
   const byRole = () => {
     const empty = emptyRoles(roles, rows)
     const seen = new Set()
@@ -49,8 +51,23 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
       if (!row) out.push(<EmptyRole key={`role-${role.id}`} role={role} required={role.required} setup={setup} />)
       else if (!seen.has(row.key)) { seen.add(row.key); out.push(card(row, out.length)) }
     }
-    for (const row of rows.filter(r => r.agent && !seen.has(r.key))) out.push(card(row, out.length))
-    return <div className="ao-agents" data-testid="delegation-roles" data-empty={empty.length}>{out}</div>
+    // An open choice of an other agent has no agent yet; the row that stands
+    // in while nothing is chosen is not one.
+    const others = rows.filter(r => !r.roles.length && (r.agent || r.extra))
+    const canAdd = canAddOther(view, rows)
+    return (
+      <>
+        <div className="ao-agents" data-testid="delegation-roles" data-empty={empty.length}>{out}</div>
+        {(others.length > 0 || canAdd) && (
+          <div className="ao-others" role="group" aria-labelledby="ao-setup-others" data-testid="delegation-others">
+            <h4 id="ao-setup-others" className="ao-others__title">{t('setup.others')}</h4>
+            <p className="ao-note">{t('setup.othersNote')}</p>
+            {others.length > 0 && <div className="ao-agents">{others.map((r, i) => card(r, out.length + i))}</div>}
+            {canAdd && <div><Button size="sm" icon="plus" disabled={busy} onClick={setup.addOther} data-testid="delegation-add-other">{t('setup.addOther')}</Button></div>}
+          </div>
+        )}
+      </>
+    )
   }
   const panelButton = (variant) => (
     <Button
@@ -81,6 +98,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
             <div>
               <h3 id="ao-setup-agents" className="ao-box__title">{t('setup.agents')}</h3>
               <p className="ao-note">{t(asks.run ? 'delegation.agentNote' : 'setup.agentsRead')}</p>
+              {roles.length > 0 && <ResourceNote resource={view.resource} plain="setup.rolesDefault" named="setup.rolesDefaultNoun" id="ao-setup-default-agents" testId="delegation-roles-default" />}
               {roles.length > 0 && <p className="ao-note">{t('setup.rolesNote')}</p>}
             </div>
             {agents.length > 0 && panelButton('primary')}

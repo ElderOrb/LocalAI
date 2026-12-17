@@ -11,7 +11,7 @@
 //   - connections and roles are sent only as the person chose them.
 
 import { channelChoices } from '../utils/channelChoices.js'
-import { allowedTools, toolOptions } from './delegationCalls.js'
+import { allowedTools, MAX_AGENTS, toolOptions } from './delegationCalls.js'
 
 export const keptAgents = (view) => (view?.delegatedAgents || []).filter(a => !a.agentGone)
 
@@ -26,6 +26,16 @@ export function keyWords(key, field, language = '') {
   return by[language] || by[String(language).split('-')[0]] || key?.[field] || ''
 }
 
+// The add-on's word for its resources in the language of the page, else in
+// English; lang then says so, for a screen reader. Null without a word.
+export function resourceNoun(resource, language = '') {
+  if (!resource?.noun) return null
+  const primary = String(language).split('-')[0]
+  const own = resource.nouns?.[language] || resource.nouns?.[primary]
+  if (own?.noun) return { noun: own.noun, plural: own.nounPlural || own.noun }
+  return { noun: resource.noun, plural: resource.nounPlural || resource.noun, lang: primary === 'en' ? undefined : 'en' }
+}
+
 export const hasDestinations = view => Boolean(view?.notificationDestinations && view.purposes?.length && view.asks?.includes('connector.notify'))
 
 // The host already filtered this list by ownership, capability and approval.
@@ -38,6 +48,29 @@ export function missingDefaults(view, connections) {
     return c.default && b?.enabled && !b.unavailable && b.notifyChat
   })
   return view.purposes.filter(p => !active.some(c => c.every || c.purposes.includes(p.id)))
+}
+
+// A choice that makes its connection one the add-on sends to by default: the
+// add-on sends messages, the choice is not set aside for explicit ones and it
+// takes something.
+const defaultChoice = (view, c) => Boolean(view?.asks?.includes('connector.notify')
+  && c.default !== false && (!view.purposes?.length || c.every || c.purposes.length))
+
+// Whether a message with no destination of its own can go to it now.
+export function sendsByDefault(view, c) {
+  const b = view?.bindings?.find(x => x.id === c.binding)
+  return defaultChoice(view, c) && Boolean(b?.enabled && !b.unavailable && b.notifyChat)
+}
+
+// The connections that the draft makes a default, or a default for more than
+// before: chats that get messages on Save which they do not get now.
+export function newDefaults(view, connections) {
+  const stored = storedConnections(view)
+  return connections.filter(c => {
+    if (!sendsByDefault(view, c)) return false
+    const old = stored.find(o => o.binding === c.binding)
+    return !old || !defaultChoice(view, old) || (!old.every && Boolean(c.every || c.purposes.some(p => !old.purposes.includes(p))))
+  })
 }
 
 export function destinationFields(view, grant) {
@@ -65,12 +98,18 @@ const connectionKey = c => JSON.stringify([c.binding, purposeKey(c), destination
 export const sameConnections = (a, b) => a.length === b.length && a.every((c, i) => connectionKey(c) === connectionKey(b[i]))
 
 // The draft of what the server holds: one row per kept agent with its tools
-// and roles.
+// and roles. For an add-on that declares roles, an agent that holds none is one
+// of its "other" agents (extra), and stays chosen when a role it is given later
+// is taken away.
 export function draftOf(view, choices) {
+  const declared = (view?.roles || []).length > 0
   return {
     connections: storedConnections(view),
     model: view?.model || '',
-    agents: keptAgents(view).map(a => ({ agent: a.agent, agentTools: allowedTools(choices?.[a.agent]?.tools, a.agentTools), roles: [...(a.roles || [])] })),
+    agents: keptAgents(view).map(a => ({
+      agent: a.agent, agentTools: allowedTools(choices?.[a.agent]?.tools, a.agentTools), roles: [...(a.roles || [])],
+      ...(declared && !a.roles?.length ? { extra: true } : {}),
+    })),
     toolCalls: Boolean(view?.toolCalls),
     conversations: Boolean(view?.conversations),
     inbox: Boolean(view?.inbox),
@@ -160,8 +199,15 @@ export function draftCall(addonId, view, draft, choices, asks, keep = new Set())
 // Whether a connection of the draft still lacks what it is for.
 export const lacksPurpose = (view, connections) => Boolean(view?.purposes?.length) && connections.some(c => !c.every && !c.purposes.length)
 
+// Takes a role from a row. A row left with no role goes, unless the person
+// chose it as an other agent: it is then an other agent again.
+const without = (row, role) => {
+  const roles = (row.roles || []).filter(x => x !== role)
+  return roles.length || row.extra ? [{ ...row, roles }] : []
+}
+
 // A role is on one agent at most: giving it to `agent` takes it from the
-// others. A row that is left with no role it was only there for goes.
+// others.
 export function assignRole(rows, role, agent, makeRow) {
   const out = []
   let found = false
@@ -170,8 +216,7 @@ export function assignRole(rows, role, agent, makeRow) {
       found = true
       out.push({ ...r, roles: [...new Set([...(r.roles || []), role])] })
     } else if ((r.roles || []).includes(role)) {
-      const roles = r.roles.filter(x => x !== role)
-      if (roles.length) out.push({ ...r, roles })
+      out.push(...without(r, role))
     } else {
       out.push(r)
     }
@@ -179,6 +224,22 @@ export function assignRole(rows, role, agent, makeRow) {
   if (!found && agent) out.push({ ...makeRow(agent), roles: [role] })
   return out
 }
+
+export const takeRole = (rows, key, role) => rows.flatMap(r => (r.key === key ? without(r, role) : [r]))
+
+// Whether the person can allow one more agent that holds no role: an add-on
+// that declares roles and may use several agents, with an agent left to choose
+// and no choice still open.
+export function canAddOther(view, rows) {
+  const chosen = rows.filter(r => r.agent).length
+  return (view?.roles || []).length > 0 && Boolean(view.severalAgents)
+    && !rows.some(r => r.extra && !r.agent)
+    && chosen < MAX_AGENTS && (view.agents || []).length > chosen
+}
+
+// Adds the choice of an other agent. The empty row that stands in while nothing
+// is chosen has no place beside it.
+export const addOtherAgent = (rows, makeRow) => [...rows.filter(r => r.agent), { ...makeRow(), extra: true }]
 
 // The declared roles that no agent of the rows has.
 export const emptyRoles = (declared, rows) => (declared || []).filter(role => !rows.some(r => r.agent && (r.roles || []).includes(role.id)))
