@@ -6694,3 +6694,6 @@ includeWindows:
   - backend: "faster-whisper"
     tag-suffix: "-windows-amd64-faster-whisper"
     lang: "python"
+  - backend: "transformers"
+    tag-suffix: "-windows-amd64-transformers"
+    lang: "python"

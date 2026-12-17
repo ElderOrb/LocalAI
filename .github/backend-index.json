@@ -263,7 +263,7 @@
     },
     "transformers": {
       "path": "backend/python/transformers/",
-      "os": ["linux", "darwin"]
+      "os": ["linux", "darwin", "windows"]
     },
     "trellis2cpp": {
       "path": "backend/go/trellis2cpp/",
