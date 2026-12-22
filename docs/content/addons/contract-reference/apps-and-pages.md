@@ -210,8 +210,8 @@ the component names the manifest declares (slots, actions, renderers and
 | `resources` | The person's own resources of this add-on: `list`, `create`, `rename`, `remove`, `apply`, `operation`, `grants`, `setGrant`, `revokeGrant`, `searchUsers` and `selection.get/set/clear`. See [the resource calls of the SDK](#the-resource-calls-of-the-sdk). |
 | `notify` | `info`, `success`, `warning`, `error`. |
 | `markDirty(flag)`, `isDirty()` | Unsaved edits. The shell asks before it leaves or replaces the page. |
-| `layers` | `openDialog(spec)` and `openPanel(spec)`: the host draws the dialog or side panel and owns its focus, Escape and unmount. |
-| `delegation` | `openSetup({ role })` asks the host to show the person where they set this add-on up: its connections, its agents and their roles, and what it suggests for an agent. `role` is optional, one of the add-on's `agentRoles`. LocalAI draws its setup panel over the current page, when the add-on asks the person for something; a host without the panel opens the add-on's details. It resolves to `{opened, via}` (`via` is `panel`, `page` or `none`); a second ask within two seconds is `{opened: false, reason: 'too_soon'}`. `onSetupChanged(fn)` calls `fn`, with no argument, after the person changes the setup in the host; read `delegation.get` again. The add-on can only ask: it never ticks, applies or reads anything here. See [Agent setup, roles and purposes]({{% relref "/addons/contract-reference/host-operations#agent-setup-roles-and-purposes-feature-level-27" %}}). |
+| `layers` | `openDialog(spec)` and `openPanel(spec)`: the host draws the dialog or side panel and owns its focus, Escape and unmount. With `wide: true`, both are 720 px wide at most, and never wider than the screen. A host before this took `wide` for panels only and drew a narrow dialog. |
+| `delegation` | `openSetup({ role })` asks the host to show the person where they set this add-on up: its connections, its agents and their roles, and what it suggests for an agent. `role` is optional, one of the add-on's `agentRoles`. LocalAI draws its setup panel over the current page, when the add-on asks the person for something; a host without the panel opens the add-on's details. It resolves to `{opened, via}` (`via` is `panel`, `page` or `none`); a second ask within two seconds is `{opened: false, reason: 'too_soon'}`. `pickPlace({purposes, resourceId, current, multiple, inbox})` opens the host's place picker, for an add-on that asks for `connector.notify`. All options are optional: `purposes` and `resourceId` choose the suggestion, `current` (`{connectionId, destinationId}` or a list) selects the add-on's present choice, `multiple` allows several places and `inbox` offers LocalAI notifications. The host saves a grant only when the person confirms, and resolves to a list of `{connectionId, destinationId, name}` for `connector.notify`; it resolves to `null` when the person cancels, or when a picker is already open. A target of `current` that cannot be used now stays selected and is returned. If saving fails partway and the person leaves, the places already saved are returned. The picker does not remove grants. A host without the picker has no `pickPlace`: check `typeof sdk.delegation.pickPlace === 'function'` and keep your own UI. `onSetupChanged(fn)` calls `fn`, with no argument, after the person changes the setup in the host; read `delegation.get` again. The add-on can only ask: it never ticks, applies or reads anything here. See [Agent setup, roles and purposes]({{% relref "/addons/contract-reference/host-operations#agent-setup-roles-and-purposes-feature-level-27" %}}). |
 | `signal`, `onDispose(fn)` | The signal aborts when the add-on is withdrawn; disposers run once. |
 
 A chat action is `{id, label, icon, open(context)}`, where `id` must be one of
@@ -649,13 +649,30 @@ extension of the recorded name:
 | `png` `jpg` `jpeg` `gif` `webp` | Picture |
 | `mp4` `webm` | Video. Over 8 MiB, it loads when the person presses **Play**. |
 | `html` `htm` | A page in a locked frame, see below |
+| `pdf` | The pages, see below. Over 32 MiB, the `ArtifactCard`. |
 | `txt` `log` `md` `json` `csv` `yaml` `yml` `diff` `patch` `xml` | Text, the first 1 MiB |
 | Any other, `svg` included | The `ArtifactCard` |
 
-Under a picture, a video or a text file the viewer draws "Private to you" and
+Under a picture, a video, a text file or a PDF the viewer draws "Private to you" and
 **Download**, except for a [file that opens as a
 page](#files-that-open-as-a-page). A page has no **Download**. A host without the viewer has no
 `sdk.ui.ArtifactViewer`: show the name of the file instead.
+
+#### PDF files
+
+The viewer draws the pages of a PDF itself, with [pdf.js](https://mozilla.github.io/pdf.js/),
+on canvases in a scrolling area. It works the same on desktop and mobile
+browsers. It shows the first 500 pages. Nothing of the file runs: the scripts,
+links and forms of a PDF do nothing. You cannot select or search the text. A file
+with a password, or one that pdf.js cannot read, is not shown, and the person can
+download it.
+
+A host that draws PDF files sets `sdk.ui.artifactViewerPdf` to `true`. An older
+host shows the `ArtifactCard` for a PDF:
+
+```js
+const readable = sdk.ui.artifactViewerPdf === true
+```
 
 #### Files that open as a page
 

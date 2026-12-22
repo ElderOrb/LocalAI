@@ -7642,7 +7642,7 @@
     - deepseek
   files:
     - filename: ds4flash.gguf
-      sha256: d397f362c60cbc591d9de6a1c0c64b45b48c4912b96fb902ca1b042e8ee2e775
+      sha256: eacec8dd9ff922dc9fca5d03991bf005de3984a456dbe99928b3d9e950c78466
       uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
   overrides:
     backend: ds4
@@ -21249,6 +21249,46 @@
     - model: deepseek-v4-flash-q4-ssd
     - model: deepseek-v4-flash-q2-mtp
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: mistral-5-nano
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview), a Mixture-of-Experts
+    model with 95B parameters, 7B active, in Mistral's native tool syntax.
+    Only loadable via the ds4 backend, which runs upstream ds4-server. The
+    default variant keeps the experts in MXFP4, the format Mistral
+    ships (54.49 GiB), for a machine with 128 GB of memory. The
+    mxfp4-q2_k variant converts only the down projections to Q2_K
+    (45.66 GiB), for 64 GB, with a small loss of quality. Allow extra memory
+    for the context and working buffers. Metal or CUDA.
+    See https://github.com/antirez/ds4 for details.
+  license: other
+  urls:
+    - https://huggingface.co/antirez/mistral-5-nano-gguf
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  tags:
+    - mistral
+    - ds4
+    - gguf
+    - llm
+    - chat
+  files:
+    - filename: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+      sha256: e48b54426894d4eb86e13927a19609d6bfef94aacf197681c86a90a049e66d6b
+      uri: huggingface://antirez/mistral-5-nano-gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+  overrides:
+    backend: ds4
+    function:
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    parameters:
+      model: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+    template:
+      use_tokenizer_template: true
+  variants:
+    - model: mistral-5-nano-mxfp4
+    - model: mistral-5-nano-mxfp4-q2_k
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: qwopus3.6-35b-a3b-coder-mtp
   description: "# \U0001F31F Qwopus3.6-35B-A3B-v1\n\n## \U0001F4A1 Base Model Overview\n\n**Qwen3.6-35B-A3B** is an advanced hybrid sparse MoE (Mixture-of-Experts) model developed by Alibaba Cloud. It features 35B total parameters with only 3B active parameters per token, ensuring high inference efficiency. Architecturally, it combines Gated DeltaNet linear attention with standard gated attention layers, routing tokens across **256 experts**. It natively supports a massive **262k context window** and is specifically designed for high-performance agentic coding, deep reasoning, and multimodal tasks.\n\n## \U0001F680 Model Refinement & Logic Tuning （Qwopus3.6-35B-A3B-v1）\n\n\U0001FA90**Qwopus3.6-35B-A3B-v1** is a reasoning-enhanced MoE (Mixture of Experts) model fine-tuned on top of **Qwen3.6-35B-A3B**.\n\n### \U0001F6E0 Training Strategy\n\nThe fine-tuning process for this model is structured into **three distinct stages of distributed SFT (Supervised Fine-Tuning)**, progressively scaling reasoning complexity and data diversity. This systematic approach ensures the model inherits the base MoE capabilities while sharpening its logic-handling depth.\n\n...\n"
   license: apache-2.0
@@ -30609,8 +30649,8 @@
   description: |
     AvatarForcing talking-head model for the avatarforcing-cpp backend (C++/ggml port). It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, returned as an mp4 with the speech as its audio track. The
-    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU and
-    NVIDIA CUDA.
+    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU,
+    NVIDIA CUDA, AMD ROCm and Vulkan.
 
     This is the float16 GGUF, about 700 MB, and the build most users should install. The smaller avatarforcing-q8_0
     build (about 490 MB, lower fidelity) is offered as a variant. avatarforcing-f32 is the float32 reference build.
@@ -30653,8 +30693,8 @@
   description: |
     AvatarForcing talking-head model for the avatarforcing-cpp backend (C++/ggml port). It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, returned as an mp4 with the speech as its audio track. The
-    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU and
-    NVIDIA CUDA.
+    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU,
+    NVIDIA CUDA, AMD ROCm and Vulkan.
 
     This is the reference-precision build: the float32 GGUF, 1.18 GB. Most users should install avatarforcing, the
     float16 build, which is about 700 MB.
@@ -30695,8 +30735,8 @@
   description: |
     AvatarForcing talking-head model for the avatarforcing-cpp backend (C++/ggml port). It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, returned as an mp4 with the speech as its audio track. The
-    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU and
-    NVIDIA CUDA.
+    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU,
+    NVIDIA CUDA, AMD ROCm and Vulkan.
 
     This is the Q8_0 GGUF, about 490 MB: the smallest build, with lower fidelity. Its motion drifts from the float32
     build over the length of a clip. Use avatarforcing (float16) when it fits.
@@ -59175,8 +59215,9 @@
     DeepSeek V4 Flash (full 4-bit experts GGUF, ~153 GB) - only loadable via the
     ds4 backend, with SSD streaming enabled so it runs on a 128 GB machine even
     though the weights do not fit in RAM: routed MoE experts stream from the GGUF
-    on SSD while the non-routed weights stay resident. SSD streaming is Metal
-    (Darwin) only; generation speed depends on SSD speed and the expert cache.
+    on SSD while the non-routed weights stay resident. SSD streaming runs on
+    Metal (Darwin) and CUDA (Linux); generation speed depends on SSD speed and
+    the expert cache.
     Tune the routed-expert cache with the 'ssd_streaming_cache_experts:NGB'
     option (default: automatic budget). See https://github.com/antirez/ds4.
   urls:
@@ -59235,7 +59276,8 @@
     machine. This is experimental and slow: it needs ~433 GB of free SSD plus
     enough RAM for the resident weights, KV cache, and routed-expert cache, and
     is best used with thinking off for inspection or occasional work. SSD
-    streaming is Metal (Darwin) only. See https://github.com/antirez/ds4.
+    streaming runs on Metal (Darwin) and CUDA (Linux). See
+    https://github.com/antirez/ds4.
   urls:
     - https://huggingface.co/antirez/deepseek-v4-gguf
   tags:
@@ -59254,6 +59296,71 @@
       - ssd_streaming
     parameters:
       model: ds4pro.gguf
+- name: mistral-5-nano-mxfp4
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview, Q8_0 dense projections
+    and MXFP4 experts, 54.49 GiB), 95B parameters with 7B active. Only
+    loadable via the ds4 backend. This is the format Mistral ships, for a
+    machine with 128 GB of memory; allow extra memory for the context and
+    working buffers. Metal or CUDA. See https://github.com/antirez/ds4.
+  license: other
+  urls:
+    - https://huggingface.co/antirez/mistral-5-nano-gguf
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  tags:
+    - mistral
+    - ds4
+    - gguf
+    - llm
+    - chat
+  files:
+    - filename: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+      sha256: e48b54426894d4eb86e13927a19609d6bfef94aacf197681c86a90a049e66d6b
+      uri: huggingface://antirez/mistral-5-nano-gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+  overrides:
+    backend: ds4
+    function:
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    parameters:
+      model: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+    template:
+      use_tokenizer_template: true
+- name: mistral-5-nano-mxfp4-q2_k
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview, Q8_0 dense projections,
+    MXFP4 up and Q2_K down experts, 45.66 GiB), 95B parameters with 7B
+    active. Only loadable via the ds4 backend. Converting just the down
+    projections saves almost 9 GiB for a 64 GB machine, with a small
+    difference in quality; allow extra memory for the context and working
+    buffers. Metal or CUDA. See https://github.com/antirez/ds4.
+  license: other
+  urls:
+    - https://huggingface.co/antirez/mistral-5-nano-gguf
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  tags:
+    - mistral
+    - ds4
+    - gguf
+    - llm
+    - chat
+  files:
+    - filename: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-Q2_K.gguf
+      sha256: e935991be58f1984d767266063a83bf953249ddfc07d1a5d473ca23afb7dd42a
+      uri: huggingface://antirez/mistral-5-nano-gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-Q2_K.gguf
+  overrides:
+    backend: ds4
+    function:
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    parameters:
+      model: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-Q2_K.gguf
+    template:
+      use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: parakeet-cpp-tdt_ctc-110m
   description: |
@@ -70292,7 +70399,7 @@
     - quantized
   files:
     - filename: audio-cpp/chatterbox-q8_0.gguf
-      sha256: d586dd1aa59613cab8046176fb7ca5ba191c02a9b10ffa5b0d892ed22b470656
+      sha256: 45d71d8d248ba831014813bbbbba74c7d786dd9447c02090fe05c44344f69453
       uri: huggingface://audio-cpp/audio.cpp-gguf/Chatterbox-GGUF/chatterbox-q8_0.gguf
   overrides:
     backend: audio-cpp
@@ -82126,5 +82233,356 @@
       - spec_type:draft-mtp
     parameters:
       model: llama-cpp/models/Qwen4-35B-A3B-UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: qwen4-35b-a3b-cyber
+  description: |
+    # Qwen4-35B-A3B-Cyber
+
+    Full BF16 weights of Qwen/Qwen4-35B-A3B (`35B` total / `3B` active MoE with Hyper-Connections and Per-Layer Embeddings) modified for authorized cybersecurity research, red-team engineering, vulnerability analysis, and CTI workflows.
+
+    Ready-to-run imatrix GGUF quantizations (`Q3_K_M`, `IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`), the unmodified vision projector (`mmproj`), `imatrix`, and a `74 MB` GGUF LoRA are in sergiogmn/Qwen4-35B-A3B-Cyber-GGUF.
+
+    MLX builds for Apple Silicon (vision encoder included, without MTP) are available in 4-bit (`32.2 GB`), 6-bit (`46.0 GB`), and 8-bit (`59.9 GB`).
+
+    > **Authorized Research Notice:** This checkpoint has intentionally reduced refusal behavior on technical security and offensive-cyber prompts so security practitioners can work on authorized assessments, exploit reproduction, detection engineering, and lab simulations without false refusals. It adds no guardrails back. Do not deploy it unfiltered to untrusted end users.
+
+    ## Summary
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Qwen4-35B-A3B-Cyber-Q4_K_M/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+      sha256: ec9f7bb8f191c4e89771199f17a8f32d0472d8fcd2707f4c9daffeab073e6d4a
+      uri: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/resolve/main/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+    - filename: llama-cpp/mmproj/Qwen4-35B-A3B-Cyber-Q4_K_M/mmproj-Qwen4-35B-A3B-BF16.gguf
+      sha256: b571c7c244a288c4945979e431fc798d0115151e8c5092a7df040706e0b77cfc
+      uri: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-Cyber-Q4_K_M/mmproj-Qwen4-35B-A3B-BF16.gguf
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Qwen4-35B-A3B-Cyber-Q4_K_M/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: qwen4-35b-a3b-abliterated-ud
+  description: |
+    # Read our How to Run Qwen4-35B-A3B Guide!
+    Unsloth Dynamic v3.1 GGUFs achieve superior accuracy for local inference.
+    Qwen4’s Engram offloads to SSD, reducing RAM/VRAM use. Unsloth Desktop automates this, enabling 3-bit GGUF run on 18GB RAM. You can swap n-grams. Engram Guide
+    MTP (optional) is built into every quant for faster inference. Read MTP Guide
+    To run, use Unsloth Desktop app or llama.cpp. See Qwen4-35B-A3B running in Unsloth Desktop:
+    # Qwen4-35B-A3B
+    Since the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 architecture with remarkable creativity. Built for efficient inference, the Qwen4 architecture has already found its way into a wide range of new use cases through community-driven work, especially in local, self-hosted deployment.
+    Meanwhile, we've been pushing hard to unlock the full potential of this next-generation architecture, culminating in Qwen4-Max, the flagship of the Qwen4 series: an ultra-sparse model designed for long-horizon agentic applications, with cost-effectiveness optimized across the board.
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+  icon: https://github.com/unslothai/unsloth/raw/main/images/unsloth%20new%20logo.png
+  tags:
+    - llm
+    - gguf
+    - reasoning
+  files:
+    - filename: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+      sha256: 93808e18f16e4b34ed3a40d016f1eaa4464e520ccc4b247cba1d842d71137f4a
+      uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+    - filename: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+      sha256: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+      uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+    - filename: llama-cpp/mmproj/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/mmproj-BF16.gguf
+      sha256: db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
+      uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/mmproj-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/mmproj-BF16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: qwen4-35b-a3b-gsq-rco
+  description: |
+    # Qwen4-35B-A3B
+    > [!Note]
+    > This repository contains model weights and configuration files for the post-trained model in the Hugging Face Transformers format.
+    >
+    > These artifacts are compatible with Hugging Face Transformers, vLLM, SGLang, TokenSpeed, etc.
+    > [!Tip]
+    > For users seeking managed, scalable inference without infrastructure maintenance, the official Qwen API service is provided by Qwen Cloud.
+    >
+    > In particular, **Qwen4-35B-A3B** is served under the model name `qwen4-35b-a3b`, with more production features, e.g., official built-in tools. For more information, please refer to the Qwen4-35B-A3B Overview.
+    Since the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 architecture with remarkable creativity. Built for efficient inference, the Qwen4 architecture has already found its way into a wide range of new use cases through community-driven work, especially in local, self-hosted deployment.
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+      sha256: a8b4b6a39d44fb17547b1fecf2882d59cd9b49de3c2c67ac666c2cbccfc28de8
+      uri: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+    - filename: llama-cpp/mmproj/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/mmproj-Qwen4-35B-A3B-BF16.gguf
+      sha256: 93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a
+      uri: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/mmproj-Qwen4-35B-A3B-BF16.gguf
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/vllm.yaml@master
+  name: dust-research-v1-2b
+  description: |
+    Sandflow Dust Research v1 2B is a 3D-generation model post-trained from
+    the Qwen3.5 family (the 9B from Qwen/Qwen3.5-9B). It keeps the stock
+    Qwen3.5 architecture, so it loads in vLLM and Transformers without remote
+    code. Given up to four images or a
+    text description, it replies with a Sand3D Python program that builds the
+    3D model (https://github.com/Sandflow-ai/sand3d). LocalAI serves the model
+    only; running the Sand3D program (it needs bpy) is up to the client.
+
+    License: the weights are CC BY-NC 4.0, so non-commercial use only. The
+    Qwen3.5 base is Apache 2.0.
+    Hardware: the 9B model needs about 40 GB of GPU memory; the VRAM need of this smaller model has not been measured.
+
+    Prompt scheme (built by the client): the system message is exactly
+    "You are a Sandflow 3D model." The user message is a one-line JSON header
+    (task, lang, version, form, joints, and optionally bbox or
+    largest_dimension), a blank line, then up to four images (image_url
+    content parts) or a text description. This entry sets
+    limit_mm_per_prompt image: 4 for vLLM. See the Sandflow Dust section of
+    the model gallery docs for a curl example. llama.cpp with an mmproj GGUF
+    also works as an alternative backend.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/Sandflow/dust-research-v1-2b
+    - https://github.com/Sandflow-ai/sand3d
+    - https://huggingface.co/Qwen/Qwen3.5-9B
+  tags:
+    - llm
+    - gpu
+    - vllm
+    - vision
+    - multimodal
+    - 3d
+    - 3d-generation
+    - safetensors
+    - non-commercial
+  overrides:
+    backend: vllm
+    context_size: 32768
+    dtype: bfloat16
+    known_usecases:
+      - chat
+      - vision
+    limit_mm_per_prompt:
+      image: 4
+    max_model_len: 32768
+    parameters:
+      max_tokens: 8192
+      model: Sandflow/dust-research-v1-2b
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/vllm.yaml@master
+  name: dust-research-v1-4b
+  description: |
+    Sandflow Dust Research v1 4B is a 3D-generation model post-trained from
+    the Qwen3.5 family (the 9B from Qwen/Qwen3.5-9B). It keeps the stock
+    Qwen3.5 architecture, so it loads in vLLM and Transformers without remote
+    code. Given up to four images or a
+    text description, it replies with a Sand3D Python program that builds the
+    3D model (https://github.com/Sandflow-ai/sand3d). LocalAI serves the model
+    only; running the Sand3D program (it needs bpy) is up to the client.
+
+    License: the weights are CC BY-NC 4.0, so non-commercial use only. The
+    Qwen3.5 base is Apache 2.0.
+    Hardware: the 9B model needs about 40 GB of GPU memory; the VRAM need of this smaller model has not been measured.
+
+    Prompt scheme (built by the client): the system message is exactly
+    "You are a Sandflow 3D model." The user message is a one-line JSON header
+    (task, lang, version, form, joints, and optionally bbox or
+    largest_dimension), a blank line, then up to four images (image_url
+    content parts) or a text description. This entry sets
+    limit_mm_per_prompt image: 4 for vLLM. See the Sandflow Dust section of
+    the model gallery docs for a curl example. llama.cpp with an mmproj GGUF
+    also works as an alternative backend.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/Sandflow/dust-research-v1-4b
+    - https://github.com/Sandflow-ai/sand3d
+    - https://huggingface.co/Qwen/Qwen3.5-9B
+  tags:
+    - llm
+    - gpu
+    - vllm
+    - vision
+    - multimodal
+    - 3d
+    - 3d-generation
+    - safetensors
+    - non-commercial
+  overrides:
+    backend: vllm
+    context_size: 32768
+    dtype: bfloat16
+    known_usecases:
+      - chat
+      - vision
+    limit_mm_per_prompt:
+      image: 4
+    max_model_len: 32768
+    parameters:
+      max_tokens: 8192
+      model: Sandflow/dust-research-v1-4b
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/vllm.yaml@master
+  name: dust-research-v1-9b
+  description: |
+    Sandflow Dust Research v1 9B is a 3D-generation model post-trained from
+    the Qwen3.5 family (the 9B from Qwen/Qwen3.5-9B). It keeps the stock
+    Qwen3.5 architecture, so it loads in vLLM and Transformers without remote
+    code. Given up to four images or a
+    text description, it replies with a Sand3D Python program that builds the
+    3D model (https://github.com/Sandflow-ai/sand3d). LocalAI serves the model
+    only; running the Sand3D program (it needs bpy) is up to the client.
+
+    License: the weights are CC BY-NC 4.0, so non-commercial use only. The
+    Qwen3.5 base is Apache 2.0.
+    Hardware: the 9B model needs about 40 GB of GPU memory.
+
+    Prompt scheme (built by the client): the system message is exactly
+    "You are a Sandflow 3D model." The user message is a one-line JSON header
+    (task, lang, version, form, joints, and optionally bbox or
+    largest_dimension), a blank line, then up to four images (image_url
+    content parts) or a text description. This entry sets
+    limit_mm_per_prompt image: 4 for vLLM. See the Sandflow Dust section of
+    the model gallery docs for a curl example. llama.cpp with an mmproj GGUF
+    also works as an alternative backend.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/Sandflow/dust-research-v1-9b
+    - https://github.com/Sandflow-ai/sand3d
+    - https://huggingface.co/Qwen/Qwen3.5-9B
+  tags:
+    - llm
+    - gpu
+    - vllm
+    - vision
+    - multimodal
+    - 3d
+    - 3d-generation
+    - safetensors
+    - non-commercial
+  overrides:
+    backend: vllm
+    context_size: 32768
+    dtype: bfloat16
+    known_usecases:
+      - chat
+      - vision
+    limit_mm_per_prompt:
+      image: 4
+    max_model_len: 32768
+    parameters:
+      max_tokens: 8192
+      model: Sandflow/dust-research-v1-9b
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: terminus-1
+  description: |
+    Terminus 1 is a 1.57B open-weights model for English plus Hindi, Bengali,
+    Tamil, Telugu, Marathi, Gujarati and Kannada, adapted from Spark-X2.5-1.7B
+    with a rebuilt 65,536-piece vocabulary, continual pretraining, SFT and
+    on-policy distillation. On Belebele, the rebuilt tokenizer uses 41.9% fewer
+    tokens for Telugu and 24.7% fewer for Hindi than the base tokenizer.
+    The Q4_K_M GGUF is 1.30 GB and runs at about 22 tok/s on 4 CPU threads.
+    Thinking can be off, low or high.
+    Requires llama.cpp b10829 or newer (spark2_5 architecture).
+
+    License: Compact Open Model License v1.0, free for research and free
+    commercially below USD 1M annual revenue.
+  license: other
+  urls:
+    - https://huggingface.co/compactintelligence-ai/Terminus-1-GGUF
+    - https://huggingface.co/compactintelligence-ai/Terminus-1
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - chat
+    - multilingual
+    - indic
+    - reasoning
+  files:
+    - filename: llama-cpp/models/Terminus-1-Q4_K_M/Terminus-1-Q4_K_M.gguf
+      sha256: c67ce84464c73090ed1d0feceef1ced5b16b582f335180b304c2581555aa7ca4
+      uri: https://huggingface.co/compactintelligence-ai/Terminus-1-GGUF/resolve/79dce864b5873dc6cbbf8e1187eceedc6027142d/Terminus-1-Q4_K_M.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      model: llama-cpp/models/Terminus-1-Q4_K_M/Terminus-1-Q4_K_M.gguf
     template:
       use_tokenizer_template: true

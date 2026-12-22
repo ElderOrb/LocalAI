@@ -459,6 +459,20 @@ inline bool auto_keeps_mtp_pause(const std::vector<drafter_kind> & drafters, boo
            std::find(drafters.begin(), drafters.end(), drafter_kind::mtp) != drafters.end();
 }
 
+// Streams above which automatic mode pauses the MTP head by default on this device, 0 for never.
+// `strix_vulkan` is the device test of the caller (every GPU of the load is an AMD Strix Halo, gfx1151,
+// on the Vulkan backend). There drafting pays with 1 and 2 streams (Qwen4-35B-A3B: +10% to +58% with one
+// stream, -1% to +22% with two), but a verify step of 4 or 8 streams costs more than the tokens it gains:
+// automatic mode ran 4% to 15% below plain decoding with 4 streams and 8% below to 5% above with 8. The pause
+// runs plain decoding near its own speed (1% to 4% below it), where the automatic guard still pays for
+// the drafter and its trial windows. The model option spec_max_streams wins.
+constexpr int strix_vulkan_mtp_max_streams = 2;
+
+inline int auto_mtp_pause_streams(const std::vector<drafter_kind> & drafters, bool strix_vulkan) {
+    const bool mtp = std::find(drafters.begin(), drafters.end(), drafter_kind::mtp) != drafters.end();
+    return strix_vulkan && mtp ? strix_vulkan_mtp_max_streams : 0;
+}
+
 inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters) {
     draft_ceiling c;
     for (const drafter_kind k : drafters) {
@@ -504,6 +518,54 @@ inline bool device_fixed_draft(bool thor, bool draft_simple_only, const std::vec
         }
     }
     return true;
+}
+
+// Draft length of MTP when the default is a fixed one (mtp_draft_default).
+constexpr int mtp_fixed_n_max = 2;
+
+// The value of LLAMA_LOCALAI_MTP_FIXED: 1, on or true force fixed drafting of mtp_fixed_n_max tokens at every
+// number of streams on any device; 0, off or false keep automatic mode everywhere; anything else, or no
+// value, leaves the device to decide.
+inline std::optional<bool> parse_mtp_fixed_env(const char * v) {
+    if (v == nullptr) {
+        return std::nullopt;
+    }
+    const std::string s = v;
+    if (s == "1" || s == "on" || s == "true") {
+        return true;
+    }
+    if (s == "0" || s == "off" || s == "false") {
+        return false;
+    }
+    return std::nullopt;
+}
+
+enum class mtp_draft { controller, fixed, fixed_many };
+
+// The default draft policy of these drafters. `controller`: automatic mode as before. `fixed`: fixed mode, n_max
+// mtp_fixed_n_max, p_min 0, at every number of streams (only LLAMA_LOCALAI_MTP_FIXED=1 asks for it).
+// `fixed_many`: automatic mode, so one stream keeps the controller, and from two streams a fixed draft of
+// mtp_fixed_n_max tokens at every step, with no probe steps and no verdicts (draft_policy.h, multi_fixed).
+// Only for a load whose every drafter is the model's own MTP head; DFlash2, the other block drafters, draft
+// models and n-gram keep their defaults. `device` is true on the NVIDIA GB10 and Thor, where it measured
+// (Qwen4-35B-A3B, greedy, the real server, unified KV, 3 rounds, fixed 2 against the controller): with two
+// streams +7% to +11% on the GB10 and +7.5% to +9.3% on Thor (round means), with four streams -0.4% to +5.0%
+// on the GB10 and +4.9% to +9.2% on Thor. With one stream fixed 2 lost on some prompts (-3% to -13% on the GB10,
+// -5% to -7% on Thor), which is why one stream keeps the controller. `env` is LLAMA_LOCALAI_MTP_FIXED
+// (parse_mtp_fixed_env): it decides when it is set.
+inline mtp_draft mtp_draft_default(std::optional<bool> env, bool device, const std::vector<drafter_kind> & drafters) {
+    if (drafters.empty()) {
+        return mtp_draft::controller;
+    }
+    for (const drafter_kind k : drafters) {
+        if (k != drafter_kind::mtp) {
+            return mtp_draft::controller;
+        }
+    }
+    if (env) {
+        return *env ? mtp_draft::fixed : mtp_draft::controller;
+    }
+    return device ? mtp_draft::fixed_many : mtp_draft::controller;
 }
 
 // The draft mode. The spec_mode model option wins, then the older

@@ -38,6 +38,10 @@ const redeemPath = "/api/p2p/redeem"
 // served over P2P only, like redeemPath.
 const routesPath = "/api/p2p/routes"
 
+// groupSharesPath tells a paired device what its sharing groups share with
+// it. It is served over P2P only, like routesPath.
+const groupSharesPath = "/api/p2p/groups/shares"
+
 // p2pReloadInterval is how often a running host reloads its allowlist and the
 // pending invites from the store. Another frontend may pair or revoke a
 // device, and an invite may expire; a broadcast makes most changes faster.
@@ -74,6 +78,9 @@ type p2pNet struct {
 
 	// tunnels are the forwarders of the remotes over P2P.
 	tunnels p2pTunnels
+
+	// groups are the sharing groups, built on first use.
+	groups p2pGroups
 
 	// relayFactory builds the relay manager; nil when this build has none
 	// (relay operations then answer 503).
@@ -161,6 +168,7 @@ type p2pRuntime struct {
 	srv          *http.Server
 	sub          messaging.Subscription
 	limit        *globalLimiter
+	lan          *lanSessions
 	// signInLimit counts wrong device credentials per peer only. A paired
 	// peer's identity is proven by the connection, so a source bucket
 	// (shared by every peer behind one relay or NAT) would only let one
@@ -560,6 +568,11 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		cancel()
 		return nil, mode, err
 	}
+	var lan *lanSessions
+	if mode == config.P2PModeShare && pc.MDNS && s.LANPairing {
+		lan = newLANSessions(cmp.Or(strings.TrimSpace(s.LANName), "LocalAI"))
+		pc.LANPair = &p2pnet.LANPairing{Name: lan.name, Version: internal.Version, Begin: lan.begin}
+	}
 	host, err := n.newHost(ctx, pc)
 	if err != nil {
 		n.releaseIdentity(&id)
@@ -583,6 +596,7 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		s.NoRelayPaired = true
 	}
 	rt := &p2pRuntime{
+		lan:          lan,
 		manageRelays: managed,
 		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel, idLock: idLock,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
@@ -604,6 +618,9 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 			rt.close(false)
 			return nil, mode, err
 		}
+	}
+	if lan != nil {
+		lan.runtime.Store(rt)
 	}
 	return rt, mode, nil
 }
@@ -1216,6 +1233,14 @@ func (rt *p2pRuntime) httpHandler() http.Handler {
 		}
 		rt.touch(p)
 		if r.URL.Path == routesPath {
+			if r.Method != http.MethodGet {
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			h.only.ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path == groupSharesPath {
 			if r.Method != http.MethodGet {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 				return

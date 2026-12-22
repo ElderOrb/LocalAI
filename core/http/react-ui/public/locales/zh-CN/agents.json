@@ -12,7 +12,9 @@
     "moreFor": "{{name}}的更多操作",
     "triggers": "触发器",
     "tasks": "任务",
-    "newAgent": "新建智能体"
+    "newAgent": "新建智能体",
+    "pause": "暂停",
+    "resume": "恢复"
   },
   "table": {
     "name": "名称",
@@ -786,7 +788,7 @@
       "cap": "每日最多运行次数",
       "watches": "监控文件夹 {{folder}}",
       "acts": "权限",
-      "runLimit": "Time limit",
+      "runLimit": "时限",
       "project": "项目"
     },
     "edit": {
@@ -826,10 +828,10 @@
         "capDefault": "默认限制",
         "acts_one": "可使用 {{count}} 类操作",
         "acts_other": "可使用 {{count}} 类操作",
-        "runLimit": "{{limit}} a run at most"
+        "runLimit": "{{limit}} 最多运行一次"
       },
       "name": "名称",
-      "namePlaceholder": "daily-digest",
+      "namePlaceholder": "每日摘要",
       "model": "模型",
       "enabled": "已打开",
       "enabledHint": "关闭触发器会保留其计划，但不会运行。",
@@ -854,7 +856,7 @@
       "noAgent": "不使用智能体",
       "capHint": "此触发器每天最多可以发起的聊天数。留空使用默认值。",
       "watchNoFiles": "此智能体设置为“无文件”，此触发器的运行只会得知有文件到达，却无法打开。请在其编辑器中授予文件访问权限，或选择其他智能体。",
-      "runLimitHint": "The longest one run may take, such as 30m or 2h (1 minute to 24 hours). Empty uses the default. The administrator's limit is the ceiling: a longer value is cut to it.",
+      "runLimitHint": "单次运行最长时间，例如 30m 或 2h（1 分钟到 24 小时）。留空使用默认值。管理员上限即为最高限制：超过该值将被截断。",
       "runLimitPlaceholder": "default",
       "agentInProject": "{{name}}（项目 {{project}}）",
       "projectAgentHint": "此智能体属于该项目。文件触发器默认监视项目文件。",
@@ -875,7 +877,7 @@
         "always": "每次运行",
         "keep": "保留：{{place}}",
         "origin": "提出它的聊天",
-        "hint": "只列出你在连接中批准的频道，且该连接允许在频道中发言。",
+        "hint": "只列出机器人可以发消息的位置，且该连接允许在频道中发言。",
         "fromChat": "此触发器是在消息应用的聊天中提出的：它的报告留在该连接上。",
         "loadFailed": "无法读取连接：{{message}}",
         "unusable": "{{name}}：{{reason}}",
@@ -884,7 +886,7 @@
           "addon_off": "其插件未运行",
           "tool_only": "仅供工具使用的服务，无法接收报告",
           "talkback_off": "不允许在频道中发言",
-          "no_channel": "没有已批准的频道"
+          "no_channel": "没有可发消息的位置"
         }
       }
     },
@@ -906,7 +908,7 @@
         "off": "连接已关闭",
         "gone": "连接已删除",
         "unavailable": "连接不可用",
-        "no_channel": "频道未获批准",
+        "no_channel": "位置不被允许",
         "blocked": "不允许发送"
       },
       "fallback": "问题解决之前，报告会发到收件箱。",
@@ -1732,7 +1734,7 @@
       "acts": "它可以自行做什么",
       "actsHint": "没有这些权限时，它只能读取和回答。只授予所需权限。",
       "answer": "回答发送到哪里",
-      "answerHint": "你的收件箱，或你批准过的频道。",
+      "answerHint": "你的收件箱，或机器人可以发消息的位置。",
       "files": "文件和主页小组件",
       "filesHint": "可选：它读取什么、写到哪里，以及主页显示什么。",
       "readsPlaceholder": "/Notes/inbox.md",
@@ -1748,15 +1750,19 @@
       "inbox": "发送到收件箱",
       "remind": "提醒我",
       "unknown": "步骤",
-      "filter": "筛选"
+      "filter": "筛选",
+      "extractor": "数据提取器",
+      "decision": "Decision"
     },
     "add": {
       "agent": "由你的一个智能体处理数据",
       "addon": "插件的工具读取或更改内容",
       "paths": "根据条件走不同的路径",
-      "send": "发送到你批准过的频道的消息",
+      "send": "发送到机器人可以发消息的位置的消息",
       "inbox": "收件箱中的一行",
-      "filter": "仅在条件成立时继续，或保留列表中匹配的项"
+      "filter": "仅在条件成立时继续，或保留列表中匹配的项",
+      "extractor": "将文本转换为自定义字段",
+      "decision": "决策模型会就智能体回答或记录提出问题"
     },
     "agent": {
       "which": "哪个智能体",
@@ -1766,7 +1772,7 @@
       "placeholderHint": "写 {name} 可在文本中插入字段。每一个都会成为此步骤接收的字段。",
       "send": "可以自行发送消息",
       "sendTo": "它可以发送到：{{channels}}。",
-      "sendNone": "你还没有已批准的频道。请在聊天应用的连接中批准一个。",
+      "sendNone": "还没有位置。请在聊天应用连接的“机器人可以发消息的位置”中添加一个。",
       "outsideTitle": "外部文本会到达此智能体",
       "outside": "它会读取他人撰写的内容，例如邮件、Webhook 调用或它使用的插件。其中的文本可能左右智能体发送的内容。使用“发送消息”步骤更安全。",
       "addonsTitle": "可以通过其插件做什么",
@@ -1805,9 +1811,9 @@
     "send": {
       "to": "发送到",
       "pick": "选择频道",
-      "gone": "{{channel}}（已不再批准）",
-      "approved": "仅列出你批准过的频道。",
-      "noChannels": "你还没有已批准的频道。请在聊天应用的连接中批准一个。",
+      "gone": "{{channel}}（已不再允许）",
+      "approved": "仅列出机器人可以发消息的位置。",
+      "noChannels": "还没有位置。请在聊天应用连接的“机器人可以发消息的位置”中添加一个。",
       "text": "消息",
       "textPlaceholder": "来自 {name} 的新预订"
     },
@@ -1886,13 +1892,39 @@
       "filter_no_condition": "没有条件。",
       "filter_bad_condition": "有一个无效的条件。",
       "filter_bad_items": "列表路径无效。",
-      "filter_too_many": "条件超过 20 个。"
+      "filter_too_many": "条件超过 20 个。",
+      "extractor_no_model": "需要模型。",
+      "extractor_no_schema": "至少需要一个字段。",
+      "extractor_unnamed": "存在未命名命名的字段。",
+      "extractor_bad_name": "字段名称包含句点或首尾空格。",
+      "extractor_duplicate": "存在两个同名字段。",
+      "extractor_reserved": "使用“record”作为字段名称。",
+      "extractor_empty_enum": "字段为值列表但无值。",
+      "extractor_no_fields": "存在不含字段的记录。",
+      "extractor_too_deep": "字段嵌套层级过深。",
+      "extractor_too_big": "字段过多。",
+      "extractor_bad_type": "存在未知类型的字段。",
+      "extractor_bad_items": "列表类型不受支持。",
+      "extractor_bad_enum": "字段值为空、重复或非文本。",
+      "extractor_bad_fields": "无记录的字段上存在字段。",
+      "decision_no_model": "需要决策模型。",
+      "decision_no_question": "至少需要一个问题。",
+      "decision_too_many": "问题过多。",
+      "decision_bad_id": "有一个问题没有有效的 id。",
+      "decision_reserved": "使用的 id 是该步骤的端口。",
+      "decision_duplicate": "有两个问题的 id 相同。",
+      "decision_no_instructions": "有一个问题没有说明。",
+      "decision_few_options": "有一个选项少于两个选项。",
+      "decision_bad_option": "选项为空或重复。",
+      "decision_few_levels": "评分少于两个等级。",
+      "decision_bad_level": "有一个等级没有说明。",
+      "decision_bad_type": "有一个未知类型的问题。"
     },
     "about": {
       "description": "描述（可选）",
       "permissions": "它可以自行做什么",
       "noActs": "无：它只读取和回答。",
-      "actSend": "向你批准过的频道发送消息",
+      "actSend": "向机器人可以发消息的位置发送消息",
       "actAddon": "使用 {{addon}} 更改内容",
       "actsHint": "这些由步骤决定。开启时由你授予。",
       "runs": "运行",
@@ -2110,6 +2142,50 @@
         "text": "有调用到达某个网址；步骤检查它，智能体处理它，你的收件箱会收到一行消息。",
         "prompt": "阅读请求，写一个我可以检查的简短回复。"
       }
+    },
+    "extractor": {
+      "model": "Model",
+      "instructions": "提取内容（可选）",
+      "instructionsHint": "用文字说明要查找的内容。文本来自上一步骤。",
+      "schema": "要提取的字段",
+      "name": "Name",
+      "type": "Type",
+      "items": "Items",
+      "required": "Required",
+      "enum": "单选",
+      "enumPlaceholder": "供选择的值，以逗号分隔",
+      "addField": "添加字段",
+      "remove": "Remove",
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "yesno": "是/否",
+        "time": "Time",
+        "list": "List",
+        "record": "Record"
+      },
+      "force": "强制模型仅输出这些字段",
+      "repair": "结果不匹配时携带错误重新询问（最多两次）"
+    },
+    "decision": {
+      "model": "决策模型",
+      "modelHint": "声明决策用途的模型。",
+      "id": "Id（其输出的名称）",
+      "type": "Type",
+      "types": {
+        "choice": "Choice",
+        "score": "Score",
+        "extract": "Extraction"
+      },
+      "instructions": "Instructions",
+      "optionKey": "Option",
+      "optionDescription": "含义",
+      "addOption": "添加选项",
+      "levels": "每行一个等级，从低到高",
+      "levelsHint": "评分是沿等级的数值；0 为第一个。",
+      "required": "未找到内容时使步骤失败",
+      "remove": "Remove",
+      "addQuestion": "添加问题"
     }
   },
   "ports": {
@@ -2142,7 +2218,7 @@
     "empty": "没有列表：智能体遵循你的连接的常规权限。",
     "listed": "智能体在聊天和自动化中只向这些目标发送。即时通讯应用中的机器人保留自己的设置。",
     "add": "添加目标",
-    "noChoices": "没有可添加的已批准频道。请在消息连接页面批准频道。",
+    "noChoices": "没有可添加的位置了。请在消息连接的“机器人可以发消息的位置”中添加。",
     "destination": "{{connection}}：{{channel}}",
     "unknown": "已不存在的连接中的频道 {{channel}}",
     "unchosen": "尚未选择目标",
@@ -2151,7 +2227,7 @@
     "state": {
       "unchosen": "选择目标之前，智能体不会向任何地方发送。",
       "gone": "该连接已不存在。",
-      "no_channel": "该频道已移除或未获批准。",
+      "no_channel": "该位置已移除，或机器人已不能在那里发消息。",
       "off": "该连接已关闭。",
       "unavailable": "该连接目前无法接收消息。"
     },
@@ -2162,5 +2238,15 @@
     "blockedShared": "其所有者未允许，因此自动化无法发送。",
     "allowAgent": "为此智能体启用",
     "allowFailed": "智能体未更改：{{message}}"
+  },
+  "pause": {
+    "badge": "已暂停",
+    "title": "此智能体已暂停",
+    "text": "不会开始新的运行：在恢复之前，聊天、触发器、循环、插件和消息应用都会被拒绝或跳过。正在进行的运行会完成。",
+    "textShared": "所有者已暂停此智能体。恢复之前不会开始新的运行。",
+    "chatHint": "已暂停。恢复智能体后才能与其聊天。",
+    "paused": "{{name}} 已暂停",
+    "resumed": "{{name}} 已恢复",
+    "failed": "无法更改智能体：{{message}}"
   }
 }

@@ -310,6 +310,9 @@ func TTSVoicesForModel(cfg *ModelConfig) []TTSVoice {
 	if cfg == nil {
 		return nil
 	}
+	if cfg.isResolvedChain() && len(cfg.TTSConfig.Voices) == 0 {
+		return cfg.chainTTSVoices()
+	}
 	if len(cfg.TTSConfig.Voices) > 0 {
 		return slices.Clone(cfg.TTSConfig.Voices)
 	}
@@ -984,19 +987,17 @@ func UsesLlamaSamplerDefaults(backend string) bool {
 // (concurrent slots). These are llama.cpp server flags; LocalAI injects them as
 // defaults, but a backend that strictly validates its options (e.g.
 // longcat-video) rejects an unknown one with "unknown model option(s)" at
-// LoadModel. Only the llama.cpp backend - and the empty/auto-detect case, which
-// resolves to llama.cpp from a GGUF file, mirroring how llamaCppDefaults is
-// registered - should receive them.
+// LoadModel. The whole llama.cpp family should receive them: the meta name,
+// the empty/auto-detect case, and a pinned gallery variant such as
+// "cuda12-llama-cpp" or "llama-cpp-development". Those builds run the same
+// server, so an exact match against "llama-cpp" silently skipped every pinned
+// model. ik-llama.cpp is a different engine and stays excluded.
 //
 // This is an allow-list on purpose (unlike UsesLlamaSamplerDefaults's
 // deny-list): these options are meaningful to no other backend, so a new
 // backend defaults to NOT getting them rather than breaking the same way.
 func UsesLlamaCppServingOptions(backend string) bool {
-	switch NormalizeBackendName(backend) {
-	case "", "llama-cpp":
-		return true
-	}
-	return false
+	return IsLlamaCppBackend(backend)
 }
 
 // GetBackendCapability returns the capability info for a backend, or nil if unknown.
@@ -1130,6 +1131,13 @@ func init() {
 func VoiceCloningForModel(cfg *ModelConfig) *VoiceCloningCapability {
 	if cfg == nil {
 		return nil
+	}
+	if cfg.isResolvedChain() {
+		// Every target must clone; the limits reported are the first one's.
+		if !cfg.everyTarget(func(t *ModelConfig) bool { return VoiceCloningForModel(t) != nil }) {
+			return nil
+		}
+		return VoiceCloningForModel(&cfg.chainTargets[0])
 	}
 	capability, backend := resolveBackendCapability(cfg.Backend)
 	if capability == nil || capability.VoiceCloning == nil {

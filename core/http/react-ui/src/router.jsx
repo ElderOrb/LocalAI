@@ -7,6 +7,7 @@ import RequireAuth from './components/RequireAuth'
 import RequireAuthEnabled from './components/RequireAuthEnabled'
 import RequireFeature from './components/RequireFeature'
 import RouteError from './components/RouteError'
+import RouteFallback from './components/RouteFallback'
 import { recoverFromChunkError } from './utils/chunkReload'
 import i18n from './i18n'
 
@@ -98,6 +99,7 @@ const Traces = page('traces', () => import('./pages/Traces'))
 const P2P = page('p2p', () => import('./pages/P2P'))
 const P2PSettings = page('p2p', () => import('./pages/P2PSettings'))
 const Federation = page('p2p', () => import('./pages/Federation'))
+const P2PGroups = page('p2p', () => import('./pages/P2PGroups'))
 const Collections = page('collections', () => import('./pages/Collections'))
 const ModelEditor = page(null, () => import('./pages/ModelEditor'))
 // Rendered by Models, through its <Outlet/>: the list stays mounted behind it.
@@ -105,6 +107,7 @@ const ModelEditor = page(null, () => import('./pages/ModelEditor'))
 const ModelPage = page(null, () => import('./pages/ModelPage'))
 // PipelineEditor removed — the Model Editor with templates handles all model types
 const ImportModel = page(null, () => import('./pages/ImportModel'))
+const GallerySimulator = page(null, () => import('./pages/GallerySimulator'))
 const BackendLogs = page(null, () => import('./pages/BackendLogs'))
 const Login = page(null, () => import('./pages/Login'))
 const Nodes = page('nodes', () => import('./pages/Nodes'))
@@ -328,6 +331,7 @@ const appChildren = [
   { path: 'collections', element: <Feature feature="collections"><Collections /></Feature> },
   { path: 'collections/:name', element: <Feature feature="collections"><Collections /></Feature> },
   { path: 'import-model', element: <Admin><ImportModel /></Admin> },
+  { path: 'gallery-simulator', element: <Admin><GallerySimulator /></Admin> },
   // The user's MCP connectors have a page of their own; the old address was a
   // tab of the messaging connectors.
   { path: 'mcp-connectors', element: <Feature feature="chats"><MCPConnectors /></Feature> },
@@ -357,6 +361,7 @@ const appChildren = [
       { path: 'p2p', element: <Admin><P2P /></Admin> },
       { path: 'p2p/settings', element: <Admin><P2PSettings /></Admin> },
       { path: 'p2p/federation', element: <Admin><Federation /></Admin> },
+      { path: 'p2p/groups', element: <Admin><P2PGroups /></Admin> },
       { path: 'nodes', element: <Admin><Nodes /></Admin> },
       { path: 'nodes/add', element: <Admin><AddNode /></Admin> },
       { path: 'nodes/split/:id', element: <Admin><SplitWorkerDetail /></Admin> },
@@ -386,6 +391,7 @@ const appChildren = [
   { path: 'model-editor', element: <Admin><ModelEditor /></Admin> },
   { path: 'model-editor/:name', element: <Admin><ModelEditor /></Admin> },
   { path: 'ui-catalog', element: <Admin><UiCatalog /></Admin> },
+  { path: 'ui-catalog/loading', element: <Admin><RouteFallback /></Admin> },
   { path: '*', element: <NotFound /> },
 ]
 

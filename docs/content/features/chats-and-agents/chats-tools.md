@@ -81,6 +81,11 @@ Switches only take away: a chat with a [saved agent]({{% relref "/features/chats
 lists only what the agent grants and never gets more than that. A trigger run with no
 agent copies the switches of the chat that proposed it.
 
+In the chat of a messaging bot, the menu marks the LocalAI client tools, the MCP
+servers and the connectors with **Depends on who writes**: they work for a message
+that you type on the web page, and for a sender only when that person may use them (see
+[When you write into a bot's chat]({{% relref "/features/chat-apps/access#when-you-write-into-a-bots-chat" %}})).
+
 The menu groups the rows under **Built-in tools**, **Add-ons**, **MCP servers
 of the model** and **Your connectors**. Each row has the name, a line of text
 when there is something to say (why it cannot be used, how the Sandbox runs
@@ -135,6 +140,25 @@ model finds and runs their tools through them, under the same permissions. The s
 connectors load on demand in the same way. See
 [Tool search]({{% relref "/features/chats-and-agents/localai-client-tools#tool-search" %}}). The tools panel marks
 such a group with `"deferred":true`.
+
+Before sending a turn to the model, LocalAI estimates the total size of the
+enabled tool definitions at one token per four bytes of JSON. Tools loaded on
+demand count only through the search tools sent in their place. The actual
+token count varies with the tokenizer and chat template.
+
+By default, LocalAI refuses a turn if those definitions alone take more than
+60% of the context window. It uses the smaller known limit of the chat and the
+model and skips the check if both are unknown. Administrators can change
+**Settings → Tools → Tool context limit (%)** or set it to zero to disable it.
+
+This limit applies to Studio chats, including turns started through `/api/chats`
+and sub-agents. Direct inference requests to `/v1/chat/completions` bypass it.
+
+If a turn is refused, switch off unused groups in **Tools** or create
+[saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}})
+with just the tools each task needs. A coordinator with **Sub-agents** and
+**Saved agents** enabled can delegate to these specialists. Each agent's
+turn has its own tool budget.
 
 `off` replaces the earlier list, and a name that is not a group is refused
 (400). A group the server does not offer is not listed: **Your files** and
@@ -328,7 +352,7 @@ Search, Tavily or Google with a key and to read PDF files. See
 
 ## Collections
 
-When you may use collections, a chat has two more tools: `list_collections` and `search_collection` (`collection`, `query`, `limit`). They search your own collections, the ones of the Knowledge page, and nobody else's: a name that is not yours is answered "collection not found". An answer holds at most 20 passages and about 16 KiB. A sub-agent gets these tools only when its parent names them.
+When you may use collections, a chat has two more tools: `list_collections` and `search_collection` (`collection`, `query`, `limit`). They search your own collections, the ones of the Knowledge page, and nobody else's: a name that is not yours is answered "collection not found". Leave `collection` out to search every collection the chat can see at once: the hits of all of them come back in one list and each names its collection in `metadata.collection`. Collections can use different embedding models, so the scores of two collections are not compared: the best hit of every collection comes before the second hit of any. A chat with an agent searches only the agent's collections. An answer holds at most 20 passages and about 16 KiB. A sub-agent gets these tools only when its parent names them.
 
 ## Add-on tools
 

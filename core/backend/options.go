@@ -327,6 +327,19 @@ func EffectiveContextSize(c config.ModelConfig) int {
 // Clients read this through /v1/models/capabilities to budget a request, so it
 // must be the per-request limit, not the size of the whole KV cache.
 func EffectiveRequestContextSize(c config.ModelConfig) int {
+	// A chain answers from any target, so a request must fit the smallest.
+	if targets := c.ChainTargets(); len(targets) > 0 {
+		smallest := 0
+		for _, t := range targets {
+			if t.ContextSize == nil {
+				t.ContextSize = c.ContextSize
+			}
+			if n := EffectiveRequestContextSize(t); smallest == 0 || n < smallest {
+				smallest = n
+			}
+		}
+		return smallest
+	}
 	ctx := EffectiveContextSize(c)
 	parallel, unified := 1, true
 	for _, o := range c.Options {
@@ -826,6 +839,15 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 	if effort, ok := blob["reasoning_effort"].(string); ok && c.DefaultEffortOverridden(effort) {
 		delete(blob, "reasoning_effort")
 		delete(metadata, "reasoning_effort")
+	}
+	// Translate the effort into the chat template's own vocabulary only now:
+	// enable_thinking above was derived from the requested level, so e.g.
+	// none->off still yields enable_thinking=false next to reasoning_effort=off.
+	if effort, ok := metadata["reasoning_effort"]; ok {
+		metadata["reasoning_effort"] = c.MapReasoningEffort(effort)
+	}
+	if effort, ok := blob["reasoning_effort"].(string); ok {
+		blob["reasoning_effort"] = c.MapReasoningEffort(effort)
 	}
 	if len(blob) > 0 {
 		b, err := json.Marshal(blob)

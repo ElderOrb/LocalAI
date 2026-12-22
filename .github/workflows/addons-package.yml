@@ -123,6 +123,12 @@ concurrency:
   group: ci-addons-package-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master') || format('{0}-{1}', github.ref, github.event_name) }}-${{ github.repository }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Runners at times cannot reach proxy.golang.org (dial timeouts on the macOS
+  # legs). With a comma, Go asks the next source only after a 404 or a 410; with
+  # a pipe it does so after any error. go.sum still checks every module.
+  GOPROXY: 'https://proxy.golang.org|direct'
+
 permissions:
   contents: read
 
@@ -139,7 +145,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        addon: [tables, voice, face, fine-tuning, quantization, studio, talk, talking-head, telegram, slack, discord, github, gdrive, gmail, home-assistant, jellyfin, calendar, contacts, mail, office, pikvm, pirateface-search, nostrface-search, ollama-search, sandbox, ssh, kubernetes, web]
+        addon: [tables, voice, face, fine-tuning, quantization, studio, talk, talking-head, telegram, slack, discord, github, forgejo, gdrive, gmail, home-assistant, jellyfin, calendar, contacts, mail, office, pikvm, pirateface-search, nostrface-search, ollama-search, sandbox, ssh, kubernetes, web]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -202,6 +208,9 @@ jobs:
 
   plan:
     name: plan the event
+    # The rolling dev-master pre-release is not a release of the add-ons: its
+    # publish event must not start a run.
+    if: github.event_name != 'release' || github.event.release.tag_name != 'dev-master'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -270,7 +279,7 @@ jobs:
           # that publishes nothing: that add-on gets no legs. On a publishing
           # event it fails the plan. A missing or malformed platform file, or
           # any other error, fails the plan on every event.
-          all_ids="tables voice face fine-tuning quantization studio talk talking-head telegram slack discord github gdrive gmail home-assistant jellyfin calendar contacts mail office pikvm pirateface-search nostrface-search ollama-search sandbox ssh kubernetes web"
+          all_ids="tables voice face fine-tuning quantization studio talk talking-head telegram slack discord github forgejo gdrive gmail home-assistant jellyfin calendar contacts mail office pikvm pirateface-search nostrface-search ollama-search sandbox ssh kubernetes web"
           ids=$all_ids
           changed=""
           if [ "$EVENT" = "pull_request" ]; then
