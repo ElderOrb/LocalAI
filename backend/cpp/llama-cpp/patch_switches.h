@@ -56,6 +56,15 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA"            }, // patches/0107
     { "localai_ssm_conv_prefill",    "LLAMA_LOCALAI_SSM_CONV_PREFILL"    }, // patches/0109, 0113
     { "localai_direct_pack",          "LLAMA_LOCALAI_DIRECT_PACK"          }, // patches/0114
+    { "localai_expert_pf",            "LLAMA_LOCALAI_EXPERT_PF"            }, // patches/0120
+    { "localai_moe_groups",           "LLAMA_LOCALAI_MOE_GROUPS"           }, // patches/0121
+    { "localai_int8_dense",           "LLAMA_LOCALAI_INT8_DENSE"           }, // patches/0122
+    { "localai_glue",                 "LLAMA_LOCALAI_GLUE"                 }, // patches/0125
+    { "localai_gdn_ninfer",           "LLAMA_LOCALAI_GDN_NINFER"           }, // patches/0128
+    { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION"       }, // patches/0134
+    { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE"           }, // ggml-ext, op localai.hc.pre
+    { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE"      }, // patches/0146
+    { "localai_nvfp4_mmvq_geom",      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM"      }, // patches/0149
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

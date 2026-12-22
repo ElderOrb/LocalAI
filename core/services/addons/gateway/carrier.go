@@ -344,6 +344,9 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 		if m.AgentLimit != nil {
 			r = r.WithContext(contract.WithAgentLimit(r.Context(), m.AgentLimit))
 		}
+		if m.Requester != nil {
+			r = r.WithContext(contract.WithRequester(r.Context(), *m.Requester))
+		}
 		var wire wireRequest
 		if decode(bytes.NewReader(m.Body), &wire) != nil || wire.Request.OperationID != m.OperationID || (wire.Relay != nil && wire.Relay.Request.OperationID != m.OperationID) {
 			http.Error(w, "invalid binding", 400)
@@ -354,7 +357,7 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 			return
 		}
 		if portable {
-			if !m.HumanSurface || m.ChatTurn || m.Chat != nil || m.Chain != nil || m.AgentLimit != nil || !wire.onlyRequest() {
+			if !m.HumanSurface || m.ChatTurn || m.Chat != nil || m.Chain != nil || m.AgentLimit != nil || m.Requester != nil || !wire.onlyRequest() {
 				http.Error(w, "invalid browser request", 403)
 				return
 			}
@@ -627,6 +630,13 @@ func StatusFor(e error) int {
 		return http.StatusForbidden
 	}
 	return http.StatusServiceUnavailable
+}
+
+// Unclassified reports whether StatusFor gives e 503 only because no list
+// names it, and not for a known outage. Its answer then says nothing of the
+// cause, so the HTTP layer logs it.
+func Unclassified(e error) bool {
+	return e != nil && StatusFor(e) == http.StatusServiceUnavailable && !matches(e, unavailable)
 }
 
 // Reasons that WriteUnavailable puts in the body, so a client can tell a
@@ -956,6 +966,12 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 			return nil, ErrForbidden
 		}
 		m.AgentLimit = l
+	}
+	if r, ok := contract.RequesterFrom(ctx); ok {
+		if !contract.ValidRequester(&r) {
+			return nil, ErrForbidden
+		}
+		m.Requester = &r
 	}
 	m.Sign(c.config.SigningKey)
 	b, _ := json.Marshal(m)

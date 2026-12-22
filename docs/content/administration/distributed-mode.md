@@ -625,6 +625,7 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--backends-path` | `LOCALAI_BACKENDS_PATH` | `./backends` | Path to backend binaries |
 | `--models-path` | `LOCALAI_MODELS_PATH` | `./models` | Path to model files |
 | `--vram-budget` | `LOCALAI_VRAM_BUDGET` | *(empty)* | Cap the VRAM this node advertises for model placement, as a percentage (e.g. `80%`) or an absolute amount (e.g. `12GB`). Empty uses all detected VRAM. See [Per-node VRAM budget](#per-node-vram-budget). |
+| — | `LOCALAI_GPU_PREFERENCE` | *(automatic)* | Choose `discrete`, `integrated` or `all` on a worker with both discrete and integrated GPUs. See [Per-node VRAM budget](#per-node-vram-budget). |
 | `--vram-total` | `LOCALAI_VRAM_TOTAL` | *(empty)* | Total VRAM this node reports, as an absolute amount (e.g. `40GB`). Replaces GPU detection; use it when the detected VRAM is wrong. `LOCALAI_VRAM_BUDGET` is then resolved against this total. Empty uses detection. See [Per-node VRAM budget](#per-node-vram-budget). |
 | `--max-active-backends` | `LOCALAI_MAX_ACTIVE_BACKENDS` | *(empty)* | Models kept loaded on this node (`0` = no limit). Empty uses the cluster setting. See [Per-node memory limits](#per-node-memory-limits). |
 | `--model-swap` | `LOCALAI_MODEL_SWAP` | *(empty)* | `true` or `false`: unload the least recently used idle model on this node to make room for another. Empty uses the cluster setting. |
@@ -846,7 +847,7 @@ closely; on discrete-GPU nodes they can change independently.
 
 ### Windows workers
 
-A worker can run natively on Windows (amd64). It serves the llama.cpp backend, the only backend with a Windows build. A model that the scheduler places on a Windows worker and that needs another backend fails on that node with "this backend has no Windows build", so use node labels to keep such models on Linux or macOS workers. The worker reports the GPU and VRAM through `nvidia-smi` for NVIDIA GPUs and through DirectX (DXGI) and the "GPU Adapter Memory" performance counters for other GPUs. The frontend and the workers can run on different operating systems. To run the worker as a Windows service and for the other limits, see [Distributed mode and workers on Windows]({{% relref "/start/install/windows#distributed-mode-and-workers-on-windows" %}}).
+A worker can run natively on Windows (amd64). It serves the llama.cpp backend, the only backend with a Windows build that runs models itself. A model that the scheduler places on a Windows worker and that needs another backend fails on that node with "this backend has no Windows build", so use node labels to keep such models on Linux or macOS workers. The worker reports the GPU and VRAM through `nvidia-smi` for NVIDIA GPUs and through DirectX (DXGI) and the "GPU Adapter Memory" performance counters for other GPUs. The frontend and the workers can run on different operating systems. To run the worker as a Windows service and for the other limits, see [Distributed mode and workers on Windows]({{% relref "/start/install/windows#distributed-mode-and-workers-on-windows" %}}).
 
 ### CPU telemetry
 
@@ -901,6 +902,8 @@ A dash means no reading. For example, the per-stream rate needs time spent gener
 Move the pointer over the last minute or focus the chart and use the arrow keys to inspect both rates and the stream count.
 The frontend counts output when it receives progress from the backend. Network delays can move tokens between seconds.
 Gaps appear at startup, when a frontend misses data, or when the backend reports only a final token count.
+Only the `llama.cpp` backend reports progress. A worker that serves a stream with another backend, or with an older `llama.cpp` backend, has no rate. For `llama.cpp`, upgrade the backend on that worker.
+The fleet total then shows the other workers and the label **Partial**. If those workers are idle and the missing worker has requests, the total shows a dash, not zero.
 After two missed polls the page hides stale live values.
 **Output while generating** uses completed requests and excludes idle time. Changing its range leaves the live chart unchanged.
 
@@ -1568,9 +1571,11 @@ The value accepts the same formats as the standalone budget: a percentage (`80%`
 
 The Nodes page draws the VRAM bar of a node with a budget against the budget, and shows the detected total next to it, so an idle node with a `40GB` budget reads 0 of 40 GB in use, not 148 of 188 GB.
 
+Each hybrid worker chooses its own GPUs and reports memory for that selection. By default it prefers discrete cards unless an integrated GPU has at least twice the usable free memory of the best discrete card. The worker uses its startup budget to compare GPUs. It reports the selected total and current free memory without deducting that budget. The frontend enforces the allocation limit once, including any admin override. Set `LOCALAI_GPU_PREFERENCE=discrete`, `integrated` or `all` on the worker to override it. A model's explicit llama.cpp device setting still wins. See [Choosing GPUs on hybrid hosts]({{%relref "/models/vram-management#choosing-gpus-on-hybrid-hosts" %}}).
+
 **Budget and total are different settings.** `LOCALAI_VRAM_BUDGET` is the share of the node's VRAM that LocalAI may use. `LOCALAI_VRAM_TOTAL` is how much VRAM the node has, and replaces what GPU detection found. Use the total when detection is wrong (see [Troubleshooting]({{%relref "/administration/troubleshooting#wrong-vram-total-detected" %}})), and the budget to keep headroom. With both set, the budget applies to the total: `LOCALAI_VRAM_TOTAL=40GB` with `LOCALAI_VRAM_BUDGET=80%` offers 32 GB for placement.
 
-Runtime state: none is added. The worker reads the total at start and reports it on registration; the frontend stores it in the node registry with the other node fields, so every frontend sees the same figure.
+Each worker process caches its GPU choice across model loads and refreshes memory counters on every heartbeat. Changing the budget on the frontend affects placement without switching the worker’s GPUs. All frontends read the reported total from the shared node registry.
 
 ### Disk headroom
 
@@ -2003,7 +2008,9 @@ engine_args:
 
 ## ds4 Layer-Split Distributed Inference
 
-The ds4 backend (DeepSeek V4 Flash) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+The ds4 backend (see [the ds4 backend]({{%relref "/models/engines/ds4" %}}) for the model families) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+
+Layer split is not available for DeepSeek V4.1 (upstream has not implemented pipeline execution for it). Every machine must run the same ds4 backend version: upstream asks for the same commit on every peer, and the coordinator and each worker are separate backend installs.
 
 This is **not** routed through the SmartRouter: it is a model-internal split, configured manually (Phase 1). It is unrelated to the NATS/PostgreSQL distributed mode described above.
 
@@ -2013,7 +2020,7 @@ This is **not** routed through the SmartRouter: it is a model-internal split, co
 
 ds4 uses a **coordinator/worker** split:
 
-- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is LocalAI's ds4 backend and **listens** on a host/port. Workers dial into it.
+- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is the `ds4-server` that LocalAI's ds4 backend runs, and it **listens** on a host/port. Workers dial into it.
 - One or more **workers** own higher layer ranges (e.g. `20:output`). Each worker loads only its slice and **dials the coordinator** to register the range it can serve. The last worker normally owns the output head.
 - Activations flow through the connected slices and back to the coordinator. The route is "ready" only once the coordinator plus all connected workers cover every layer.
 
@@ -2035,8 +2042,8 @@ options:
 | Option | Meaning |
 |--------|---------|
 | `ds4_role:coordinator` | Enables distributed coordinator mode. Without `ds4_role`, the backend behaves as a normal single-node ds4 model. |
-| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). |
-| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. |
+| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). Required with `ds4_role:coordinator`. |
+| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. Required with `ds4_role:coordinator`. |
 | `ds4_route_timeout:60` | Optional. Seconds the coordinator waits for the worker route to form before returning an error on a request. Defaults to 60. |
 
 {{% callout style="warning" %}}
@@ -2057,7 +2064,7 @@ local-ai worker ds4-distributed -- \
   --coordinator <coordinator-host> 1234
 ```
 
-`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker` binary, passing everything after `--` straight through.
+`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker`, a link to upstream's `ds4` command line tool, passing everything after `--` straight through.
 
 ### Layer-range semantics
 

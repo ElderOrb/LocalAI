@@ -597,6 +597,11 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig) string { return o.Collections.EmbeddingModel },
 		func(o *ApplicationConfig, v string) { o.Collections.EmbeddingModel = v },
 		restartRequired()),
+	field("collections_reranker_model",
+		func(s *RuntimeSettings) **string { return &s.CollectionsRerankerModel },
+		func(o *ApplicationConfig) string { return o.Collections.RerankerModel },
+		func(o *ApplicationConfig, v string) { o.Collections.RerankerModel = v },
+		restartRequired()),
 	field("collections_max_chunking_size",
 		func(s *RuntimeSettings) **int { return &s.CollectionsMaxChunkingSize },
 		func(o *ApplicationConfig) int { return o.Collections.MaxChunkingSize },
@@ -661,6 +666,19 @@ var runtimeSettingsFields = []fieldSpec{
 		func(s *RuntimeSettings) **bool { return &s.ChatsLocalAIAdmin },
 		func(o *ApplicationConfig) bool { return !o.DisableChatsLocalAIAdmin },
 		func(o *ApplicationConfig, v bool) { o.DisableChatsLocalAIAdmin = !v }),
+	withApply(field("chats_tool_budget_percent",
+		func(s *RuntimeSettings) **int { return &s.ChatsToolBudgetPercent },
+		(*ApplicationConfig).EffectiveChatsToolBudgetPercent,
+		(*ApplicationConfig).setChatsToolBudgetPercent),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			v := *s.ChatsToolBudgetPercent
+			if !ValidToolBudgetPercent(v) {
+				xlog.Warn("invalid chats_tool_budget_percent in runtime settings", "value", v)
+				return false
+			}
+			o.setChatsToolBudgetPercent(v)
+			return true
+		}),
 	// Load the large LocalAI tool groups on demand: read at each turn, so no
 	// restart. Empty is auto.
 	withApply(field("chats_tool_search",

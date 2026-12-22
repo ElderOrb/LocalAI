@@ -681,6 +681,8 @@ protogen: protogen-go
 # bin/protoc. protogen-go invokes a bare ./protoc, and the protoc target must
 # stay up-to-date once the binary is in place, so on Windows we extract the
 # .exe and rename it to ./protoc (MSYS sh runs extensionless PE binaries).
+# Some Git for Windows installs have no unzip; Windows ships bsdtar, which
+# reads zip files.
 PROTOC_MEMBER := bin/protoc$(if $(findstring NT,$(OS)),.exe)
 
 protoc:
@@ -715,7 +717,11 @@ protoc:
 	fi; \
 	URL=https://github.com/protocolbuffers/protobuf/releases/download/v31.1/$$FILE; \
 	curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 $$URL -o protoc.zip && \
-	unzip -o -j -d $(CURDIR) protoc.zip $(PROTOC_MEMBER) && \
+	if command -v unzip >/dev/null 2>&1; then \
+	  unzip -o -j -d $(CURDIR) protoc.zip $(PROTOC_MEMBER); \
+	else \
+	  "$$SYSTEMROOT/System32/tar.exe" -xf protoc.zip --strip-components=1 $(PROTOC_MEMBER); \
+	fi && \
 	rm -f protoc.zip && \
 	[ ! -f ./protoc.exe ] || mv -f ./protoc.exe ./protoc
 
@@ -784,6 +790,7 @@ prepare-test-extra: protogen-python
 	$(MAKE) -C backend/go/qdrant-store
 	$(MAKE) -C backend/go/strata
 	$(MAKE) -C backend/go/colibri
+	$(MAKE) -C backend/go/ds4
 	$(MAKE) -C backend/go/avatarforcing-cpp
 
 test-extra: prepare-test-extra
@@ -824,6 +831,7 @@ test-extra: prepare-test-extra
 	$(MAKE) -C backend/go/qdrant-store test
 	$(MAKE) -C backend/go/strata test
 	$(MAKE) -C backend/go/colibri test
+	$(MAKE) -C backend/go/ds4 test
 	$(MAKE) -C backend/go/avatarforcing-cpp test
 
 ##
@@ -1550,10 +1558,6 @@ BACKEND_IK_LLAMA_CPP = ik-llama-cpp|ik-llama-cpp|.|false|false
 # weight-quant kernels the Bonsai / Ternary-Bonsai models ship in. Reuses
 # backend/cpp/llama-cpp grpc-server sources via a thin wrapper Makefile.
 BACKEND_BONSAI = bonsai|bonsai|.|false|false
-# ds4 is antirez/ds4, a DeepSeek V4 Flash-specific inference engine.
-# Single-model; hardware-only validation lives at tests/e2e-backends/
-# (BACKEND_BINARY mode); see docs/superpowers/plans/2026-05-11-ds4-backend.md.
-BACKEND_DS4 = ds4|ds4|.|false|false
 # privacy-filter wraps the standalone privacy-filter.cpp GGML engine (the
 # openai-privacy-filter PII/NER token classifier) — the TokenClassify RPC for
 # the PII redactor tier, on stock ggml with no llama.cpp carry-patches.
@@ -1571,6 +1575,8 @@ BACKEND_VALKEY_STORE = valkey-store|golang|.|false|true
 BACKEND_QDRANT_STORE = qdrant-store|golang|.|false|true
 BACKEND_STRATA = strata|golang|.|false|true
 BACKEND_COLIBRI = colibri|golang|.|false|true
+# ds4 runs antirez/ds4's ds4-server, built by backend/go/ds4's Makefile.
+BACKEND_DS4 = ds4|golang|.|false|true
 BACKEND_CLOUD_PROXY = cloud-proxy|golang|.|false|true
 BACKEND_LOCALAI_PROXY = localai-proxy|golang|.|false|true
 BACKEND_HUGGINGFACE = huggingface|golang|.|false|true
@@ -1669,7 +1675,6 @@ endef
 $(eval $(call generate-docker-build-target,$(BACKEND_LLAMA_CPP)))
 $(eval $(call generate-docker-build-target,$(BACKEND_IK_LLAMA_CPP)))
 $(eval $(call generate-docker-build-target,$(BACKEND_BONSAI)))
-$(eval $(call generate-docker-build-target,$(BACKEND_DS4)))
 $(eval $(call generate-docker-build-target,$(BACKEND_PRIVACY_FILTER)))
 $(eval $(call generate-docker-build-target,$(BACKEND_AUDIO_CPP)))
 $(eval $(call generate-docker-build-target,$(BACKEND_PIPER)))
@@ -1678,6 +1683,7 @@ $(eval $(call generate-docker-build-target,$(BACKEND_VALKEY_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_QDRANT_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_STRATA)))
 $(eval $(call generate-docker-build-target,$(BACKEND_COLIBRI)))
+$(eval $(call generate-docker-build-target,$(BACKEND_DS4)))
 $(eval $(call generate-docker-build-target,$(BACKEND_CLOUD_PROXY)))
 $(eval $(call generate-docker-build-target,$(BACKEND_LOCALAI_PROXY)))
 $(eval $(call generate-docker-build-target,$(BACKEND_HUGGINGFACE)))

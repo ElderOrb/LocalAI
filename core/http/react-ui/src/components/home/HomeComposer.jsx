@@ -12,6 +12,7 @@ import DictateButton from './DictateButton'
 // eslint-disable-next-line no-unused-vars
 import { StagedAttachment } from '../chat/Attachments'
 import { useFileDrop } from '../../hooks/useFileDrop'
+import { promptHeightStyle, usePromptResize } from '../../hooks/useResizablePrompt'
 import { Tag } from '../ui'
 
 // The Enter glyph is not in the kit sprite. A return arrow in a darker cell
@@ -65,6 +66,9 @@ function Marked({ text, upto }) {
 //                hidden while dictation records or transcribes.
 //   mode         a node drawn before dictation and Live, beside Send (the
 //                incognito button)
+//   blockedReason why no message can be sent now (the agent is paused): the
+//                box, Send, dictation and attach are off and the reason is
+//                said under the box. Stop stays.
 //   dock         a node that takes the place of the message box (the Live
 //                dock); dictation is hidden while it shows. message and
 //                onSubmit stay as they are.
@@ -75,10 +79,14 @@ export default function HomeComposer({
   streaming = false, onStop, stopTitle, onPaste, onKeyDownExtra,
   rows = 3, strictEnter = false, testId = 'home-composer',
   textareaTestId, textareaClass = '', sendId, sendTestId, hint, onDictateError, extras, live, mode, dock,
-  attachDisabled = false, attachTitle, fileTestId, queueWhileStreaming = false, onDictate, onClearFiles,
+  attachDisabled: noAttach = false, blockedReason = '', attachTitle, fileTestId, queueWhileStreaming = false, onDictate, onClearFiles,
 }) {
   const { t } = useTranslation('home')
+  const attachDisabled = noAttach || Boolean(blockedReason)
   const fileRef = useRef(null)
+  // The user can drag the box to a height they keep for the next visit.
+  usePromptResize(textareaRef)
+  const promptStyle = useMemo(() => promptHeightStyle(), [])
   const [active, setActive] = useState(null)
   const [dismissed, setDismissed] = useState(false)
   const [dictation, setDictation] = useState('idle')
@@ -186,6 +194,7 @@ export default function HomeComposer({
   }
 
   const submit = () => {
+    if (blockedReason) return
     const exact = actions.find(c => c.addonId && c.cmd === message.trim())
     if (exact) { onMessage(''); onRunAction(exact.id, exact); return }
     // A command of the user is never sent as typed: its prompt goes in the box
@@ -241,7 +250,7 @@ export default function HomeComposer({
       {files.length > 0 && (
         <div className="home-file-tags">
           {files.map((f, i) => (
-            <StagedAttachment key={i} file={f} onRemove={() => onRemoveFile(f)} removeLabel={t('input.removeFile', { name: f.name })} />
+            <StagedAttachment key={i} file={f} files={files} index={i} onRemove={() => onRemoveFile(f)} removeLabel={t('input.removeFile', { name: f.name })} />
           ))}
         </div>
       )}
@@ -252,10 +261,12 @@ export default function HomeComposer({
           ref={textareaRef}
           className={`home-textarea${textareaClass ? ` ${textareaClass}` : ''}`}
           data-testid={textareaTestId}
+          style={promptStyle}
           value={message}
           onChange={(e) => onMessage(e.target.value)}
           placeholder={placeholder || t('input.placeholder')}
           aria-label={t('input.label')}
+          disabled={Boolean(blockedReason)}
           rows={rows}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
@@ -314,6 +325,8 @@ export default function HomeComposer({
         )}
       </div>
 
+      {blockedReason && <p className="home-blocked" role="status" data-testid="composer-blocked"><Icon name="pause" />{blockedReason}</p>}
+
       <div className="home-cmd__foot">
         {/* The left group wraps when many add-ons are installed; Send and the
             controls beside it keep their place. */}
@@ -328,7 +341,7 @@ export default function HomeComposer({
         <span className="home-input-hint">{dock ? '' : hint || t('input.enterHint')}</span>
         <div className="home-attach-buttons">
           {mode}
-          {!dock && (
+          {!dock && !blockedReason && (
             <DictateButton
               onText={onDictate || ((text) => onMessage(message.trim() ? `${message.trimEnd()} ${text}` : text))}
               onError={onDictateError}
@@ -361,7 +374,7 @@ export default function HomeComposer({
             data-testid={sendTestId}
             data-empty={message.trim() || files.length > 0 ? undefined : 'true'}
             data-loading={sending ? 'true' : undefined}
-            disabled={!canSend || !!dock}
+            disabled={!canSend || !!dock || Boolean(blockedReason)}
             title={sendTitle}
           >
             <span className="home-send-btn__label">{t('input.send')}</span>

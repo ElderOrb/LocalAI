@@ -11,6 +11,8 @@ import { reportUnauthorized } from './sessionEvents'
 import { INCOGNITO_HEADER, forgetIncognitoChat, incognitoChatLevel, incognitoHeaders } from './incognito'
 
 const enc = encodeURIComponent
+// The mark of words a person typed (TypedHeader of the chat routes).
+const TYPED = { 'X-LocalAI-Typed': 'true' }
 const userQ = (userId) => userId ? `?user_id=${enc(userId)}` : ''
 
 async function handleResponse(response) {
@@ -99,6 +101,9 @@ export const engineSettingsApi = {
 
 // Models API
 export const modelsApi = {
+  // Dry-run the install of a gallery entry (admin only). Nothing is installed.
+  // body: { entry, base_config?, probe? }; the answer is a SimulateReport.
+  simulate: (body, options) => postJSON('/models/simulate', body, options),
   list: (params) => fetchJSON(buildUrl(API_CONFIG.endpoints.models, params)),
   // Remote sources (Hugging Face and the sources that add-ons provide). params
   // come from remoteSearchParams().
@@ -257,10 +262,14 @@ export const chatsApi = {
   // the chat gets the LocalAI management tools (admin only, setting on).
   // switches are the drafted switches of a new chat (useChatSwitches): the
   // chat is stored with them.
-  create: (model, title, agentId, assistant, switches, projectId) => postJSON(API_CONFIG.endpoints.chats, {
+  // picks are the sandbox profile and the network preset of a new chat,
+  // { sandboxProfile, network }, each empty to keep what a new chat has.
+  create: (model, title, agentId, assistant, switches, projectId, picks) => postJSON(API_CONFIG.endpoints.chats, {
     ...(model ? { model } : {}), ...(title ? { title } : {}), ...(agentId ? { agent_id: agentId } : {}),
     ...(assistant ? { assistant: true } : {}), ...(switches ? { switches } : {}),
     ...(projectId ? { project_id: projectId } : {}),
+    ...(picks?.sandboxProfile ? { sandbox_profile: picks.sandboxProfile } : {}),
+    ...(picks?.network ? { network: picks.network } : {}),
   }),
   get: (id) => fetchJSON(API_CONFIG.endpoints.chat(id)),
   delete: (id) => fetchJSON(API_CONFIG.endpoints.chat(id), { method: 'DELETE' }),
@@ -314,19 +323,24 @@ export const chatsApi = {
   // With files the message goes as a form: the server saves the files in the
   // chat's folder of the user's workspace and the model gets their paths.
   // command: { skill } or { agent } of a message typed as a slash command.
-  send: async (id, text, files = [], command) => {
+  // typed says the person typed text in the composer. The server takes it from
+  // nothing else, so no caller but the composer may set it: in a messaging chat
+  // such a message gets the MCP and LocalAI tools.
+  send: async (id, text, files = [], command, { typed = false } = {}) => {
+    const mark = typed ? TYPED : {}
     const cmd = {}
     if (command?.skill) cmd.skill = command.skill
     if (command?.agent) cmd.agent = command.agent.id || command.agent
-    if (!files.length) return postJSON(API_CONFIG.endpoints.chatMessages(id), { text, ...cmd })
+    if (!files.length) return postJSON(API_CONFIG.endpoints.chatMessages(id), { text, ...cmd }, { headers: { 'Content-Type': 'application/json', ...mark } })
     const form = new FormData()
     form.append('text', text)
     Object.entries(cmd).forEach(([k, v]) => form.append(k, v))
     files.forEach(f => form.append('files', f, f.name))
-    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: incognitoHeaders() })
+    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: incognitoHeaders(mark) })
     return handleResponse(res)
   },
-  editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }) }),
+  // A waiting message is edited in a text field, so the words are typed.
+  editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }), headers: { 'Content-Type': 'application/json', ...TYPED } }),
   cancelPending: (id, pid) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'DELETE' }),
   sendNow: (id) => postJSON(API_CONFIG.endpoints.chatSendNow(id), {}),
   // Takes a chat out of the line of its agent, which has no free place.
@@ -650,6 +664,8 @@ export const modelMCPServersApi = {
 // MCP connectors: the MCP servers a user defines for their chats. Tokens,
 // headers and environments only go in; the server never returns them.
 export const chatMCPConnectorsApi = {
+  oauthStart: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/start`, {}),
+  oauthDisconnect: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/disconnect`, {}),
   list: () => fetchJSON('/api/chats/mcp-connectors'),
   create: (body) => postJSON('/api/chats/mcp-connectors', body),
   update: (id, body) => fetchJSON(`/api/chats/mcp-connectors/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
@@ -702,6 +718,9 @@ export const chatToolsApi = {
   // The tools of a chat that does not exist yet, on model with the agent.
   // switches: the add-ons switched off in the composer (addons_off), which free room under the add-on tool cap.
   draft: (model, agentId, switches) => fetchJSON(`/api/chats/draft/tools${draftQuery(model, agentId, switches)}`),
+  // What the form of a saved agent offers on model: the same list with the
+  // connectors for agents only, which a chat with no agent does not get.
+  agentDraft: (model) => fetchJSON(`/api/chats/draft/tools?${new URLSearchParams({ for: 'agent', ...(model && { model }) })}`),
   setMcpOff: (chat, off) => fetchJSON(`/api/chats/${enc2(chat)}/mcp`, { method: 'PUT', body: JSON.stringify({ off }) }),
   // on lists the opt-in groups that are on (saved_agents); omit it to keep them.
   setBuiltinsOff: (chat, off, on) => fetchJSON(`/api/chats/${enc2(chat)}/builtins`, { method: 'PUT', body: JSON.stringify(on ? { off, on } : { off }) }),
@@ -715,6 +734,9 @@ export const chatAgentsApi = {
   update: (id, body) => fetchJSON(`/api/chats/agents/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
   // memory says what to do with the agent's own notes: keep (the default) or delete.
   // force deletes an agent that automations use (automations lists them).
+  // A paused agent starts no new run; only these two change the flag.
+  pause: (id) => postJSON(`/api/chats/agents/${enc2(id)}/pause`, {}),
+  resume: (id) => postJSON(`/api/chats/agents/${enc2(id)}/resume`, {}),
   remove: (id, memory, force) => fetchJSON(`/api/chats/agents/${enc2(id)}${q({ memory, force: force ? 'true' : undefined })}`, { method: 'DELETE' }),
   automations: (id) => fetchJSON(`/api/chats/agents/${enc2(id)}/automations`),
   // Moves the agent to another project, or out of its project (project_id ''):
@@ -792,6 +814,10 @@ export const chatConnectorsApi = {
   // setNotify chooses one of those chats (the person's own session; an add-on cannot).
   notify: (id) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`),
   setNotify: (id, chat) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`, { method: 'PUT', body: JSON.stringify({ chat }) }),
+  // Verifying a person: a code that they send to the bot from their account,
+  // then "This is me" on the verified account.
+  pair: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/pairing`, {}),
+  setMe: (id, sender, me) => fetchJSON(`/api/chats/connectors/${enc2(id)}/paired/${enc2(sender)}`, { method: 'PUT', body: JSON.stringify({ me }) }),
   // Makes a binding of the caller shareable: { resource_id, shared_with }, the
   // ID of the binding in /api/shares/connection (sharesApi).
   share: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/share`, {}),
@@ -901,6 +927,8 @@ export const chatChangesApi = {
   list: (status) => fetchJSON(`/api/chats/changes${q({ status })}`),
   get: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}`),
   confirm: (id, content) => postJSON(`/api/chats/changes/${enc2(id)}/confirm`, content === undefined ? {} : { content }),
+  // A delivery change is confirmed by the person's own tab only: it names the proposal.
+  confirmDelivery: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': id }, body: '{}' }),
   dismiss: (id) => postJSON(`/api/chats/changes/${enc2(id)}/dismiss`, {}),
   undo: (id) => postJSON(`/api/chats/changes/${enc2(id)}/undo`, {}),
   contextFiles: () => fetchJSON('/api/chats/context-files'),
@@ -1092,6 +1120,10 @@ export const metricsApi = {
 // P2P layer: status, invites and paired devices (admin). Invites and devices
 // answer 409 outside mode "share". The invite link is in the mint answer only.
 export const p2pNetApi = {
+  lan: (signal) => fetchJSON(API_CONFIG.endpoints.p2pLan, { signal, cache: 'no-store' }),
+  decideLan: (peerId, sessionId, approve) => postJSON(API_CONFIG.endpoints.p2pLanDecision, {
+    peer_id: peerId, session_id: sessionId, approve,
+  }),
   status: () => fetchJSON(API_CONFIG.endpoints.p2pStatus),
   mintInvite: (body) => postJSON(API_CONFIG.endpoints.p2pInvites, body),
   invites: () => fetchJSON(API_CONFIG.endpoints.p2pInvites),
@@ -1114,6 +1146,18 @@ export const myP2PApi = {
   devices: () => fetchJSON(API_CONFIG.endpoints.p2pMyDevices),
   renameDevice: (id, label) => fetchJSON(API_CONFIG.endpoints.p2pMyDevice(id), { method: 'PATCH', body: JSON.stringify({ label }) }),
   revokeDevice: (id) => fetchJSON(API_CONFIG.endpoints.p2pMyDevice(id), { method: 'DELETE' }),
+}
+
+// Sharing groups (admin): named sets of paired peers and local accounts to
+// which remotes and federation groups are shared. Not federation groups.
+export const p2pGroupsApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.p2pGroups),
+  matrix: () => fetchJSON(API_CONFIG.endpoints.p2pGroupMatrix),
+  create: (body) => postJSON(API_CONFIG.endpoints.p2pGroups, body),
+  update: (id, body) => fetchJSON(API_CONFIG.endpoints.p2pGroup(id), { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (id) => fetchJSON(API_CONFIG.endpoints.p2pGroup(id), { method: 'DELETE' }),
+  assign: (id, kind, rid) => postJSON(API_CONFIG.endpoints.p2pGroupShares(id), { kind, id: rid }),
+  unassign: (id, kind, rid) => fetchJSON(`${API_CONFIG.endpoints.p2pGroupShares(id)}?kind=${encodeURIComponent(kind)}&rid=${encodeURIComponent(rid)}`, { method: 'DELETE' }),
 }
 
 // Federation (admin): the instances that can serve a group and the groups,

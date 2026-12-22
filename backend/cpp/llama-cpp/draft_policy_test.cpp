@@ -664,6 +664,29 @@ static void test_auto_paused_steps_not_counted() {
     EXPECT(!pol.mode().settled(1), "paused steps do not measure the modes");
 }
 
+static void test_auto_refresh_ends_after_a_surprise() {
+    // A hard stretch turns the choice to plain decoding. The text turns easy again, samples are accepted
+    // whole, and drafting takes over before the series of close samples ends. Plain decoding is timed
+    // again later: that window must end, or the stream never drafts again.
+    policy pol(params(), true, waking());
+    const std::vector<slot_in> one = { { 0, 1, 3, 100 } };
+    const int steps = 20000;
+    int drafted = 0;
+    for (int i = 0; i < steps; ++i) {
+        const auto k = pol.plan(one);
+        if (k[0] > 0) {
+            const bool hard = i >= 1500 && i < 1800;
+            const int  n    = hard ? 0 : i % 3 == 0 ? k[0] : i % 3 == 1 ? 1 : 0;
+            pol.observe_accept(0, k[0], n, nullptr);
+            drafted += i >= steps / 2;
+        }
+        pol.observe_step(10000 + 2000 * k[0], 1 + k[0], true);
+    }
+    EXPECT(pol.mode().switches() >= 2, "plain decoding on the hard stretch, then drafting again");
+    EXPECT(pol.mode().chosen_on(1), "drafting is the choice at the end");
+    EXPECT(drafted > steps / 2 * 9 / 10, "and the stream drafts");
+}
+
 static void test_auto_paused_drafter_wakes() {
     // a drafter that cannot catch up: after a pause it processes `wake` batches before it drafts
     policy pol(params(), true, waking());
@@ -864,6 +887,38 @@ static void test_multi_takes_the_users_length() {
     EXPECT(lose.draft_steps < 0.15 * lose.steps, "the user's length is still kept only while it pays");
 }
 
+static void test_multi_fixed_from_two_streams() {
+    mode_params mp = waking_multi();
+    mp.multi_len = 2;
+    mp.multi_fixed = true;
+    // drafts that lose (acceptance 0.8, a verify step twice the plain one): the verdict path would stop them
+    multi_sim lose;
+    lose.acc = 0.8;
+    policy pol(params(), true, mp);
+    run_multi(pol, lose, 2000);
+    EXPECT(lose.draft_steps >= lose.steps - mp.wake - 1, "fixed drafts at every step, no probes, no verdicts");
+    EXPECT(lose.max_len == 2, "the fixed length");
+    multi_sim two;
+    two.n = 2;
+    policy p2(params(), true, mp);
+    run_multi(p2, two, 500);
+    EXPECT(two.draft_steps >= two.steps - mp.wake - 1 && two.max_len == 2, "two streams are enough");
+    // one stream still runs the arms, as before
+    policy one(params(), true, mp);
+    for (int i = 0; i < 400; ++i) {
+        const auto q = one.plan({ { 0, 1, 8, 100 } });
+        one.observe_step(10000 + 2000 * q[0], 1 + q[0], true);
+    }
+    EXPECT(one.mode().settled(1), "one stream keeps the controller");
+    mode_params off = waking_multi();
+    off.multi_fixed = false;
+    multi_sim lose2;
+    lose2.acc = 0.8;
+    policy p3(params(), true, off);
+    run_multi(p3, lose2, 4000);
+    EXPECT(lose2.draft_steps < 0.15 * lose2.steps, "without the switch the verdict still stops losing drafts");
+}
+
 static void test_short_mtp_group() {
     short_mtp_group group;
     std::vector<slot_in> in;
@@ -934,6 +989,7 @@ int main() {
     test_auto_samples_and_refresh();
     test_auto_buckets_and_dirty_steps();
     test_auto_paused_steps_not_counted();
+    test_auto_refresh_ends_after_a_surprise();
     test_auto_paused_drafter_wakes();
     test_auto_new_request_drafts_at_once();
     test_auto_new_request_without_its_prompt();
@@ -942,6 +998,7 @@ int main() {
     test_multi_falls_back_to_plain();
     test_multi_recovers();
     test_multi_respects_caps_and_one_stream();
+    test_multi_fixed_from_two_streams();
     test_multi_takes_the_users_length();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

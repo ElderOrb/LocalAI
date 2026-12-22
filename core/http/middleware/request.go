@@ -301,6 +301,9 @@ func (re *RequestExtractor) setModelAndConfig(initializer func() schema.LocalAIR
 					})
 				}
 				cfg = resolved
+			} else if cfg != nil && cfg.HasRouter() {
+				// RouteModel may pick a chain, and a retry needs the body.
+				c.Set(contextKeyFailoverResolver, failoverResolver(re.resolveFailover))
 			} else {
 				stopFailoverRecording(c)
 			}
@@ -776,6 +779,10 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 		config.RepeatPenalty = input.RepeatPenalty
 	}
 
+	if input.RepeatLastN != 0 {
+		config.RepeatLastN = input.RepeatLastN
+	}
+
 	if input.FrequencyPenalty != 0 {
 		config.FrequencyPenalty = input.FrequencyPenalty
 	}
@@ -815,10 +822,15 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 			config.InputStrings = append(config.InputStrings, inputs)
 		}
 	case []any:
+		// An array of numbers is one input of token ids, as in the OpenAI
+		// embeddings API; an array of arrays holds one input per array.
+		var flatTokens []int
 		for _, pp := range inputs {
 			switch i := pp.(type) {
 			case string:
 				config.InputStrings = append(config.InputStrings, i)
+			case float64:
+				flatTokens = append(flatTokens, int(i))
 			case []any:
 				tokens := []int{}
 				inputStrings := []string{}
@@ -837,6 +849,9 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 				config.InputToken = append(config.InputToken, tokens)
 				config.InputStrings = append(config.InputStrings, inputStrings...)
 			}
+		}
+		if len(flatTokens) > 0 {
+			config.InputToken = append(config.InputToken, flatTokens)
 		}
 	}
 

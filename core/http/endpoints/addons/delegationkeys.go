@@ -46,6 +46,25 @@ type DelegationConnection struct {
 	Retired bool `json:"retired,omitempty"`
 }
 
+// DelegationNounView is the add-on's word for its resources, such as board
+// (capabilities.resources). Noun and NounPlural are its own words in English;
+// Nouns are the translations of the manifest by language tag. Plain text.
+type DelegationNounView struct {
+	Noun       string                           `json:"noun" example:"board"`
+	NounPlural string                           `json:"nounPlural" example:"boards"`
+	Nouns      map[string]contract.ResourceText `json:"nouns,omitempty"`
+}
+
+// nounView is the word of a manifest for its resources, or nil when it
+// declares none.
+func nounView(r *contract.ResourceTools, texts map[string]contract.ResourceText) *DelegationNounView {
+	if r == nil || r.Noun == "" {
+		return nil
+	}
+	_, plural := contract.ResolveResourceNouns(r.Noun, r.NounPlural, nil, "")
+	return &DelegationNounView{Noun: r.Noun, NounPlural: plural, Nouns: maps.Clone(texts)}
+}
+
 func keyView(id string, title, desc *contract.Localized) DelegationKeyView {
 	v := DelegationKeyView{ID: id}
 	if title != nil {
@@ -229,17 +248,17 @@ func mergeDestinations(want []DelegationConnection, stored []delegations.Connect
 			return "This connection cannot receive messages"
 		}
 		if len(w.Channels) > connectors.MaxChannels {
-			return "Choose approved channels on this connection"
+			return "Choose channels that the bot of this connection may post to"
 		}
 		for n, id := range w.Channels {
 			if id == "" || slices.Contains(w.Channels[:n], id) {
-				return "Choose each approved channel once"
+				return "Choose each channel once"
 			}
 			if slices.Contains(old.Channels, id) {
 				continue
 			}
 			if b.Unavailable || !b.Enabled || !slices.ContainsFunc(b.Channels, func(ch DelegationChannel) bool { return ch.ID == id }) {
-				return "Choose approved channels on this connection"
+				return "Choose channels that the bot of this connection may post to"
 			}
 		}
 	}

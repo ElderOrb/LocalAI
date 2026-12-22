@@ -58,6 +58,9 @@ type scriptedBot struct {
 	polls    int
 	inflight int
 	media    map[string]botMedia // by file_id: what getFile and the download answer
+
+	// hold keeps the next call of a method open until its channel is closed.
+	hold map[string]chan struct{}
 }
 
 // botMedia is a file of a message that the bot can download.
@@ -103,6 +106,15 @@ func newScriptedBot() *scriptedBot {
 		}
 		path := r.URL.EscapedPath()
 		method := path[strings.LastIndex(path, "/")+1:]
+		// A held method waits here, before the lock, so that the other calls
+		// and the reads of the spec go on.
+		b.mu.Lock()
+		held := b.hold[method]
+		delete(b.hold, method)
+		b.mu.Unlock()
+		if held != nil {
+			<-held
+		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -767,8 +779,8 @@ var _ = Describe("connectors", func() {
 		off := r.bind(studio.ConnectorInput{Name: "Off", NotifyChat: "999"})
 		_, err := r.conns.SetConnectorEnabled(context.Background(), alice, off.ID, false)
 		Expect(err).NotTo(HaveOccurred())
-		r.conns.Forward(context.Background(), notify.Notification{Principal: alice, Source: notify.SourceTrigger, Title: "Nightly failed", Body: "took longer than 15m", Link: "/app/chats/c1"})
-		r.conns.Forward(context.Background(), notify.Notification{Principal: "bob", Source: notify.SourceTrigger, Title: "Bob's", Body: "x"})
+		r.conns.Forward(context.Background(), notify.Notification{Principal: alice, Source: notify.SourceTrigger, ToChat: true, Title: "Nightly failed", Body: "took longer than 15m", Link: "/app/chats/c1"})
+		r.conns.Forward(context.Background(), notify.Notification{Principal: "bob", Source: notify.SourceTrigger, ToChat: true, Title: "Bob's", Body: "x"})
 		waitFor("the message", func() bool { return len(bot.answers()) == 1 })
 		time.Sleep(60 * time.Millisecond)
 		bot.mu.Lock()
@@ -780,7 +792,7 @@ var _ = Describe("connectors", func() {
 		Expect(bot.sentTo[0]).To(BeNumerically("==", 314), "sent %q to %v", bot.sent, bot.sentTo)
 	})
 
-	It("forwards what a trigger or a connector sent, and never what the system sent", func() {
+	It("forwards what a connector sent, and never what the system sent", func() {
 		sh, bot := newShared(), newScriptedBot()
 		r := newConnRig(sh, connStore(), bot, connSay("ok"), nil)
 		r.bind(studio.ConnectorInput{NotifyChat: "314"})
@@ -805,7 +817,7 @@ var _ = Describe("connectors", func() {
 		r.bind(studio.ConnectorInput{NotifyChat: "314"})
 		// The inbox hook runs after the notification is stored.
 		r.inbox.OnAdd(func(n notify.Notification) { r.conns.Forward(context.Background(), n) })
-		n, err := r.inbox.Add(context.Background(), notify.Notification{Principal: alice, Source: notify.SourceTrigger, Title: "T", Body: "B"})
+		n, err := r.inbox.Add(context.Background(), notify.Notification{Principal: alice, Source: notify.SourceTrigger, ToChat: true, Title: "T", Body: "B"})
 		Expect(err).NotTo(HaveOccurred(), "the notification was not stored")
 		Expect(n.ID).NotTo(BeNumerically("==", 0), "the notification was not stored: %v", err)
 		got, _ := r.inbox.Count(context.Background(), alice)
@@ -829,7 +841,7 @@ var _ = Describe("connectors", func() {
 					case <-stop:
 						return
 					default:
-						r.conns.Forward(ctx, notify.Notification{Principal: alice, Source: notify.SourceTrigger, Title: "T", Body: "B"})
+						r.conns.Forward(ctx, notify.Notification{Principal: alice, Source: notify.SourceTrigger, ToChat: true, Title: "T", Body: "B"})
 					}
 				}
 			})

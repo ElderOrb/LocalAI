@@ -177,6 +177,8 @@ type RunCMD struct {
 	P2PListen                          []string      `name:"p2p-listen" env:"LOCALAI_P2P_LISTEN_MADDRS" help:"Listen multiaddrs of the P2P host in mode share (default: TCP and QUIC on every interface, random ports)" group:"p2p"`
 	P2PRelay                           []string      `name:"p2p-relay" sep:"none" help:"Relay multiaddr ending in /p2p/<peer ID>. Repeat for multiple addresses, or use none for direct connections only. Overrides the comma-separated LOCALAI_P2P_RELAYS list." group:"p2p"`
 	P2PBootstrap                       []string      `name:"p2p-bootstrap" env:"LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS" help:"Bootstrap peers of the P2P host, multiaddrs that end in /p2p/<peer ID> (default: the public bootstrap peers while the public DHT is on). Runtime setting p2p_bootstrap_peers" group:"p2p"`
+	P2PName                            string        `name:"p2p-name" env:"LOCALAI_P2P_NAME" help:"Instance name announced for LAN pairing in share mode (default LocalAI, up to 64 bytes)" group:"p2p"`
+	P2PLANPairing                      bool          `name:"p2p-lan-pairing" env:"LOCALAI_P2P_LAN_PAIRING" help:"Discover and pair new LocalAI instances on the LAN in share mode (off by default; requires mDNS)" group:"p2p"`
 	P2PIdentity                        string        `name:"p2p-identity" env:"LOCALAI_P2P_IDENTITY" help:"Key file of the P2P peer identity (default: <data path>/p2p/identity.key). It must survive a restart: every paired device and remote knows this server by it" group:"p2p"`
 	SingleActiveBackend                bool          `env:"LOCALAI_SINGLE_ACTIVE_BACKEND,SINGLE_ACTIVE_BACKEND" help:"Allow only one backend to be run at a time (deprecated: use --max-active-backends=1 instead)" group:"backends"`
 	MaxActiveBackends                  int           `env:"LOCALAI_MAX_ACTIVE_BACKENDS,MAX_ACTIVE_BACKENDS" default:"0" help:"Maximum number of backends to keep loaded at once (0 = unlimited, 1 = single backend mode). Least recently used backends are evicted when limit is reached" group:"backends"`
@@ -249,6 +251,7 @@ type RunCMD struct {
 	CollectionsStateDir        string `env:"LOCALAI_COLLECTIONS_STATE_DIR" help:"State directory of the collections" group:"collections"`
 	CollectionsVectorEngine    string `env:"LOCALAI_COLLECTIONS_VECTOR_ENGINE" help:"Vector engine of the collections: chromem or postgres (default chromem)" group:"collections"`
 	CollectionsEmbeddingModel  string `env:"LOCALAI_COLLECTIONS_EMBEDDING_MODEL" help:"Embedding model of the collections (default granite-embedding-107m-multilingual)" group:"collections"`
+	CollectionsRerankerModel   string `env:"LOCALAI_COLLECTIONS_RERANKER_MODEL" help:"Reranker model that reorders the results of a collection search (default none)" group:"collections"`
 	CollectionsDatabaseURL     string `env:"LOCALAI_COLLECTIONS_DATABASE_URL" help:"Database URL of the collections, for the postgres vector engine" group:"collections"`
 	CollectionsMaxChunkingSize int    `env:"LOCALAI_COLLECTIONS_MAX_CHUNKING_SIZE" help:"Maximum chunking size for collection documents (default 400)" group:"collections"`
 	CollectionsChunkOverlap    int    `env:"LOCALAI_COLLECTIONS_CHUNK_OVERLAP" help:"Chunk overlap size for collection documents (default 0)" group:"collections"`
@@ -280,6 +283,10 @@ type RunCMD struct {
 	SMTPPassword         string `env:"LOCALAI_SMTP_PASSWORD" help:"Outbound SMTP password" group:"auth"`
 	SMTPFrom             string `env:"LOCALAI_SMTP_FROM" help:"Sender email address for outbound auth emails" group:"auth"`
 	SMTPTLS              string `env:"LOCALAI_SMTP_TLS" default:"starttls" help:"Outbound SMTP TLS mode: starttls, tls, or none" group:"auth"`
+
+	// Voice profile limits for users who are not administrators.
+	VoiceProfilesPerUser     int   `name:"voice-profiles-per-user" env:"LOCALAI_VOICE_PROFILES_PER_USER" default:"20" help:"Most voice profiles one user who is not an administrator may own. 0 means no limit. Administrators have no limit" group:"auth"`
+	VoiceProfileBytesPerUser int64 `name:"voice-profile-bytes-per-user" env:"LOCALAI_VOICE_PROFILE_BYTES_PER_USER" default:"104857600" help:"Most bytes of reference audio the voice profiles of one user who is not an administrator may hold in total. 0 means no limit: with open registration, any account can then fill the disk. Administrators have no limit" group:"auth"`
 
 	// GitHub sign-in limited to members of GitHub orgs.
 	GitHubAllowedOrgs []string `name:"github-allowed-orgs" env:"LOCALAI_GITHUB_ALLOWED_ORGS" help:"Allow GitHub sign-in only to active members of at least one of these GitHub orgs (comma-separated logins, case-insensitive). Checked at every sign-in. Adds the read:org scope. Empty allows every GitHub user" group:"auth"`
@@ -593,6 +600,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		config.WithP2PMode(r.P2PMode),
 		config.WithP2PListenAddrs(r.P2PListen),
 		config.WithP2PBootstrapPeers(r.P2PBootstrap),
+		config.WithP2PLANPairing(r.P2PName, r.P2PLANPairing),
 		config.WithP2PIdentityPath(r.P2PIdentity),
 		config.WithLlamaCPPTunnelCallback(func(tunnels []string) {
 			if err := splitenv.SetLlama(tunnels); err != nil {
@@ -909,6 +917,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if r.CollectionsEmbeddingModel != "" {
 		opts = append(opts, config.WithCollectionsEmbeddingModel(r.CollectionsEmbeddingModel))
 	}
+	if r.CollectionsRerankerModel != "" {
+		opts = append(opts, config.WithCollectionsRerankerModel(r.CollectionsRerankerModel))
+	}
 	if r.CollectionsDatabaseURL != "" {
 		opts = append(opts, config.WithCollectionsDatabaseURL(r.CollectionsDatabaseURL))
 	}
@@ -1021,6 +1032,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if r.SMTPTLS != "" {
 		opts = append(opts, config.WithSMTPTLS(r.SMTPTLS))
 	}
+	if r.VoiceProfilesPerUser < 0 || r.VoiceProfileBytesPerUser < 0 {
+		return fmt.Errorf("--voice-profiles-per-user and --voice-profile-bytes-per-user must be 0 (no limit) or more")
+	}
+	opts = append(opts, config.WithVoiceProfileUserLimits(r.VoiceProfilesPerUser, r.VoiceProfileBytesPerUser))
 
 	if idleWatchDog || busyWatchDog {
 		opts = append(opts, config.EnableWatchDog)

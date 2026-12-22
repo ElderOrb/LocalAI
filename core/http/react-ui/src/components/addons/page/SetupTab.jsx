@@ -4,14 +4,16 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, Callout, EmptyState, LoadError, SkeletonRows, Switch, Tag } from '../../ui'
 import { MAX_AGENTS } from '../../../addons/delegationCalls'
-import { agentName, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
+import { agentName, canAddOther, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
 import AgentCard from './AgentCard'
 import ConnectionsSection from './ConnectionsSection'
+import GrantedPlaces from '../../places/GrantedPlaces'
+import ResourceNote from './ResourceNote'
 import Attention from './SetupNotices'
 
 // "Your setup": what the person lets the add-on use for them. Only what it
 // asks for is drawn. Nothing changes until they press Save.
-export default function SetupTab({ app, title, setup, items, onTools, onSection, onNavigate, onPanel }) {
+export default function SetupTab({ app, title, setup, items, onTools, onSection, onNavigate, onPanel, places }) {
   const { t, i18n } = useTranslation('addons')
   const { asks, view, draft, busy, status } = setup
 
@@ -39,7 +41,8 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
   const models = draft.model && !setup.models.includes(draft.model) ? [draft.model, ...setup.models] : setup.models
   const card = (row, i) => <AgentCard key={row.key} app={app} setup={setup} row={row} number={i + 1} onTools={onTools} onNavigate={onNavigate} />
   // With roles the cards follow the roles the add-on declares: one card for an
-  // agent that has several, and an empty one for a role nobody has.
+  // agent that has several, and an empty one for a role nobody has. The agents
+  // that hold none come after, in a part of their own.
   const byRole = () => {
     const empty = emptyRoles(roles, rows)
     const seen = new Set()
@@ -49,8 +52,23 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
       if (!row) out.push(<EmptyRole key={`role-${role.id}`} role={role} required={role.required} setup={setup} />)
       else if (!seen.has(row.key)) { seen.add(row.key); out.push(card(row, out.length)) }
     }
-    for (const row of rows.filter(r => r.agent && !seen.has(r.key))) out.push(card(row, out.length))
-    return <div className="ao-agents" data-testid="delegation-roles" data-empty={empty.length}>{out}</div>
+    // An open choice of an other agent has no agent yet; the row that stands
+    // in while nothing is chosen is not one.
+    const others = rows.filter(r => !r.roles.length && (r.agent || r.extra))
+    const canAdd = canAddOther(view, rows)
+    return (
+      <>
+        <div className="ao-agents" data-testid="delegation-roles" data-empty={empty.length}>{out}</div>
+        {(others.length > 0 || canAdd) && (
+          <div className="ao-others" role="group" aria-labelledby="ao-setup-others" data-testid="delegation-others">
+            <h4 id="ao-setup-others" className="ao-others__title">{t('setup.others')}</h4>
+            <p className="ao-note">{t('setup.othersNote')}</p>
+            {others.length > 0 && <div className="ao-agents">{others.map((r, i) => card(r, out.length + i))}</div>}
+            {canAdd && <div><Button size="sm" icon="plus" disabled={busy} onClick={setup.addOther} data-testid="delegation-add-other">{t('setup.addOther')}</Button></div>}
+          </div>
+        )}
+      </>
+    )
   }
   const panelButton = (variant) => (
     <Button
@@ -62,7 +80,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
   return (
     <div className="ao-setup" data-testid="app-delegation">
       <Attention app={app} setup={setup} items={items} onTools={onTools} onSection={onSection} />
-      <p className="ao-note" data-testid="delegation-intro">{t(asks.agent ? 'delegation.introAgent' : 'delegation.intro')}</p>
+      <p className="ao-note" data-testid="delegation-intro">{t(asks.agent ? (view.inheritTools ? 'delegation.introAgentFollows' : 'delegation.introAgent') : 'delegation.intro')}</p>
       {setup.stale && (
         <Callout
           tone="error" role="alert" testId="delegation-stale"
@@ -81,6 +99,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
             <div>
               <h3 id="ao-setup-agents" className="ao-box__title">{t('setup.agents')}</h3>
               <p className="ao-note">{t(asks.run ? 'delegation.agentNote' : 'setup.agentsRead')}</p>
+              {roles.length > 0 && <ResourceNote resource={view.resource} plain="setup.rolesDefault" named="setup.rolesDefaultNoun" id="ao-setup-default-agents" testId="delegation-roles-default" />}
               {roles.length > 0 && <p className="ao-note">{t('setup.rolesNote')}</p>}
             </div>
             {agents.length > 0 && panelButton('primary')}
@@ -101,8 +120,15 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
         </section>
       )}
 
+      {places && (
+        <section className="ao-box" id="ao-section-places">
+          <GrantedPlaces places={places} addonId={app.id} addonTitle={title} disabled={busy} bindings={view.bindings} onDropChannel={setup.dropChannel} onChanged={(next) => setup.noteDelegation(next.delegation)} />
+        </section>
+      )}
+
       {asks.connection && (
         <ConnectionsSection
+          places={places}
           setup={setup}
           inbox={(asks.inbox || asks.notifyInbox) && <ul className="ao-rows"><InboxChoice setup={setup} /></ul>}
         />
@@ -116,7 +142,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
           <ul className="ao-rows">
             {asks.conversations && <Choice checked={draft.conversations} disabled={busy} onChange={(on) => setup.edit({ conversations: on })} label={t('delegation.conversations')} note={t('delegation.conversationsNote')} testId="delegation-conversations" />}
             {asks.inbox && !asks.connection && <InboxChoice setup={setup} />}
-            {asks.toolCalls && <Choice checked={draft.toolCalls && setup.picks.length > 0} disabled={busy || setup.picks.length === 0} onChange={(on) => setup.edit({ toolCalls: on })} label={t('delegation.toolCalls')} note={t('delegation.toolCallsNote')} testId="delegation-tool-calls" widens />}
+            {asks.toolCalls && <Choice checked={draft.toolCalls && setup.picks.length > 0} disabled={busy || setup.picks.length === 0} onChange={(on) => setup.edit({ toolCalls: on })} label={t('delegation.toolCalls')} note={t(setup.picks.some(r => r.toolMode === 'inherit') ? 'delegation.toolCallsNoteFollows' : 'delegation.toolCallsNote')} testId="delegation-tool-calls" widens />}
           </ul>
         </section>
       )}

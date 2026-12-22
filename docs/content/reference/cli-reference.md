@@ -227,6 +227,7 @@ The collections service is the knowledge base that the chats search. The old
 | `--collections-state-dir` | | State directory of the collections | `$LOCALAI_COLLECTIONS_STATE_DIR` |
 | `--collections-vector-engine` | `chromem` | `chromem` or `postgres` | `$LOCALAI_COLLECTIONS_VECTOR_ENGINE` |
 | `--collections-embedding-model` | `granite-embedding-107m-multilingual` | Embedding model of the collections | `$LOCALAI_COLLECTIONS_EMBEDDING_MODEL` |
+| `--collections-reranker-model` | | Reranker model that reorders the results of a collection search | `$LOCALAI_COLLECTIONS_RERANKER_MODEL` |
 | `--collections-database-url` | | Database URL for the `postgres` vector engine | `$LOCALAI_COLLECTIONS_DATABASE_URL` |
 | `--collections-max-chunking-size` | `400` | Maximum chunking size for documents | `$LOCALAI_COLLECTIONS_MAX_CHUNKING_SIZE` |
 | `--collections-chunk-overlap` | `0` | Chunk overlap for documents | `$LOCALAI_COLLECTIONS_CHUNK_OVERLAP` |
@@ -268,8 +269,32 @@ The collections service is the knowledge base that the chats search. The old
 | `--smtp-password` | | Outbound SMTP password | `$LOCALAI_SMTP_PASSWORD` |
 | `--smtp-from` | | Sender email address for outbound auth emails | `$LOCALAI_SMTP_FROM` |
 | `--smtp-tls` | `starttls` | Outbound SMTP TLS mode (`starttls`, `tls`, or `none`) | `$LOCALAI_SMTP_TLS` |
+| `--voice-profiles-per-user` | `20` | Most [voice profiles]({{% relref "/models/capabilities/audio/text-to-audio#voice-library" %}}) one user who is not an administrator may own. `0` means no limit. Administrators have no limit | `$LOCALAI_VOICE_PROFILES_PER_USER` |
+| `--voice-profile-bytes-per-user` | `104857600` (100 MiB) | Most bytes of reference audio the voice profiles of one user who is not an administrator may hold in total. `0` means no limit: with `--auth-registration-mode=open`, any account can then fill the disk. Administrators have no limit | `$LOCALAI_VOICE_PROFILE_BYTES_PER_USER` |
 
 See [Authentication & Authorization]({{%relref "/administration/authentication" %}}) for full documentation.
+
+## Password recovery command
+
+`local-ai auth reset-password --email admin@example.com` resets an existing local
+account through direct database access. It prompts twice with password input
+hidden, validates password strength, and revokes the account's sessions and reset
+tokens. It does not require SMTP or the old password.
+
+| Parameter | Default | Description | Environment Variable |
+|-----------|---------|-------------|----------------------|
+| `--email` | Required | Email of the existing local account | |
+| `--password-stdin` | `false` | Read one password from stdin instead of prompting; strips an optional final LF or CRLF | |
+| `--data-path` | `BASEPATH/data` | Server data directory containing `database.db` | `$LOCALAI_DATA_PATH` |
+| `--auth-database-url` | | PostgreSQL URL or SQLite file; overrides `--data-path` | `$LOCALAI_AUTH_DATABASE_URL`, `$DATABASE_URL` |
+
+Use the server's database configuration. The command is safe to run against a
+live server: a login verified against the old password cannot create a usable
+session after the reset.
+See [Recover a password from the server]({{% relref "/administration/authentication" %}}#recover-a-password-from-the-server)
+for automation and container examples. Roles, API keys, account status and data
+are preserved. For externally managed accounts, reset the password with the
+identity provider.
 
 ## Chats Flags
 
@@ -369,6 +394,8 @@ distinct from the `1` a failure reports.
 | `--p2p-mode` | `off` | `off`: no P2P layer. `connect`: this server dials out to remotes over P2P and accepts nobody (no invites, no sharing); it needs no authentication. `share`: connect, and accept paired devices; it requires authentication to be on, and the server refuses to start with `share` while authentication is off | `$LOCALAI_P2P_MODE` |
 | `--p2p-listen` | TCP and QUIC on every interface, random ports | Addresses the P2P host listens on in mode `share` (multiaddrs, repeatable) | `$LOCALAI_P2P_LISTEN_MADDRS` |
 | `--p2p-bootstrap` | the public bootstrap peers | Bootstrap peers, multiaddrs that end in `/p2p/<peer ID>`; also the runtime setting `p2p_bootstrap_peers` | `$LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS` |
+| `--p2p-name` | `LocalAI` | Public instance name for LAN pairing, up to 64 bytes | `$LOCALAI_P2P_NAME` |
+| `--p2p-lan-pairing` | `false` | Discover and pair new LAN instances in share mode (needs mDNS) | `$LOCALAI_P2P_LAN_PAIRING` |
 | `--p2p-identity` | `<data path>/p2p/identity.key` | The key file of the peer identity. Without a data path (`--data-path -`) and without this flag, P2P does not start: the identity must survive a restart | `$LOCALAI_P2P_IDENTITY` |
 
 The mode is also the runtime setting `p2p_mode`. The setting rejects `share` with the same message while authentication is off.

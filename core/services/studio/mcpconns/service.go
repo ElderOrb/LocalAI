@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/mudler/xlog"
 
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/mcpapps"
 	"github.com/mudler/LocalAI/pkg/stderrtail"
@@ -65,6 +66,9 @@ type Options struct {
 
 // Input is a connector as its owner writes it.
 type Input struct {
+	OAuth           *bool
+	ClientID        string
+	Scopes          string
 	Name, Transport string
 	URL             string
 	Command         string
@@ -138,9 +142,11 @@ const appFilesNote = "The files were not saved: a tool with an app view does not
 // frontend notices an edit made on another by the record's update time.
 type Service struct {
 	o      Options
-	mu     sync.Mutex // guards sess and closed; never held across I/O
+	mu     sync.Mutex // guards sess, failures and closed; never held across I/O
 	closed bool       // Close has run: no session may be added
-	wmu    sync.Mutex // serialises writes, so the per-user limit holds
+	// failures are the connectors that could not be reached, per instance.
+	failures map[string]failure
+	wmu      sync.Mutex // serialises writes, so the per-user limit holds
 	// sealMu guards sealer. It is held while the key is read from the store,
 	// so it is not mu: a slow key read must not block the sessions.
 	sealMu sync.Mutex
@@ -272,7 +278,7 @@ func (s *Service) sealerFor(ctx context.Context) (*connectors.Sealer, error) {
 }
 
 func (s *Service) seal(ctx context.Context, c Connector, sec Secrets) ([]byte, error) {
-	if sec.Token == "" && len(sec.Headers) == 0 && len(sec.Env) == 0 {
+	if sec.OAuth == nil && sec.Token == "" && len(sec.Headers) == 0 && len(sec.Env) == 0 {
 		return nil, nil
 	}
 	sl, err := s.sealerFor(ctx)
@@ -296,7 +302,13 @@ func (s *Service) open(ctx context.Context, c Connector) (Secrets, error) {
 	if err != nil {
 		return sec, errors.New("the saved secrets cannot be read: save the connector again with them")
 	}
-	return sec, json.Unmarshal(raw, &sec)
+	if err := json.Unmarshal(raw, &sec); err != nil {
+		return Secrets{}, err
+	}
+	if sec.OAuth != nil && sec.OAuth.Grant != nil {
+		sec.Redact = append(sec.Redact, sec.OAuth.Grant.Access)
+	}
+	return sec, nil
 }
 
 func (s *Service) permit(ctx context.Context, user string) error {
@@ -317,7 +329,11 @@ func (s *Service) stdioAllowed(ctx context.Context, user string) error {
 	return nil
 }
 
-func public(c Connector) Connector {
+func (s *Service) public(ctx context.Context, c Connector) Connector {
+	if c.OAuth {
+		sec, _ := s.open(ctx, c)
+		c.OAuthStatus = sec.OAuth.status()
+	}
 	c.Secrets = nil
 	return c.clone()
 }
@@ -365,6 +381,9 @@ func (s *Service) apply(ctx context.Context, user string, old Connector, in Inpu
 	} else {
 		sec.Token, sec.Headers = "", nil
 	}
+	if err := configureOAuth(&c, old, in, &sec); err != nil {
+		return c, err
+	}
 	if err := ValidateSecrets(sec); err != nil {
 		return c, err
 	}
@@ -404,7 +423,7 @@ func (s *Service) Create(ctx context.Context, user string, in Input) (Connector,
 	if err := s.o.Store.Put(ctx, c); err != nil {
 		return Connector{}, err
 	}
-	return public(c), nil
+	return s.public(ctx, c), nil
 }
 
 // Update replaces the connector's definition. The secrets that the input does
@@ -430,11 +449,11 @@ func (s *Service) Update(ctx context.Context, user, id string, in Input) (Connec
 	if !c.Updated.After(old.Updated) {
 		c.Updated = old.Updated.Add(time.Nanosecond)
 	}
-	if err := s.o.Store.Put(ctx, c); err != nil {
+	if err := s.o.Store.Replace(ctx, old, c); err != nil {
 		return Connector{}, err
 	}
 	s.invalidate(id)
-	return public(c), nil
+	return s.public(ctx, c), nil
 }
 
 // SetEnabled switches a connector on or off.
@@ -451,6 +470,19 @@ func (s *Service) SetEnabled(ctx context.Context, user, id string, on bool) (Con
 	if c.PluginInstallID != "" {
 		return Connector{}, ErrPluginOwned
 	}
+	old := c
+	if c.OAuth {
+		sec, err := s.open(ctx, c)
+		if err != nil || sec.OAuth == nil || (on && sec.OAuth.Grant == nil) {
+			return Connector{}, bad("connect with OAuth before turning this server on")
+		}
+		sec.OAuth.Pending = nil
+		sec.Redact = nil
+		c.Secrets, err = s.seal(ctx, c, sec)
+		if err != nil {
+			return Connector{}, err
+		}
+	}
 	c.Enabled = on
 	if on {
 		if err := Validate(c, s.o.AllowPrivate()); err != nil {
@@ -463,11 +495,11 @@ func (s *Service) SetEnabled(ctx context.Context, user, id string, on bool) (Con
 		}
 	}
 	c.Updated = s.o.Clock().UTC()
-	if err := s.o.Store.Put(ctx, c); err != nil {
+	if err := s.o.Store.Replace(ctx, old, c); err != nil {
 		return Connector{}, err
 	}
 	s.invalidate(id)
-	return public(c), nil
+	return s.public(ctx, c), nil
 }
 
 // Get returns a connector of the user without its secrets.
@@ -476,7 +508,7 @@ func (s *Service) Get(ctx context.Context, user, id string) (Connector, error) {
 		return Connector{}, err
 	}
 	c, err := s.owned(ctx, user, id)
-	return public(c), err
+	return s.public(ctx, c), err
 }
 
 // List returns the user's connectors without their secrets.
@@ -489,7 +521,7 @@ func (s *Service) List(ctx context.Context, user string) ([]Connector, error) {
 		return nil, err
 	}
 	for i := range all {
-		all[i] = public(all[i])
+		all[i] = s.public(ctx, all[i])
 	}
 	return all, nil
 }
@@ -497,20 +529,34 @@ func (s *Service) List(ctx context.Context, user string) ([]Connector, error) {
 // Delete removes a connector of the user and closes its session. It works
 // without the MCP feature, so a user can always clean up.
 func (s *Service) Delete(ctx context.Context, user, id string) error {
+	c, err := s.remove(ctx, user, id)
+	if err != nil {
+		return err
+	}
+	if c.OAuth {
+		if sec, err := s.open(ctx, c); err == nil && sec.OAuth != nil {
+			s.revoke(ctx, sec.OAuth.Grant)
+		}
+	}
+	return nil
+}
+
+// Do not hold the writer lock while waiting for provider revocation.
+func (s *Service) remove(ctx context.Context, user, id string) (Connector, error) {
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
 	c, err := s.owned(ctx, user, id)
 	if err != nil {
-		return err
+		return Connector{}, err
 	}
 	if c.PluginInstallID != "" {
-		return ErrPluginOwned
+		return Connector{}, ErrPluginOwned
 	}
 	if err := s.o.Store.Delete(ctx, id); err != nil {
-		return err
+		return Connector{}, err
 	}
 	s.invalidate(id)
-	return nil
+	return c, nil
 }
 
 // Test connects with the stored definition and lists the tool names. The
@@ -539,6 +585,7 @@ func (s *Service) Test(ctx context.Context, user, id string) (Probe, error) {
 		return Probe{Error: redact(reason(errors.New(msg)), c, sec), Output: redact(out, c, sec)}, nil
 	}
 	defer cn.close()
+	sec.Redact = cn.secrets(sec.Redact)
 	p := Probe{Tools: make([]string, 0, len(cn.tools)), Details: make([]ToolInfo, 0, len(cn.tools))}
 	for _, t := range cn.tools {
 		p.Tools = append(p.Tools, t.Name)
@@ -551,6 +598,51 @@ func (s *Service) Test(ctx context.Context, user, id string) (Probe, error) {
 // as the routes leave it out of their errors.
 func reason(err error) string {
 	return strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": ")
+}
+
+// retryBackoff is how long a connector that failed n times in a row is not
+// tried again, so that one that is down does not cost every turn its
+// connection timeout. The first retry is at the next lookup. It is the rule of
+// the sessions of a model's own MCP servers.
+var retryBackoff = []time.Duration{0, 5 * time.Second, 15 * time.Second, 30 * time.Second, 60 * time.Second}
+
+// failure is the last failed connection of a connector. It holds only for the
+// record and the network policy it was made under: a change of either is
+// tried at once.
+type failure struct {
+	version int64
+	private bool
+	count   int
+	at      time.Time
+	err     error
+}
+
+// failed and backingOff keep and read the failures. backingOff is called with
+// s.mu held.
+func (s *Service) failed(c Connector, version int64, err error) {
+	private := s.o.AllowPrivate()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f := s.failures[c.ID]
+	if f.version != version || f.private != private {
+		f = failure{version: version, private: private}
+	}
+	f.count, f.at, f.err = f.count+1, s.o.Clock(), err
+	if s.failures == nil {
+		s.failures = map[string]failure{}
+	}
+	s.failures[c.ID] = f
+}
+
+func (s *Service) backingOff(c Connector, version int64) error {
+	f, ok := s.failures[c.ID]
+	if !ok || f.version != version || f.private != s.o.AllowPrivate() {
+		return nil
+	}
+	if s.o.Clock().Sub(f.at) < retryBackoff[min(f.count-1, len(retryBackoff)-1)] {
+		return f.err
+	}
+	return nil
 }
 
 // session returns the open session of a connector, opening one when there is
@@ -567,6 +659,10 @@ func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 		delete(s.sess, c.ID)
 		defer se.conn.close()
 	}
+	if err := s.backingOff(c, version); err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
 	s.mu.Unlock()
 	sec, err := s.open(ctx, c)
 	if err != nil {
@@ -574,8 +670,15 @@ func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 	}
 	cn, err := s.openConn(ctx, c, sec)
 	if err != nil {
-		return nil, errors.New(redact(err.Error(), c, sec))
+		err = errors.New(redact(err.Error(), c, sec))
+		if ctx.Err() == nil { // a stopped caller says nothing about the server
+			s.failed(c, version, err)
+		}
+		return nil, err
 	}
+	s.mu.Lock()
+	delete(s.failures, c.ID)
+	s.mu.Unlock()
 	se := &session{owner: c.Owner, version: version, conn: cn, last: s.o.Clock(), private: s.o.AllowPrivate(), hidden: sec.Redact}
 	s.mu.Lock()
 	if s.closed {
@@ -689,11 +792,14 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 			return nil, label(c, "a local command is not allowed here")
 		}
 	}
+	done := buildtrace.Start(ctx, "connector:"+c.ID)
 	se, err := s.session(ctx, c)
+	done()
 	if err != nil {
 		xlog.Warn("mcpconns: a connector could not be reached", "connector", c.ID, "error", err)
 		return nil, label(c, "cannot be reached")
 	}
+	hidden := se.conn.secrets(se.hidden)
 	tools := make([]Tool, 0, len(se.conn.tools))
 	for _, t := range se.conn.tools {
 		name := t.Name
@@ -703,10 +809,10 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 				schema = raw
 			}
 		}
-		if len(se.hidden) > 0 {
-			schema = json.RawMessage(scrub(string(schema), se.hidden))
+		if len(hidden) > 0 {
+			schema = json.RawMessage(scrub(string(schema), hidden))
 		}
-		tools = append(tools, Tool{ConnectorID: c.ID, Connector: c.Name, Name: name, Description: scrub(t.Description, se.hidden), Schema: schema, Meta: t.Meta,
+		tools = append(tools, Tool{ConnectorID: c.ID, Connector: c.Name, Name: name, Description: scrub(t.Description, hidden), Schema: schema, Meta: t.Meta,
 			Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 				out, _, _, err := s.call(ctx, c, se, name, args)
 				return out, err
@@ -762,6 +868,7 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 			return "", nil, nil, fmt.Errorf("the tool %s of %s did not answer within %s", name, c.Name, s.o.CallTimeout)
 		}
 		sec, _ := s.open(ctx, c)
+		sec.Redact = se.conn.secrets(sec.Redact)
 		out := commandOutput(se.conn.tail, c, sec)
 		if se.conn.tail != nil {
 			xlog.Warn("A tool of an MCP connector failed", "connector", c.Name, "tool", name, "error", redact(err.Error(), c, sec), "command_output", out)
@@ -790,7 +897,8 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 			other = append(other, ct)
 		}
 	}
-	files, notes := resultFiles(res, se.hidden, s.fileLimits())
+	hidden := se.conn.secrets(se.hidden)
+	files, notes := resultFiles(res, hidden, s.fileLimits())
 	var out string
 	switch {
 	case len(texts) == 1:
@@ -825,16 +933,16 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 	// that a cut takes its end and not the lines above. It is scrubbed before
 	// the cut, which could leave a part of a secret.
 	if len(texts) == 0 && len(resources) > 0 {
-		out = strings.TrimPrefix(out+"\n"+capText(scrub(strings.Join(resources, "\n"), se.hidden)), "\n")
+		out = strings.TrimPrefix(out+"\n"+capText(scrub(strings.Join(resources, "\n"), hidden)), "\n")
 	}
 	if res.IsError {
 		out = "tool error: " + out
 	}
 	full := mcpapps.FromCallResult(res)
-	if len(se.hidden) > 0 && full != nil {
-		full = json.RawMessage(scrub(string(full), se.hidden))
+	if len(hidden) > 0 && full != nil {
+		full = json.RawMessage(scrub(string(full), hidden))
 	}
-	return scrub(out, se.hidden), files, full, nil
+	return scrub(out, hidden), files, full, nil
 }
 
 // ReadResource reads a ui:// resource of the user's own enabled connector.
@@ -874,6 +982,6 @@ func (s *Service) ReadResource(ctx context.Context, user, id, uri string) (mcpap
 	se.last = s.o.Clock()
 	s.mu.Unlock()
 	out, err := mcpapps.FromReadResult(res, uri)
-	out.HTML = scrub(out.HTML, se.hidden)
+	out.HTML = scrub(out.HTML, se.conn.secrets(se.hidden))
 	return out, err
 }

@@ -5,13 +5,17 @@ import { Button, Callout } from '../../ui'
 import { agentName } from '../../../addons/delegationModel'
 import { NEW_CONNECTION } from './ConnectionsSection'
 import NotifyChoice from './NotifyChoice'
-import { bindingOf, list, titleOf, toolTitle } from './words'
+import { bindingOf, destinationWarning, list, titleOf, toolTitle } from './words'
 
 // What needs the person, one thing to do for each. One entry is a callout; more
 // are a list under one.
 export default function Attention({ app, setup, items, onTools, onSection }) {
   const { t, i18n } = useTranslation('addons')
   if (!items.length) return null
+  // Nothing to warn of for an add-on that sends no message.
+  const warningFor = (binding) => (setup.view.asks?.includes('connector.notify')
+    ? (chat) => destinationWarning(setup.view, chat, binding, t, i18n.language)
+    : undefined)
   const rows = items.map((item) => {
     const name = item.agent ? agentName(setup.view, item.agent) : item.name || ''
     const read = setup.choices[item.agent]
@@ -21,20 +25,20 @@ export default function Attention({ app, setup, items, onTools, onSection }) {
       : item.kind === 'reconfirm' ? { label: t('card.review'), onClick: () => onTools(item.agent) }
         : item.kind === 'noGrant' || item.kind === 'unreadable' ? { label: t('setup.openAgent'), to: `/app/agents/${encodeURIComponent(item.agent)}/edit` }
           : item.kind === 'bindingOff' ? { label: t('setup.connection.open'), to: NEW_CONNECTION }
-            : { label: t('card.review'), onClick: () => onSection(item.kind.startsWith('binding') || item.kind === 'channelGone' ? 'connections' : 'agents') }
+            : { label: t('card.review'), onClick: () => onSection(item.kind === 'channelPaused' ? 'places' : item.kind.startsWith('binding') || item.kind === 'channelGone' ? 'connections' : 'agents') }
     return {
       key: `${item.kind}:${item.agent || item.role || item.id || ''}`,
       kind: item.kind,
       title: t(`setup.needs.${item.kind}.title`, { name, role, count: item.tools?.length || 0 }),
       text: t(`setup.needs.${item.kind}.text`, { name, role, tools }),
       action: item.kind === 'bindingNoChat' && bindingOf(setup.view, item.id)
-        ? <NotifyChoice binding={bindingOf(setup.view, item.id)} disabled={setup.busy || setup.dirty} onDone={setup.retry} />
+        ? <NotifyChoice binding={bindingOf(setup.view, item.id)} disabled={setup.busy || setup.dirty} onDone={setup.retry} warning={warningFor(bindingOf(setup.view, item.id))} />
         : <Button size="sm" to={action.to} onClick={action.onClick}>{action.label}</Button>,
     }
   })
   if (rows.length === 1) {
     return (
-      <Callout tone="warn" title={rows[0].title} actions={rows[0].action} testId="setup-attention" data-kind={rows[0].kind}>
+      <Callout tone="warn" className="ao-attention" title={rows[0].title} actions={rows[0].action} testId="setup-attention" data-kind={rows[0].kind}>
         {rows[0].text}
       </Callout>
     )

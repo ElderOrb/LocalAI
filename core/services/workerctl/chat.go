@@ -56,6 +56,11 @@ type ChatGrant struct {
 	Roles   []string `json:"roles,omitempty"`
 	// Caps are the capabilities every sender of the turn holds.
 	Caps []string `json:"caps,omitempty"`
+	// Owner says every sender of the turn is the owner of the connection and
+	// Other names the first who is not. A grant from an older frontend has
+	// neither, which reads as somebody else.
+	Owner bool   `json:"owner,omitempty"`
+	Other string `json:"other,omitempty"`
 	// Denied says why a capability in the ceiling is not held, by name.
 	Denied map[string]string `json:"denied,omitempty"`
 	// Direct says the chat is one-to-one and Paired that the sender is paired
@@ -76,6 +81,21 @@ type ChatGrant struct {
 	// latest decisions; an older frontend sends neither.
 	Sender      string            `json:"sender,omitempty"`
 	DeniedCodes map[string]string `json:"denied_codes,omitempty"`
+	// Who holds what is needed to ask the connection again what the senders
+	// may do, for work that the turn sets up and that runs later. A grant from
+	// an older frontend has none, and such a turn sets up nothing with rights.
+	Who []GrantSender `json:"who,omitempty"`
+}
+
+// GrantSender is one sender of a ChatGrant: the facts of their message that
+// the permission rules read.
+type GrantSender struct {
+	ID       string   `json:"id"`
+	Username string   `json:"username,omitempty"`
+	Chat     string   `json:"chat,omitempty"`
+	Thread   string   `json:"thread,omitempty"`
+	Direct   bool     `json:"direct,omitempty"`
+	Roles    []string `json:"roles,omitempty"`
 }
 
 // ChatStartReply is the worker's answer to a ChatStartRequest. With Error
@@ -99,4 +119,6 @@ type ChatStartReply struct {
 	// turns as it may. A frontend that picks the worker sends the start to
 	// another one.
 	Full bool `json:"full,omitempty"`
+	// Paused is set with Error when the chat's agent is paused.
+	Paused bool `json:"paused,omitempty"`
 }
