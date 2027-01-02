@@ -116,8 +116,12 @@ appends `localai-UID/backend-runtime`; the default base is `TMPDIR`.
 | `--lru-eviction-max-retries` | `30` | Maximum number of retries when waiting for busy models to become idle before eviction | `$LOCALAI_LRU_EVICTION_MAX_RETRIES`, `$LRU_EVICTION_MAX_RETRIES` |
 | `--lru-eviction-retry-interval` | `1s` | Interval between retries when waiting for busy models to become idle (e.g., `1s`, `2s`) | `$LOCALAI_LRU_EVICTION_RETRY_INTERVAL`, `$LRU_EVICTION_RETRY_INTERVAL` |
 | `--model-swap` | `true` | Unload the least recently used idle model to make room for another. With `--no-model-swap` the request waits for the LRU retry window, then gets 503 with Retry-After | `$LOCALAI_MODEL_SWAP`, `$MODEL_SWAP` |
-| `--upgrade-run-keep` | `200` | Most finished [upgrade runs]({{% relref "/models/upgrade-runs#retention" %}}) kept; the oldest beyond it are removed. `-1` keeps any number | `$LOCALAI_UPGRADE_RUN_KEEP` |
-| `--upgrade-run-retention-days` | `30` | Days to keep finished upgrade runs. `-1` keeps them forever | `$LOCALAI_UPGRADE_RUN_RETENTION_DAYS` |
+| `--keep-previous-versions` | `true` | Keep the version that an update replaces, one of each backend and model, so it can be [rolled back]({{% relref "/administration/activity#roll-back" %}}). It uses disk space. Also a runtime setting | `$LOCALAI_KEEP_PREVIOUS_VERSIONS` |
+| `--upgrade-run-keep` | `200` | Most finished [upgrade runs]({{% relref "/models/upgrade-runs#retention" %}}), and most other changes of the change log, kept; the oldest beyond it are removed. `-1` keeps any number | `$LOCALAI_UPGRADE_RUN_KEEP` |
+| `--upgrade-run-retention-days` | `30` | Days to keep finished upgrade runs and the other changes of the change log. `-1` keeps them forever | `$LOCALAI_UPGRADE_RUN_RETENTION_DAYS` |
+| `--backend-logs-persist` | `true` | Store the output of the backends under `<data path>/backend-logs`, so that it [survives a restart]({{% relref "/models/backends#where-the-logs-are-kept" %}}). `--no-backend-logs-persist` keeps it in memory only and deletes what was stored. Also a runtime setting | `$LOCALAI_BACKEND_LOGS_PERSIST` |
+| `--backend-logs-max-size-mb` | `100` | Most disk space of the stored backend logs, in MiB. The oldest go first | `$LOCALAI_BACKEND_LOGS_MAX_SIZE_MB` |
+| `--backend-logs-retention-days` | `7` | Days to keep the stored backend logs | `$LOCALAI_BACKEND_LOGS_RETENTION_DAYS` |
 | `--worker-history-retention-days` | `7` | Days to keep the 5-minute worker history, 1 to 90 | `$LOCALAI_WORKER_HISTORY_RETENTION_DAYS` |
 | `--worker-history-daily-retention-days` | `90` | Days to keep the daily worker history, 1 to 90 | `$LOCALAI_WORKER_HISTORY_DAILY_RETENTION_DAYS` |
 | `--model-load-failure-cooldown` | `10s` | After a model load fails, refuse new load attempts for that model for this long (HTTP 503 + `Retry-After`) so a client polling a broken model doesn't respawn a crashing backend every request. Doubles per consecutive failure up to 5m; reset on success. `0` disables | `$LOCALAI_MODEL_LOAD_FAILURE_COOLDOWN`, `$MODEL_LOAD_FAILURE_COOLDOWN` |
@@ -144,6 +148,15 @@ For more information on VRAM management, see [VRAM and Memory Management]({{%rel
 | `--prompt-cache-disk-reclaim` | `true` | Free space that LocalAI owns (staging leftovers, cache entries, previous backend builds) before the cache pauses | `$LOCALAI_PROMPT_CACHE_DISK_RECLAIM` |
 | `--prompt-cache-disk-reclaim-dry-run` | `false` | The automatic reclaim only logs what it would delete | `$LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN` |
 | `--prompt-cache-disk-critical-free-mib` | `0` | Free disk under which the cache is disabled. `0` is 5% of the disk, at most 10 GiB | `$LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB` |
+| `--prompt-cache-cluster` | `false` | Distributed mode: copy disk prompt cache entries to a central store, so another node can restore them. See [Cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) | `$LOCALAI_PROMPT_CACHE_CLUSTER` |
+| `--prompt-cache-cluster-max-size-mib` | `0` | Cap of the central store. `0` is 100 GiB with S3, else the smaller of 20 GiB and a tenth of the free disk | `$LOCALAI_PROMPT_CACHE_CLUSTER_MAX_SIZE_MIB` |
+| `--prompt-cache-cluster-user-quota-mib` | `0` | Most MiB of the central store one user may use. `0` is no quota | `$LOCALAI_PROMPT_CACHE_CLUSTER_USER_QUOTA_MIB` |
+| `--prompt-cache-cluster-upload-mbps` | `0` | Upload limit of one node to the central store, in Mbit/s. `0` is no limit | `$LOCALAI_PROMPT_CACHE_CLUSTER_UPLOAD_MBPS` |
+| `--prompt-cache-storage-bucket` | | Distributed mode: S3 bucket for the cluster copy. Empty: the one of `--storage-bucket`, which every worker can read. See [S3 bucket for the prompt cache]({{%relref "/models/disk-prompt-cache#s3-bucket-for-the-prompt-cache" %}}) | `$LOCALAI_PROMPT_CACHE_STORAGE_BUCKET` |
+| `--prompt-cache-storage-url` | | S3 endpoint of that bucket. Empty: `--storage-url` | `$LOCALAI_PROMPT_CACHE_STORAGE_URL` |
+| `--prompt-cache-storage-region` | | Region of that bucket. Empty: `--storage-region` | `$LOCALAI_PROMPT_CACHE_STORAGE_REGION` |
+| `--prompt-cache-storage-access-key` | | Access key of that bucket. Empty: `--storage-access-key`. Not for the workers | `$LOCALAI_PROMPT_CACHE_STORAGE_ACCESS_KEY` |
+| `--prompt-cache-storage-secret-key` | | Secret key of that bucket. Empty: `--storage-secret-key`. Not for the workers | `$LOCALAI_PROMPT_CACHE_STORAGE_SECRET_KEY` |
 | `--reclaim-interval` | `10m` | Time between storage reclaim checks. At least `10s`. See [Storage Reclaim]({{%relref "/administration/storage-reclaim" %}}) | `$LOCALAI_RECLAIM_INTERVAL` |
 | `--reclaim-models-enabled` | `false` | Delete the least recently used models when a limit is passed | `$LOCALAI_RECLAIM_MODELS_ENABLED` |
 | `--reclaim-models-max-size` | *(empty)* | Most space the models may use, such as `200GB`. Empty is no cap | `$LOCALAI_RECLAIM_MODELS_MAX_SIZE` |
@@ -196,6 +209,7 @@ settings bypasses this automatic default.
 |-----------|---------|-------------|----------------------|
 | `--address` | `:8080` | Bind address for the API server | `$LOCALAI_ADDRESS`, `$ADDRESS` |
 | `--shutdown-timeout` | `20s` | On `SIGTERM` or `SIGINT`, stop accepting requests, make `/readyz` answer `503` and wait this long for in-flight requests (chat streams included) to finish. Then the process closes the remaining connections, closes the chats and exits. The whole stop takes up to this value plus 21 seconds; keep that below the termination grace period of your platform. See [Restarts and long chats]({{%relref "/administration/troubleshooting#restarts-and-long-chats" %}}) for the steps and their limits. `0` exits without waiting. A second signal exits at once | `$LOCALAI_SHUTDOWN_TIMEOUT` |
+| `--shutdown-cache-flush-wait` | `30s` | `local-ai worker` only. How long a stopping worker uploads prompt cache entries to the [central store]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) | `$LOCALAI_SHUTDOWN_CACHE_FLUSH_WAIT` |
 | `--max-concurrent-backend-requests` | `1024` | Process-wide ceiling for concurrent backend inference operations. Excess inference receives HTTP 429 with `Retry-After`; UI and administrative endpoints remain available | `$LOCALAI_MAX_CONCURRENT_BACKEND_REQUESTS`, `$MAX_CONCURRENT_BACKEND_REQUESTS` |
 | `--cors` | `false` | Enable CORS (Cross-Origin Resource Sharing) | `$LOCALAI_CORS`, `$CORS` |
 | `--cors-allow-origins` | | Comma-separated list of allowed CORS origins | `$LOCALAI_CORS_ALLOW_ORIGINS`, `$CORS_ALLOW_ORIGINS` |
@@ -254,6 +268,7 @@ The collections service is the knowledge base that the chats search. The old
 |-----------|---------|-------------|----------------------|
 | `--auth-enabled` | `false` | Enable user authentication and authorization | `$LOCALAI_AUTH` |
 | `--auth-database-url` | `{DataPath}/database.db` | Database URL for auth - `postgres://...` for PostgreSQL, or a file path for SQLite | `$LOCALAI_AUTH_DATABASE_URL`, `$DATABASE_URL` |
+| `--auth-database-max-conns` | `40` | Most connections LocalAI opens to PostgreSQL | `$LOCALAI_AUTH_DATABASE_MAX_CONNS` |
 | `--git-hub-client-id` | | GitHub OAuth App Client ID (auto-enables auth when set) | `$GITHUB_CLIENT_ID` |
 | `--git-hub-client-secret` | | GitHub OAuth App Client Secret | `$GITHUB_CLIENT_SECRET` |
 | `--oidc-issuer` | | OIDC issuer URL for auto-discovery | `$LOCALAI_OIDC_ISSUER` |

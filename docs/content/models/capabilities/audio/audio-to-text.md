@@ -4,7 +4,7 @@ title = "Audio to Text"
 weight = 10
 description = "Transcribe audio to text with the OpenAI-compatible transcription API."
 keywords = ["transcription","speech to text","whisper","asr"]
-aliases = ["/features/audio-to-text/"]
+aliases = ["/features/audio-to-text/", "/features/whisper-medusa/", "/models/engines/whisper-medusa/"]
 +++
 
 Audio to text models are models that can generate text from an audio file.
@@ -12,12 +12,12 @@ Audio to text models are models that can generate text from an audio file.
 The transcription endpoint allows to convert audio files to text. The endpoint supports multiple backends:
 - **[whisper.cpp](https://github.com/ggerganov/whisper.cpp)**: A C++ library for audio transcription (default)
 - **moonshine**: Ultra-fast transcription engine optimized for low-end devices
-- **faster-whisper**: Fast Whisper implementation with CTranslate2
 - **WhisperX**: Whisper transcription with word alignment and optional speaker diarization. Set `HF_TOKEN` and pass `diarize=true` to load WhisperX's gated pyannote diarization pipeline.
 - **[parakeet-cpp](https://github.com/mudler/parakeet.cpp)**: A C++/ggml port of NVIDIA NeMo Parakeet (FastConformer TDT/CTC/RNNT/hybrid). Runs quantized GGUFs on CPU or GPU, emits word-level timestamps, and supports cache-aware streaming (the `realtime_eou` model surfaces end-of-utterance events). The same backend also loads Nemotron-3-Diarization (`/v1/audio/diarization`) and CED sound models (`/v1/audio/classification`), and can attach either as a companion to a transcription model.
 - **llama-cpp**: Route transcription to any multimodal-audio GGUF model served by the `llama-cpp` backend (e.g. [Qwen3-ASR](https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF), Voxtral, Qwen2-Audio). Under the hood the request is converted into a chat completion with the audio attached via the model's audio encoder - the same path the upstream llama.cpp server uses. Set `backend: llama-cpp` in the model YAML and point `mmproj` at the matching audio encoder.
 - **voxtral**: Voxtral-family models served by a dedicated backend
 - **[NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp)**: NVIDIA's C++/ggml runtime for the Nemotron Speech models. Serves offline, streaming and live transcription, with VAD, punctuation, inverse text normalization and Sortformer speaker tags attached through model options, and covers diarization, speech synthesis and translation from the same backend. See the [NeMo-Speech.cpp backend]({{%relref "/models/engines/nemo-speech-cpp" %}}) page for the model options.
+- **[TinyASR](https://github.com/dkaraush/tinyasr)**: Small INT4 models for about 75 languages on the CPU, with word timestamps, streaming and live transcription. GPL-3.0-or-later. One language per request. See the [TinyASR backend]({{%relref "/models/engines/tinyasr" %}}) page.
 - **[audio.cpp](https://github.com/0xShug0/audio.cpp)**: Multi-family GGML audio engine. Serves transcription and forced alignment from families such as `nemotron_asr`, `qwen3_asr`, `citrinet_asr`, `higgs_audio_stt` and `voxtral_realtime`, and covers diarization, VAD, TTS and source separation from the same backend. See the [audio.cpp backend]({{%relref "/models/engines/audio-cpp" %}}) page for the model options.
 
 The endpoint input supports all the audio formats supported by `ffmpeg`. LocalAI runs the `ffmpeg` program from `PATH`, or the program that `LOCALAI_FFMPEG_PATH` names.
@@ -46,23 +46,6 @@ with the model name, response, status, and elapsed time. The captured request
 body contains metadata marked `multipart upload omitted`; API traces do not
 store the uploaded audio. Response capture follows the configured trace size
 limit. Backend traces have their own payload capture behavior.
-
-### faster-whisper request options
-
-With a faster-whisper model, the transcription endpoint accepts these form fields:
-
-- `language`: the source language code, such as `it`. An empty value or `auto` enables language detection.
-- `translate`: set to `true` to translate speech into English.
-- `prompt`: text passed as the initial prompt, such as names or domain vocabulary.
-- `temperature`: a positive value selects the sampling temperature. Zero keeps faster-whisper's default fallback schedule.
-
-For example:
-
-```bash
-curl http://localhost:8080/v1/audio/transcriptions \
-  -F file="@speech.wav" -F model="<FASTER_WHISPER_MODEL>" \
-  -F language="it" -F translate="true" -F prompt="LocalAI"
-```
 
 ## Example
 
@@ -137,7 +120,7 @@ In addition to `file` and `model`, the endpoint accepts the following multipart 
 | Field | Description |
 |---|---|
 | `language` | ISO-639-1 language hint (e.g. `en`). Passed through to the backend. |
-| `prompt` | Optional context hint to bias the decoder. |
+| `prompt` | Optional context hint to bias the decoder, such as names, terms or earlier text. Backends that cannot use it ignore it. The `crispasr` backend uses it for VibeVoice-ASR and Qwen3-ASR only. |
 | `temperature` | Sampling temperature (float). Honored by backends that support it. |
 | `timestamp_granularities[]` | Multi-value form field: `word` and/or `segment`. Honored when the backend produces the requested granularity. |
 | `response_format` | One of `json` (default for backwards-compat), `verbose_json`, `text`, `srt`, `vtt`, `lrc`. |
@@ -146,7 +129,9 @@ In addition to `file` and `model`, the endpoint accepts the following multipart 
 
 If speaker diarization fails after transcription succeeded, the WhisperX backend logs the error and returns the transcript without speaker labels. Other transcription failures return an error instead of an empty transcript. Diarization still requires `HF_TOKEN`.
 
-The response body for `verbose_json` includes `text`, `language`, `duration`, and `segments[]` (with `speaker` populated when diarization is enabled).
+The response body for `verbose_json` includes `text`, `language`, `duration`, and `segments[]` (with `speaker` populated when diarization is enabled). Models that label speakers as part of transcription fill `speaker` without `diarize`, for example VibeVoice-ASR on the `crispasr` backend (`vibevoice-crispasr` in the gallery), which reports `"0"`, `"1"` and so on.
+
+When the backend returns words, they are in `words[]` and in `segments[].words[]`. Each word has `start`, `end` and `text`, plus `confidence` (a number above 0 and up to 1) when the backend reports how sure it is of the word. A word without `confidence` was not scored; it does not mean low confidence. Today the `parakeet-cpp` backend reports it. The scale depends on the model, so choose a threshold on your own audio.
 
 The `language` field holds the requested language. With the `whisper` backend, when the request has no `language` (or has `auto`), it holds the language that whisper detected, for example `it`. The `json` response and the final `transcript.text.done` stream event carry the same value. Backends that do not report a language leave the field out.
 
@@ -173,6 +158,27 @@ data: [DONE]
 ```
 
 Backends that do not natively stream tokens fall back to emitting one delta plus a done event with the full text - the SSE contract is identical either way.
+
+## Skipping silence with the whisper backend (`vad_model`)
+
+By default Whisper decodes the whole file, silence included. That costs time, and silence is where Whisper tends to invent text. Name a [Silero VAD](https://github.com/snakers4/silero-vad) model in the `vad_model` option to transcribe the speech only:
+
+```yaml
+name: whisper-1
+backend: whisper
+parameters:
+  model: ggml-large-v3-turbo-q5_0.bin
+options:
+- vad_model:ggml-silero-v6.2.0.bin   # resolved against the models directory
+```
+
+The file must be in whisper.cpp's ggml format: take one from [`ggml-org/whisper-vad`](https://huggingface.co/ggml-org/whisper-vad), or install the gallery entry `silero-vad-ggml` and name its `ggml-silero-v5.1.2.bin`. A path that is wrong fails the load of the model.
+
+- Segment timestamps and `duration` stay relative to the whole file.
+- The language is detected from the speech, not from silence at the start of the file.
+- A file without speech gives an empty text and no `language`.
+
+The option applies to every request to the model, streaming included. To choose per request, define two models with the same `model` file, one with the option and one without.
 
 ## Using the llama-cpp backend with an audio-capable model
 
@@ -226,6 +232,12 @@ curl http://localhost:8080/v1/audio/transcriptions \
   -F file="@jfk.wav" \
   -F model="parakeet-110m" \
   -F "timestamp_granularities[]=word"
+```
+
+Each word also carries the model's `confidence`, so a client can find the words that need a second look:
+
+```json
+{"start": 0.32, "end": 0.64, "text": "fellow", "confidence": 0.97}
 ```
 
 For real-time use, load a cache-aware streaming model (e.g. `realtime_eou_120m-v1-*.gguf`) and pass `-F stream=true`. Deltas are emitted as the audio is decoded, with end-of-utterance events closing each segment.

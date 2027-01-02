@@ -185,6 +185,17 @@ request to the next target. The client does not see the failure.
 - LocalAI does not retry client errors (4xx), such as a prompt that is too
   long, because the next target would reject it too. A 4xx counts neither as
   a success nor as a failure for the target.
+- A remote provider behind a [cloud-proxy]({{% relref "/administration/cloud-proxy" %}})
+  target that refuses the *account* rather than the request is a failed
+  target: LocalAI marks it down and moves to the next target. This covers a
+  `401` (invalid key), `402` (billing), `403` (no permission), `429` (rate
+  limit or spend cap) and a `400` whose `error.message`, `type` or `code`
+  names a credit balance, a usage or spend limit, `billing_error`,
+  `billing_hard_limit_reached` or `insufficient_quota` (Anthropic answers an
+  empty credit balance and a reached spend limit with a `400`). A chain
+  "cloud model, then local model" therefore keeps answering when the cloud
+  account runs out of credit. Any other 4xx of the provider is returned to the
+  client as before.
 - Request bodies larger than 32 MiB are not retried.
 
 When the primary did not serve the request, the response has the header
@@ -359,7 +370,7 @@ continue. On a single LocalAI instance, a restart removes the pin. In
   its status pill, active target, a small pill per target, and time since the
   last switch. It links each chain name to its model editor page and shows an
   empty state linking to the failover template when no chains exist yet. It
-  sits under **Admin → Models and runtime** on a single install and is the
+  sits under **Admin → Server** on a single install and is the
   **Failover** view of **Admin → Cluster → Placement** when distributed mode is
   on. On a cluster it also describes what the
   router and the health monitor do when a worker stops answering, and shows a

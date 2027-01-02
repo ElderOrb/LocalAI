@@ -19,6 +19,8 @@ import (
 
 	"github.com/mudler/LocalAI/pkg/clientip"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
+	"github.com/mudler/LocalAI/pkg/utils"
 
 	corebackend "github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
@@ -27,18 +29,16 @@ import (
 
 	httpMiddleware "github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/http/routes"
+	"github.com/mudler/LocalAI/core/http/sse"
 
 	"github.com/mudler/LocalAI/core/application"
-	clusterep "github.com/mudler/LocalAI/core/http/endpoints/cluster"
 	"github.com/mudler/LocalAI/core/schema"
-	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/finetune"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/quantization"
-	"github.com/mudler/LocalAI/core/services/tunnel"
 
 	"github.com/mudler/xlog"
 )
@@ -62,6 +62,12 @@ var quietPaths = []string{"/api/operations", "/api/resources", "/healthz", "/rea
 const immutableAssetCacheControl = "public, max-age=31536000, immutable"
 
 func defaultBodyLimitSkipper(c echo.Context) bool {
+	// A worker uploads a prompt cache entry of any size. The handler stops at
+	// the size of the ticket, also when the operator set --upload-limit, which
+	// is about the uploads of users.
+	if c.Request().Method == http.MethodPut && c.Path() == "/api/node/:id/prompt-cache/objects/:ticket" {
+		return true
+	}
 	// Remeshing accepts generated GLBs that routinely exceed the default
 	// upload limit. The route has its own tighter, format-specific limit.
 	return c.Request().Method == http.MethodPost && c.Path() == "/3d/remesh"
@@ -128,6 +134,16 @@ func applyModelLoadCooldown(err error, code int, c echo.Context) int {
 // modelUpgradeRetryAfter is the Retry-After of a load refused while the model
 // is upgraded: the switch of the files takes seconds, not minutes.
 const modelUpgradeRetryAfter = "10"
+
+// applyInvalidRequestValue maps a model name outside the models directory and a
+// prompt marker that a request may not use to 400. Code below the handlers
+// finds them.
+func applyInvalidRequestValue(err error, code int) int {
+	if errors.Is(err, utils.ErrInvalidModelName) || errors.Is(err, promptmarkers.ErrRefused) {
+		return http.StatusBadRequest
+	}
+	return code
+}
 
 // applyModelLoadsBlocked maps a load refused during a model upgrade to 503 with
 // a Retry-After header: the model comes back once its files are switched.
@@ -278,6 +294,8 @@ func setModelLoadingRetryAfter(loadErr *nodes.ModelLoadingError, c echo.Context)
 
 func API(application *application.Application) (*echo.Echo, error) {
 	e := echo.New()
+	sse.DrainOnShutdown(e.Server)
+	sse.DrainOnShutdown(e.TLSServer)
 
 	// One resolver decides the client address for every consumer (access log,
 	// login throttling, traces). Without an IPExtractor echo's RealIP trusts
@@ -309,6 +327,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 			if errors.As(err, &he) {
 				code = he.Code
 			}
+			code = applyInvalidRequestValue(err, code)
 			code = applyModelLoadCooldown(err, code, c)
 			code = applyModelLoadsBlocked(err, code, c)
 			code = applyModelSwapDisabled(err, code, c)
@@ -346,6 +365,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 			if errors.As(err, &he) {
 				code = he.Code
 			}
+			code = applyInvalidRequestValue(err, code)
 			code = applyModelLoadCooldown(err, code, c)
 			code = applyModelLoadsBlocked(err, code, c)
 			code = applyModelSwapDisabled(err, code, c)
@@ -429,9 +449,6 @@ func API(application *application.Application) (*echo.Echo, error) {
 	// whichever instance lost the SetMeterProvider race.
 	if metricsService := application.MetricsService(); metricsService != nil {
 		e.Use(localai.LocalAIMetricsAPIMiddleware(metricsService))
-		e.Server.RegisterOnShutdown(func() {
-			_ = metricsService.Shutdown()
-		})
 	}
 
 	// Health Checks should always be exempt from auth, so register these first
@@ -505,6 +522,10 @@ func API(application *application.Application) (*echo.Echo, error) {
 	// before every route middleware that keeps something (traces, usage).
 	e.Use(httpMiddleware.Incognito(application.ApplicationConfig(), application.AuthDB() != nil))
 
+	// The language of the person, for the add-on tool calls the request makes
+	// (contract.RequestLanguage). It is a hint for words and decides nothing.
+	e.Use(httpMiddleware.RequestLanguage())
+
 	// Feature and model access control (after auth middleware, before routes)
 	if application.AuthDB() != nil {
 		e.Use(auth.RequireRouteFeature(application.AuthDB()))
@@ -519,11 +540,19 @@ func API(application *application.Application) (*echo.Echo, error) {
 	// to AllowOrigins=["*"], which is almost never what someone enabling
 	// "strict CORS" intended.
 	if application.ApplicationConfig().CORS {
-		if application.ApplicationConfig().CORSAllowOrigins == "" {
+		// Echo compares origins verbatim, so "a, b" must not keep the space
+		// in front of b.
+		var allowOrigins []string
+		for _, origin := range strings.Split(application.ApplicationConfig().CORSAllowOrigins, ",") {
+			if origin = strings.TrimSpace(origin); origin != "" {
+				allowOrigins = append(allowOrigins, origin)
+			}
+		}
+		if len(allowOrigins) == 0 {
 			xlog.Warn("LOCALAI_CORS=true but LOCALAI_CORS_ALLOW_ORIGINS is empty; refusing to register a wildcard CORS policy. Set the allowlist or unset LOCALAI_CORS.")
 		} else {
 			corsConfig := middleware.CORSConfig{
-				AllowOrigins: strings.Split(application.ApplicationConfig().CORSAllowOrigins, ","),
+				AllowOrigins: allowOrigins,
 			}
 			e.Use(middleware.CORSWithConfig(corsConfig))
 		}
@@ -713,96 +742,15 @@ func API(application *application.Application) (*echo.Echo, error) {
 		routes.RegisterAddonsUnavailable(e, "/api/quantization")
 	}
 
-	// Node management routes (distributed mode)
-	distCfg := application.ApplicationConfig().Distributed
-	var registry *nodes.NodeRegistry
-	var remoteUnloader nodes.NodeCommandSender
-	var workerHTTPDial nodes.WorkerNetDialerFor
-	var tunnels *tunnel.Registry
-	var registerOpts []localai.RegisterOption
-	if d := application.Distributed(); d != nil {
-		registry = d.Registry
-		workerHTTPDial = d.WorkerHTTPDial
-		tunnels = d.Tunnels
-		registerOpts = append(registerOpts, localai.WithTunnelDisconnector(d))
-		registerOpts = append(registerOpts, localai.WithNATSHandover(d.NATS))
-		// A worker may register with a join token, and gets the data plane
-		// token in the answer, so it never needs the registration token.
-		registerOpts = append(registerOpts, localai.WithJoinTokens(d.JoinTokens, d.JoinLimiter))
-		registerOpts = append(registerOpts, localai.WithWorkerToken(distCfg.WorkerAuthToken()))
-		// Without accounts nothing else stands between the network and the
-		// workers, so a registration must carry a secret.
-		if application.ApplicationConfig().WorkerRegistrationNeedsSecret() {
-			registerOpts = append(registerOpts, localai.WithRegistrationSecret())
-		}
-		// A worker that joined with a worker invite registers over P2P with
-		// its peer ID, and opens its tunnel there.
-		registerOpts = append(registerOpts, localai.WithWorkerPeers(application))
-		// Backend nodes learn the model-split workers attached to them.
-		registerOpts = append(registerOpts, localai.WithSplitNodes(application))
-		// The storage reclaim of a worker asks about its staged models.
-		registerOpts = append(registerOpts, localai.WithStagedModels(application))
-		registerOpts = append(registerOpts, localai.WithNodeStorage(application.NodeStorage()))
-		// The node list shows the route state the health monitor judges by.
-		if d.Health != nil {
-			registerOpts = append(registerOpts, localai.WithRouteStates(d.Health.RouteJudge()))
-		}
-		p2pTunnels := clusterep.P2PTunnelServer{Registry: d.Registry, Tunnels: d.Tunnels}
-		application.ServeP2PTunnels(p2pTunnels.ServeConn)
-		if d.Router != nil {
-			remoteUnloader = d.Router.Unloader()
-		}
-	} else if p := application.Workers(); p != nil {
-		// The worker pool of a single-machine instance. Its workers hold a
-		// tunnel, so there is no NATS handover, and P2P workers are not wired
-		// to it.
-		registry = p.Registry
-		workerHTTPDial = p.WorkerHTTPDial
-		tunnels = p.Tunnels
-		remoteUnloader = p.Router.Unloader()
-		registerOpts = append(registerOpts,
-			localai.WithTunnelDisconnector(p),
-			localai.WithJoinTokens(p.JoinTokens, p.JoinLimiter),
-			localai.WithWorkerToken(distCfg.WorkerAuthToken()),
-			// On a pool a registration always proves who the worker is, with
-			// or without accounts: there is no open registration to keep.
-			localai.WithRegistrationSecret(),
-			localai.WithStagedModels(application),
-			localai.WithNodeStorage(application.NodeStorage()),
-			localai.WithRouteStates(p.Health.RouteJudge()),
-		)
-	}
-	natsCfg := distCfg.NatsAuthConfig()
-	routes.RegisterNodeSelfServiceRoutes(e, registry, distCfg.RegistrationToken, distCfg.AutoApproveNodes, application.AuthDB(), application.ApplicationConfig().Auth.APIKeyHMACSecret, natsCfg, registerOpts...)
-	var (
-		instances *cluster.Registry
-		onPeer    func(string, *tunnel.Session)
-	)
-	if d := application.Distributed(); d != nil {
-		instances = d.Instances
-		onPeer = d.PeerSessions.Accept
-	}
-	routes.RegisterClusterRoutes(e, registry, tunnels, instances, onPeer)
-	var clusterAdmin routes.ClusterAdmin
-	if d := application.Distributed(); d != nil {
-		clusterAdmin = routes.ClusterAdmin{Settings: d.Settings, NATS: d.NATS, State: d.NATS, JoinTokens: d.JoinTokens}
-	} else if p := application.Workers(); p != nil {
-		clusterAdmin = routes.ClusterAdmin{Settings: p.Settings, JoinTokens: p.JoinTokens}
-		// Without accounts every caller is an administrator, so only a caller
-		// on this machine may make a join token.
-		if application.ApplicationConfig().WorkerAdmissionNeedsLocalOperator() {
-			clusterAdmin.MintGuard = httpMiddleware.RequireLocalOperator(routes.LocalOperatorJoinTokenMessage(application.ApplicationConfig().APIAddress))
-		}
-	}
-	routes.RegisterClusterAdminRoutes(e, adminMiddleware, clusterAdmin)
-	if d := application.Distributed(); d != nil {
-		routes.RegisterJoinScriptRoutes(e, d.JoinTokens, d.JoinLimiter)
-	} else if p := application.Workers(); p != nil {
-		routes.RegisterJoinScriptRoutes(e, p.JoinTokens, p.JoinLimiter)
+	// Node management routes: distributed mode, or the worker pool. The worker
+	// pool of the auto mode is built at the first call that needs it, so its
+	// routes are mounted now and reach the pool when it exists.
+	if application.Distributed() == nil && application.Workers() == nil && application.ApplicationConfig().WorkerPoolState() == config.WorkerPoolAuto {
+		registerLazyWorkerRoutes(e, application, adminMiddleware, opcache)
 	} else {
-		routes.RegisterJoinScriptRoutes(e, nil, nil)
+		registerNodeRoutes(e, application, adminMiddleware, opcache, application.Workers())
 	}
-	routes.RegisterNodeAdminRoutes(e, registry, remoteUnloader, application.GalleryService(), opcache, application.ApplicationConfig(), adminMiddleware, application.AuthDB(), application.ApplicationConfig().Auth.APIKeyHMACSecret, application.ApplicationConfig().Distributed.WorkerAuthToken(), natsCfg, workerHTTPDial, application.UpgradeChecker(), registerOpts...)
+	registerInstanceJoinRoutes(e, application, adminMiddleware)
 
 	routes.RegisterOpenAIRoutes(e, requestExtractor, application)
 	routes.RegisterAnthropicRoutes(e, requestExtractor, application)

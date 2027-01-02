@@ -241,8 +241,8 @@
     "named_other": "在 {{count}} 个节点上更新 {{backend}}",
     "many_one": "在 {{count}} 个节点上更新后端",
     "many_other": "在 {{count}} 个节点上更新后端",
-    "started_one": "正在 {{count}} 个节点上更新后端，可在「活动」中查看进度。",
-    "started_other": "正在 {{count}} 个节点上更新后端，可在「活动」中查看进度。",
+    "started_one": "正在 {{count}} 个节点上更新后端，可在「变更」中查看进度。",
+    "started_other": "正在 {{count}} 个节点上更新后端，可在「变更」中查看进度。",
     "partial": "{{total}} 个更新中有 {{failed}} 个无法启动。"
   },
   "map": {
@@ -312,11 +312,6 @@
     "unloaded": "模型「{{name}}」已卸载",
     "backendDeleted": "后端「{{name}}」已删除",
     "loadFailed": "加载节点失败：{{message}}"
-  },
-  "scale": {
-    "title": "未启用分布式模式",
-    "sub": "分布式模式将模型分布到工作机器上并路由请求。启用该模式启动 LocalAI，然后注册工作节点。",
-    "next": "设置工作节点"
   },
   "command": {
     "copy": "复制",
@@ -797,14 +792,13 @@
   },
   "localMachine": {
     "name": "本机",
-    "running_one": "当前运行 {{count}} 个模型。",
-    "running_other": "当前运行 {{count}} 个模型。",
-    "idle": "当前未运行模型。",
+    "chip": "进程内",
     "rule": "仅当没有工作节点能够提供模型时，本机才加载模型。",
     "workers_one": "{{count}} 个工作节点中 {{healthy}} 个健康",
     "workers_other": "{{count}} 个工作节点中 {{healthy}} 个健康",
     "noWorkers": "没有已连接的工作节点",
     "openWorkers": "打开工作节点",
-    "addWorker": "添加 worker"
+    "addWorker": "添加 worker",
+    "host": "在 LocalAI 进程内运行，不是 worker。"
   }
 }

@@ -8,6 +8,7 @@ import { useAppsList } from './useAppsList'
 import SetupPrompt from './SetupPrompt'
 import { useAuth } from '../../context/AuthContext'
 import PinLimitSheet from './PinLimitSheet'
+import RetainedData from './RetainedData'
 import { useAddonPins } from '../../hooks/useAddonPins'
 import AddonSlot from '../../addons/AddonSlot'
 import { useHubAuth } from '../hub/useHubAuth'
@@ -366,7 +367,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
                 label={t('filter.label')}
               />
               {isAdmin && installedList.length > 0 && (
-                <Button size="sm" variant="ghost" icon="arrow-up" to="/app/updates" data-testid="addons-open-updates" aria-label={updatesCount > 0 ? t('updates.openCount', { count: updatesCount }) : undefined}>
+                <Button size="sm" variant="ghost" icon="arrow-up" to="/app/changes" data-testid="addons-open-updates" aria-label={updatesCount > 0 ? t('updates.openCount', { count: updatesCount }) : undefined}>
                   {t('updates.open')}
                   {updatesCount > 0 && <span className="dk-badge dk-badge--count dk-badge--accent" data-testid="addons-updates-count">{updatesCount}</span>}
                 </Button>
@@ -433,6 +434,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
             </>
           )}
       </div>
+      {isAdmin && canList && <RetainedData key={actor} api={api} revision={`${appsKey}|${installedReload}`} />}
       {!legacy && <div className="ao-nav-slot"><AddonSlot slot="app.nav" context={null} /></div>}
       <ConfirmDialog
         open={Boolean(removing)}

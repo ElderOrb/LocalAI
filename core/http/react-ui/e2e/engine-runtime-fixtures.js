@@ -67,7 +67,9 @@ export const sw = (option, state, set_by = 'default', detail) => ({ option: `loc
 // These reports assume a Linux build with PDL and a model loaded without mmap.
 const switches = (state, ...options) => options.map(option => sw(option, state))
 const common = [
-  ...switches('on', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'ngram_auto', 'mtp_lookup', 'result_batch', 'kpool_reuse', 'kv_pad'),
+  ...switches('on', 'prompt_chunk_slots', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'prompt_sweep', 'ngram_auto', 'mtp_lookup', 'result_batch', 'kpool_reuse', 'kv_pad', 'ext_gdn_replay'),
+  sw('mtp_prompt_tail', 'off'),
+  sw('moe_reduce_order', 'off'),
   ...switches('not_used', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'),
 ]
 const nvidia = [
@@ -76,47 +78,50 @@ const nvidia = [
 ]
 const integrated = [
   ...nvidia,
-  ...switches('on', 'yield_park', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'li_small_tile', 'hc_norm', 'mmq_group', 'ssm_conv_prefill'),
+  ...switches('on', 'yield_park', 'mtp_prompt_lite', 'fast_logprobs', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'li_small_tile', 'hc_norm', 'mmq_group', 'ssm_conv_prefill'),
 ]
 export const GB10_DEFAULTS = {
   devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
   switches: [
     ...integrated,
-    ...switches('on', 'ext_hc_gate_tile', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack', 'expert_pf', 'int8_dense', 'int8_dense_wide', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_hc_few_pair', 'q1_mmvq', 'softcap_relu_sqr'),
+    ...switches('on', 'ext_hc_gate_tile', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack', 'expert_pf', 'int8_dense', 'int8_dense_wide', 'int8_dense_band', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'qkv_conv_replay', 'gdn_close_split', 'attn_glue', 'int8_dense_tma', 'verify_ids', 'verify_ids_taps', 'prefill_fusion', 'ext_hc_pre', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'ext_hc_few_pair', 'q1_mmvq', 'softcap_relu_sqr', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half', 'ext_moe_tiles', 'ext_head_screen', 'ext_head_screen_rows', 'ext_gdp', 'state_arena'),
     sw('mmq_few_dense', 'not_used'),
     sw('mmq_few_short', 'off'),
     sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
     sw('gpu_sample_temp', 'on'),
-    ...switches('off', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_hc_post', 'ext_rows16', 'mxfp4_gb10', 'prompt_chunk'),
+    sw('gpu_sample_penalty', 'on'),
+    ...switches('off', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'draft_accept_gate', 'dflash_one_stream', 'draft_quant', 'prompt_lane', 'exact_verify', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_moe_mxfp4', 'ext_hc_post', 'ext_rows16', 'gdn_qkv_bf16', 'gdn_z_bf16', 'int8_dense_early', 'ext_head_sketch', 'mxfp4_gb10', 'prompt_chunk'),
   ],
 }
 export const DISCRETE_DEFAULTS = {
   devices: [{ name: 'AMD Radeon RX 7900 XTX', backend: 'ROCm', memory: 'separate', generation: 'gfx1100' }],
   switches: [
     ...common,
-    ...switches('off', 'yield_park', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'moe_group_small', 'mmvq_geom', 'li_small_tile', 'ext_moe_fp4', 'ext_moe_few', 'ext_hc_few', 'ext_hc_few_pair', 'prompt_chunk', 'gpu_sample_temp'),
-    ...switches('not_used', 'mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'drop_page_cache',
-      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'ext_ffn_post', 'int8_dense_wide', 'ext_rows16', 'nvfp4_mmvq_geom', 'q1_mmvq', 'mxfp4_gb10', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
+    ...switches('off', 'yield_park', 'mtp_prompt_lite', 'fast_logprobs', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'draft_accept_gate', 'dflash_one_stream', 'draft_quant', 'prompt_lane', 'exact_verify', 'moe_group_small', 'mmvq_geom', 'li_small_tile', 'ext_moe_fp4', 'ext_moe_mxfp4', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'ext_hc_few_pair', 'prompt_chunk', 'gpu_sample_temp', 'gpu_sample_penalty', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half', 'ext_moe_tiles', 'ext_head_screen', 'ext_head_screen_rows', 'ext_gdp', 'ext_head_sketch'),
+    ...switches('not_used', 'mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'state_arena',
+      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'qkv_conv_replay', 'gdn_close_split', 'attn_glue', 'int8_dense_tma', 'verify_ids', 'verify_ids_taps', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'ext_ffn_post', 'int8_dense_wide', 'int8_dense_band', 'ext_rows16', 'gdn_qkv_bf16', 'gdn_z_bf16', 'int8_dense_early', 'nvfp4_mmvq_geom', 'q1_mmvq', 'mxfp4_gb10', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
   ],
 }
 export const NVIDIA_DEFAULTS = {
   devices: [{ name: 'NVIDIA RTX 4090', backend: 'CUDA', memory: 'separate', generation: 'sm_89' }],
   switches: [
     ...nvidia,
-    ...switches('off', 'yield_park', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'prompt_chunk', 'gpu_sample_temp', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
-      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'ext_ffn_post', 'int8_dense_wide', 'ext_rows16', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_hc_few_pair', 'q1_mmvq', 'mxfp4_gb10', 'softcap_relu_sqr'),
-    ...switches('not_used', 'mmq_few_dense', 'mmq_few_short', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill', 'direct_pack', 'ext_moe_fp4'),
+    ...switches('off', 'yield_park', 'mtp_prompt_lite', 'fast_logprobs', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'draft_accept_gate', 'dflash_one_stream', 'draft_quant', 'prompt_lane', 'exact_verify', 'prompt_chunk', 'gpu_sample_temp', 'gpu_sample_penalty', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
+      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'qkv_conv_replay', 'gdn_close_split', 'attn_glue', 'verify_ids', 'verify_ids_taps', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'ext_ffn_post', 'int8_dense_wide', 'int8_dense_band', 'ext_rows16', 'gdn_qkv_bf16', 'gdn_z_bf16', 'int8_dense_early', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'ext_hc_few_pair', 'q1_mmvq', 'mxfp4_gb10', 'softcap_relu_sqr', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half', 'ext_moe_tiles', 'ext_head_screen', 'ext_head_screen_rows', 'ext_gdp', 'ext_head_sketch', 'state_arena'),
+    ...switches('not_used', 'int8_dense_tma', 'mmq_few_dense', 'mmq_few_short', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill', 'direct_pack', 'ext_moe_fp4', 'ext_moe_mxfp4'),
   ],
 }
 export const THOR_DEFAULTS = {
   devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
   switches: [
     ...integrated,
-    ...switches('off', 'mtp_one_stream', 'mtp_vocab_paired', 'ext_hc_few_pair', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'ext_rows16', 'prompt_chunk'),
+    sw('int8_dense_tma', 'on'),
+    ...switches('off', 'ext_moe_tiles', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'draft_accept_gate', 'dflash_one_stream', 'draft_quant', 'prompt_lane', 'exact_verify', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'ext_rows16', 'gdn_qkv_bf16', 'gdn_z_bf16', 'int8_dense_early', 'ext_head_sketch', 'prompt_chunk'),
     sw('gpu_sample_temp', 'on'),
-    ...switches('on', 'ext_hc_gate_tile', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'int8_dense_wide', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'q1_mmvq', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
+    sw('gpu_sample_penalty', 'on'),
+    ...switches('on', 'ext_head_screen', 'ext_head_screen_rows', 'ext_gdp', 'state_arena', 'ext_hc_gate_tile', 'ext_hc_few_pair', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'int8_dense_wide', 'int8_dense_band', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'qkv_conv_replay', 'gdn_close_split', 'attn_glue', 'verify_ids', 'verify_ids_taps', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'q1_mmvq', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half'),
     ...switches('on', 'mtp_wide'),
-    ...switches('not_used', 'direct_pack', 'ext_moe_fp4', 'mxfp4_gb10'),
+    ...switches('not_used', 'direct_pack', 'ext_moe_fp4', 'ext_moe_mxfp4', 'mxfp4_gb10'),
   ],
 }
 

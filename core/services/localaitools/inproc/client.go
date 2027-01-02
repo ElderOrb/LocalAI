@@ -27,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery/importers"
 	"github.com/mudler/LocalAI/core/gallery/remotemodel"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/promptcache"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/cluster"
@@ -40,6 +41,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
 	"github.com/mudler/LocalAI/core/services/plugins"
+	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
@@ -93,6 +95,9 @@ type Client struct {
 	// They are read at each call: both start after the client is built.
 	ModelUpdatesService func() *modelupdates.Service
 	ModelUpgrader       func() *modelupdates.Upgrader
+	// PreviousVersions returns the service of the kept versions. Read at each
+	// call.
+	PreviousVersions func() *previousversions.Service
 	// UpgradeRunService returns the service of the upgrade runs, or nil when the
 	// server keeps none. Read at each call: it starts after the client.
 	UpgradeRunService func() *upgraderun.Service
@@ -228,12 +233,23 @@ type Client struct {
 	// PluginJobs shows a queued plugin install in /api/operations. Nil
 	// leaves it out of that list; get_job_status still reads it.
 	PluginJobs func(pluginID, jobID string)
+	// GalleryJobs shows a queued model or backend operation in
+	// /api/operations. Nil leaves it out of the list.
+	GalleryJobs func(element, jobID string, backend bool)
 
 	// ModelSearch is the search host: the shared Searcher with the add-on
 	// sources and the enabled set of each person. It is read at each call,
 	// because the add-on gateway starts after the assistant. Nil: the shared
 	// Searcher with the built-in source only.
 	ModelSearch func() *modelsearch.Host
+
+	// ModelRevisionLifecycle returns what applies a config change to a model
+	// that runs, the same as for the REST routes. In a cluster it publishes the
+	// new config revision to the node registry: without that the router rejects
+	// every request for the model, because this process already serves the new
+	// config. Read at each call: the cluster starts after the assistant. Nil
+	// changes the config only.
+	ModelRevisionLifecycle func() modeladmin.ModelRevisionLifecycle
 
 	modelAdmin *modeladmin.ConfigService
 }
@@ -255,6 +271,23 @@ func New(appConfig *config.ApplicationConfig, systemState *system.SystemState, c
 		Gallery:      gs,
 		NodeRegistry: registry,
 		modelAdmin:   modeladmin.NewConfigService(cl, appConfig),
+	}
+}
+
+// modelConfigs returns the service that changes model configs, with the current
+// lifecycle.
+func (c *Client) modelConfigs() *modeladmin.ConfigService {
+	if c.ModelRevisionLifecycle == nil {
+		return c.modelAdmin
+	}
+	return modeladmin.NewConfigService(c.ConfigLoader, c.AppConfig, c.ModelRevisionLifecycle())
+}
+
+// broadcastModelChange tells the other frontends to read the config of a model
+// again. It does nothing on a single machine.
+func (c *Client) broadcastModelChange(name, revision string) {
+	if c.Gallery != nil {
+		c.Gallery.BroadcastModelsChangedRevision(name, "install", revision)
 	}
 }
 
@@ -448,7 +481,7 @@ func (c *Client) InstallModel(ctx context.Context, req localaitools.InstallModel
 		Galleries:        galleries,
 		BackendGalleries: c.AppConfig.BackendGalleries,
 	}
-	if err := sendModelOp(ctx, c.Gallery.ModelGalleryChannel, op); err != nil {
+	if err := c.queueModelOp(ctx, op); err != nil {
 		return "", err
 	}
 	return id.String(), nil
@@ -521,7 +554,7 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 		GalleryElement:     &modelConfig,
 		BackendGalleries:   c.AppConfig.BackendGalleries,
 	}
-	if err := sendModelOp(ctx, c.Gallery.ModelGalleryChannel, op); err != nil {
+	if err := c.queueModelOp(ctx, op); err != nil {
 		return nil, err
 	}
 	return &localaitools.ImportModelURIResponse{
@@ -530,15 +563,50 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 	}, nil
 }
 
+// ListModelFiles reads the models directory. The same code serves GET
+// /api/models/files.
+func (c *Client) ListModelFiles(ctx context.Context, req localaitools.ListModelFilesRequest) (*localaitools.ListModelFilesResponse, error) {
+	if c.SystemState == nil {
+		return nil, errors.New("system state not available")
+	}
+	res, err := modeladmin.ListModelFiles(ctx, c.SystemState.Model.ModelsPath, modeladmin.ModelFileListRequest{
+		Folder: req.Folder, Extension: req.Extension, Name: req.Name, LoRA: modeladmin.LoRAStatus(req.LoRA), Offset: req.Offset, Limit: req.Limit,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &localaitools.ListModelFilesResponse{Folder: res.Folder, Truncated: res.Truncated, NextOffset: res.NextOffset, Files: make([]localaitools.ModelFile, 0, len(res.Files))}
+	for _, f := range res.Files {
+		out.Files = append(out.Files, localaitools.ModelFile{Path: f.Path, Bytes: f.Bytes, LoRA: string(f.LoRA)})
+	}
+	return out, nil
+}
+
+// InstallModelFile downloads one weight file into the models directory. The
+// same code serves POST /api/models/files.
+func (c *Client) InstallModelFile(ctx context.Context, req localaitools.InstallModelFileRequest) (*localaitools.InstallModelFileResponse, error) {
+	if c.SystemState == nil {
+		return nil, errors.New("system state not available")
+	}
+	res, err := modeladmin.InstallModelFile(ctx, c.SystemState.Model.ModelsPath, modeladmin.ModelFileRequest{
+		URI: req.URI, Path: req.Path, SHA256: req.SHA256, MaxBytes: req.MaxBytes, Overwrite: req.Overwrite,
+	}, modeladmin.ModelFileFetcher{})
+	if err != nil {
+		return nil, err
+	}
+	return &localaitools.InstallModelFileResponse{Path: res.Path, Bytes: res.Bytes, SHA256: res.SHA256}, nil
+}
+
 func (c *Client) DeleteModel(ctx context.Context, name string) error {
 	if name == "" {
 		return errors.New("name is required")
 	}
 	op := galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+		ID:                 uuid.NewString(),
 		Delete:             true,
 		GalleryElementName: name,
 	}
-	if err := sendModelOp(ctx, c.Gallery.ModelGalleryChannel, op); err != nil {
+	if err := c.queueModelOp(ctx, op); err != nil {
 		return err
 	}
 	c.ConfigLoader.RemoveModelConfig(name)
@@ -546,8 +614,12 @@ func (c *Client) DeleteModel(ctx context.Context, name string) error {
 }
 
 func (c *Client) EditModelConfig(ctx context.Context, name string, patch map[string]any) error {
-	_, err := c.modelAdmin.PatchConfig(ctx, name, patch)
-	return err
+	res, err := c.modelConfigs().PatchConfig(ctx, name, patch)
+	if err != nil {
+		return err
+	}
+	c.broadcastModelChange(name, res.ConfigRevision)
+	return nil
 }
 
 func (c *Client) ReloadModels(_ context.Context) error {
@@ -580,8 +652,9 @@ func (c *Client) SetAlias(ctx context.Context, name, target string) error {
 	if target == "" {
 		return errors.New("target is required")
 	}
-	_, err := c.modelAdmin.PatchConfig(ctx, name, map[string]any{"alias": target})
+	res, err := c.modelConfigs().PatchConfig(ctx, name, map[string]any{"alias": target})
 	if err == nil {
+		c.broadcastModelChange(name, res.ConfigRevision)
 		return nil
 	}
 	if !errors.Is(err, modeladmin.ErrNotFound) {
@@ -694,7 +767,7 @@ func (c *Client) InstallBackend(ctx context.Context, req localaitools.InstallBac
 		GalleryElementName: req.BackendName,
 		Galleries:          galleries,
 	}
-	if err := sendBackendOp(ctx, c.Gallery.BackendGalleryChannel, op); err != nil {
+	if err := c.queueBackendOp(ctx, op); err != nil {
 		return "", err
 	}
 	return id.String(), nil
@@ -764,7 +837,7 @@ func (c *Client) InstallLibraryBackend(ctx context.Context, req localaitools.Ins
 	if err := c.refuseIfRunActive(); err != nil {
 		return nil, err
 	}
-	if err := c.BackendLibrary.Install(ctx, req.SourceID, req.Name, req.Version); err != nil {
+	if err := c.BackendLibrary.Install(galleryop.WithOrigin(ctx, c.origin(ctx)), req.SourceID, req.Name, req.Version); err != nil {
 		return nil, err
 	}
 	return &localaitools.InstallLibraryBackendResult{Status: "installed", Name: req.Name, SourceID: req.SourceID}, nil
@@ -795,7 +868,7 @@ func (c *Client) UpgradeBackend(ctx context.Context, name string) (string, error
 		Galleries:          c.AppConfig.BackendGalleries,
 		Upgrade:            true,
 	}
-	if err := sendBackendOp(ctx, c.Gallery.BackendGalleryChannel, op); err != nil {
+	if err := c.queueBackendOp(ctx, op); err != nil {
 		return "", err
 	}
 	return id.String(), nil
@@ -839,7 +912,7 @@ func (c *Client) CheckModelUpdates(ctx context.Context) (*modelupdates.Snapshot,
 
 // queueModelUpgrade refuses what the REST route refuses (the same
 // modelupdates.CheckRequest) and queues the operation the same way.
-func (c *Client) queueModelUpgrade(name string, opts galleryop.ModelUpgradeOptions) (string, error) {
+func (c *Client) queueModelUpgrade(ctx context.Context, name string, opts galleryop.ModelUpgradeOptions) (string, error) {
 	if name == "" {
 		return "", errors.New("name is required")
 	}
@@ -847,9 +920,10 @@ func (c *Client) queueModelUpgrade(name string, opts galleryop.ModelUpgradeOptio
 	if up == nil || c.Gallery == nil {
 		return "", errModelUpgradesOff
 	}
-	if err := modelupdates.CheckRequest(up, c.modelUpdates(), name, opts.Retry, opts.Choices); err != nil {
+	if err := modelupdates.CheckRequest(up, c.modelUpdates(), modelupdates.Request{Name: name, Retry: opts.Retry, Choices: opts.Choices}); err != nil {
 		return "", err
 	}
+	opts.Origin = c.origin(ctx)
 	return c.Gallery.EnqueueModelUpgrade(name, opts)
 }
 
@@ -861,7 +935,7 @@ func (c *Client) UpgradeModel(ctx context.Context, name string, configOnly bool,
 		if up == nil || c.Gallery == nil {
 			return "", errModelUpgradesOff
 		}
-		if err := modelupdates.CheckRequest(up, c.modelUpdates(), name, false, nil); err != nil {
+		if err := modelupdates.CheckRequest(up, c.modelUpdates(), modelupdates.Request{Name: name}); err != nil {
 			return "", err
 		}
 		if jobID, handled, err := c.upgradeOneViaRun(ctx, upgraderun.KindModel, name); handled {
@@ -871,14 +945,14 @@ func (c *Client) UpgradeModel(ctx context.Context, name string, configOnly bool,
 	if err := c.refuseIfRunActive(); err != nil {
 		return "", err
 	}
-	return c.queueModelUpgrade(name, galleryop.ModelUpgradeOptions{ConfigOnly: configOnly, Choices: choices})
+	return c.queueModelUpgrade(ctx, name, galleryop.ModelUpgradeOptions{ConfigOnly: configOnly, Choices: choices})
 }
 
-func (c *Client) RetryModelUpgrade(_ context.Context, name string) (string, error) {
+func (c *Client) RetryModelUpgrade(ctx context.Context, name string) (string, error) {
 	if err := c.refuseIfRunActive(); err != nil {
 		return "", err
 	}
-	return c.queueModelUpgrade(name, galleryop.ModelUpgradeOptions{Retry: true})
+	return c.queueModelUpgrade(ctx, name, galleryop.ModelUpgradeOptions{Retry: true})
 }
 
 func (c *Client) RemoveOldModelVersion(ctx context.Context, name string) (*localaitools.ModelRemoveOldResult, error) {
@@ -925,6 +999,48 @@ func (c *Client) SetModelHold(ctx context.Context, name string, hold bool) (*loc
 		return nil, err
 	}
 	return &localaitools.ModelHoldResult{Name: name, Hold: hold}, nil
+}
+
+// ---- Previous versions ----
+
+func (c *Client) previousVersions() (*previousversions.Service, error) {
+	if c.PreviousVersions == nil {
+		return nil, errors.New("previous versions are not available on this server")
+	}
+	return c.PreviousVersions(), nil
+}
+
+func (c *Client) ListPreviousVersions(ctx context.Context) (*previousversions.List, error) {
+	s, err := c.previousVersions()
+	if err != nil {
+		return nil, err
+	}
+	list := s.List(ctx)
+	return &list, nil
+}
+
+func (c *Client) RollBack(ctx context.Context, kind, name string) (string, error) {
+	s, err := c.previousVersions()
+	if err != nil {
+		return "", err
+	}
+	return s.RollBack(ctx, kind, name, c.origin(ctx))
+}
+
+func (c *Client) DeletePreviousVersion(ctx context.Context, kind, name string) error {
+	s, err := c.previousVersions()
+	if err != nil {
+		return err
+	}
+	return s.Delete(ctx, kind, name)
+}
+
+func (c *Client) ReleaseBackendHold(ctx context.Context, name string) error {
+	s, err := c.previousVersions()
+	if err != nil {
+		return err
+	}
+	return s.ReleaseBackendHold(ctx, name)
 }
 
 // ---- System ----
@@ -1337,8 +1453,12 @@ func (c *Client) VRAMEstimate(ctx context.Context, req localaitools.VRAMEstimate
 // ---- State ----
 
 func (c *Client) ToggleModelState(ctx context.Context, name string, action modeladmin.Action) error {
-	_, err := c.modelAdmin.ToggleState(ctx, name, action)
-	return err
+	res, err := c.modelConfigs().ToggleState(ctx, name, action)
+	if err != nil {
+		return err
+	}
+	c.broadcastModelChange(name, res.ConfigRevision)
+	return nil
 }
 
 func (c *Client) ToggleModelPinned(ctx context.Context, name string, action modeladmin.Action) error {
@@ -1395,29 +1515,42 @@ func (c *Client) SetBranding(ctx context.Context, req localaitools.SetBrandingRe
 
 // ---- helpers ----
 
-// sendModelOp pushes op onto ch but bails if ctx is cancelled before the
-// gallery worker is ready to receive. Without the select the chat handler
-// goroutine would block forever when the worker is paused or the buffer is
-// full — the LLM keeps polling and the request goroutine leaks. When the
-// caller cancels we surface ctx.Err() so the LLM stops polling.
-func sendModelOp(ctx context.Context, ch chan galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig], op galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]) error {
-	select {
-	case ch <- op:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+// origin is who the change log names for a change a tool made: the Assistant,
+// for the account it acts for. A server without accounts has none to name.
+func (c *Client) origin(ctx context.Context) galleryop.Origin {
+	o := galleryop.Origin{Source: galleryop.SourceAssistant}
+	if u := localaitools.UserFromContext(ctx); u != nil && !c.SingleUser && u.ID != promptcache.LegacyAPIKeyUserID {
+		o.UserID = u.ID
 	}
+	return o
 }
 
-// sendBackendOp is the BackendGalleryChannel sibling of sendModelOp. Same
-// rationale — see that comment.
-func sendBackendOp(ctx context.Context, ch chan galleryop.ManagementOp[gallery.GalleryBackend, any], op galleryop.ManagementOp[gallery.GalleryBackend, any]) error {
-	select {
-	case ch <- op:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+// queueModelOp admits op as the REST routes do: it has a status, can be
+// cancelled and shows in /api/operations. A call that was already cancelled
+// queues nothing.
+func (c *Client) queueModelOp(ctx context.Context, op galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
+	op.Origin = c.origin(ctx)
+	if c.GalleryJobs != nil {
+		c.GalleryJobs(op.GalleryElementName, op.ID, false)
+	}
+	c.Gallery.EnqueueModelOp(op)
+	return nil
+}
+
+// queueBackendOp is the backend sibling of queueModelOp.
+func (c *Client) queueBackendOp(ctx context.Context, op galleryop.ManagementOp[gallery.GalleryBackend, any]) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	op.Origin = c.origin(ctx)
+	if c.GalleryJobs != nil {
+		c.GalleryJobs(op.GalleryElementName, op.ID, true)
+	}
+	c.Gallery.EnqueueBackendOp(op)
+	return nil
 }
 
 func filterGalleries(galleries []config.Gallery, name string) []config.Gallery {
@@ -2473,7 +2606,7 @@ func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun boo
 		}
 		view, err = reclaim.Preview(ctx, c.Reclaim, cat, reclaim.PreviewOptions{Incoming: incoming})
 	} else {
-		view, err = reclaim.Run(ctx, c.Reclaim, cat, false)
+		view, err = reclaim.Run(galleryop.WithOrigin(ctx, c.origin(ctx)), c.Reclaim, cat, false)
 	}
 	if err != nil {
 		return nil, err

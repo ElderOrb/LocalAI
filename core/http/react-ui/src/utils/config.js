@@ -5,8 +5,13 @@ export const API_CONFIG = {
     operationsHistory: '/api/operations/history',
     cancelOperation: (jobID) => `/api/operations/${jobID}/cancel`,
     pauseOperation: (jobID) => `/api/operations/${jobID}/pause`,
+    resumeOperation: (jobID) => `/api/operations/${jobID}/resume`,
     dismissOperation: (jobID) => `/api/operations/${jobID}/dismiss`,
     retryOperation: (jobID) => `/api/operations/${jobID}/retry`,
+    previousVersions: '/api/previous-versions',
+    previousVersion: (kind, name) => `/api/previous-versions/${kind}/${encodeURIComponent(name)}`,
+    rollBack: (kind, name) => `/api/previous-versions/${kind}/${encodeURIComponent(name)}/rollback`,
+    releaseBackendHold: (name) => `/api/backends/release-hold/${encodeURIComponent(name)}`,
 
     // Models gallery
     models: '/api/models',
@@ -78,6 +83,8 @@ export const API_CONFIG = {
     clearBackendTraces: '/api/backend-traces/clear',
 
     // Backend Logs
+    backendRuns: '/api/backend-runs',
+    dismissBackendRun: '/api/backend-runs/dismiss',
     loadOutcomes: '/api/load-outcomes',
     dismissLoadOutcome: '/api/load-outcomes/dismiss',
     backendLogs: '/api/backend-logs',
@@ -124,6 +131,7 @@ export const API_CONFIG = {
     chat: (id) => `/api/chats/${encodeURIComponent(id)}`,
     chatMessages: (id) => `/api/chats/${encodeURIComponent(id)}/messages`,
     chatPending: (id, pid) => `/api/chats/${encodeURIComponent(id)}/pending/${encodeURIComponent(pid)}`,
+    chatPendingHold: (id, pid) => `/api/chats/${encodeURIComponent(id)}/pending/${encodeURIComponent(pid)}/hold`,
     chatSendNow: (id) => `/api/chats/${encodeURIComponent(id)}/send-now`,
     chatStopWaiting: (id) => `/api/chats/${encodeURIComponent(id)}/stop-waiting`,
     chatStop: (id) => `/api/chats/${encodeURIComponent(id)}/stop`,
@@ -254,6 +262,9 @@ export const API_CONFIG = {
     nodeSplitServer: (id) => `/api/nodes/${id}/split-server`,
     clusterSettings: '/api/cluster/settings',
     clusterJoinTokens: '/api/cluster/join-tokens',
+    instanceJoin: '/api/instance-join',
+    instanceJoinPreview: '/api/instance-join/preview',
+    instanceJoinOffer: '/api/instance-join/offer',
     clusterJoinToken: (id) => `/api/cluster/join-tokens/${encodeURIComponent(id)}`,
     nodesScheduling: '/api/nodes/scheduling',
     nodesModels: '/api/nodes/models',

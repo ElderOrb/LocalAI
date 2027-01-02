@@ -2503,6 +2503,44 @@
                 }
             }
         },
+        "/api/addons/recovery/retained": {
+            "get": {
+                "description": "Administrators only. An uninstall keeps the add-on's data. Returns every add-on that is not installed and still has data, backups or set-aside data copies on the owner: its ID, the title, version, library and channel of the package installed last, hasData, the size of the data (storage, with truncated when the read stopped at its bound), the number and size of its backups and the number of data copies. While hasData is true, only a package of the same library, channel and signer can be installed; backups and copies do not hold an install back. POST /api/addons/{id}/purge removes what is listed. An installed add-on is never listed. Read-only. No MCP tool maps to this route.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "List the uninstalled add-ons that still have retained data (administrators)",
+                "responses": {
+                    "200": {
+                        "description": "Uninstalled add-ons with retained data",
+                        "schema": {
+                            "$ref": "#/definitions/gateway.RetainedAddons"
+                        }
+                    },
+                    "401": {
+                        "description": "Named authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Feature or administration denied",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Addons or the owner are unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/relay": {
             "post": {
                 "description": "Streams the response of the designated addon owner through the receiving frontend, bounded per kind by the configured byte and time limits. The kind selects the response: status (JSON), progress (text/event-stream), json, file (a private file result as an attachment: the handle is the artifact ID that a read returned, never an addon handle) or asset (text/javascript or text/css). An owner decision made before the first byte is returned with the same status from every frontend; a failure after the first byte aborts the stream.",
@@ -6370,6 +6408,12 @@
                         "name": "modelId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of one process (see /api/backend-runs). Returns the last stored lines of that process",
+                        "name": "run",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6404,6 +6448,66 @@
                 "responses": {
                     "204": {
                         "description": "Logs cleared"
+                    }
+                }
+            }
+        },
+        "/api/backend-runs": {
+            "get": {
+                "description": "Returns one entry for each recorded process of a backend: when it started, whether it runs, and how it ended. \"crashed\" is an error code or a signal that LocalAI did not send. \"stopped\" is a stop by LocalAI, with the reason. \"unknown\" means that nobody saw the end. Backends that LocalAI does not start as a process, such as an external gRPC address, have no entry. The records of a worker are its last report, also when it is offline.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "summary": "List the processes of the backends",
+                "responses": {
+                    "200": {
+                        "description": "Processes, the newest first",
+                        "schema": {
+                            "$ref": "#/definitions/localai.BackendRunsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/backend-runs/dismiss": {
+            "post": {
+                "description": "Marks a crashed process as dismissed for every administrator. The next crash of the model is a new process, and shows again.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "summary": "Dismiss the crash of a backend",
+                "parameters": [
+                    {
+                        "description": "The crashed process",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.DismissBackendRunRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Dismissed"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No crashed process with this ID",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -6494,6 +6598,38 @@
                         "description": "Trace not found",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/backends/release-hold/{name}": {
+            "post": {
+                "description": "A roll back holds a backend at its version: automatic updates leave it alone. This ends the hold. A model has the same with PUT /api/models/{name}/hold.",
+                "tags": [
+                    "backends"
+                ],
+                "summary": "Let the automatic updates move a rolled-back backend again",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Installed backend name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Released",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ReleaseBackendHoldResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not installed",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
                         }
                     }
                 }
@@ -10921,6 +11057,23 @@
                 }
             }
         },
+        "/api/chats/host-commands": {
+            "get": {
+                "description": "Like GET /api/chats/{id}/host-commands for a chat that does not exist yet: available (an add-on that isolates commands serves you) and allowed (you may run a chat's commands on this machine), with the reason when not. Nothing is selected or active. To start a chat this way, send host_commands in the create request.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read where the commands of a new chat may run.",
+                "responses": {
+                    "200": {
+                        "description": "What a new chat may choose",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsHostCommands"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/import": {
             "post": {
                 "description": "Creates a new chat from a JSON export. The model of the file is used unless the request names another; it must be one you may use. The chat has no files and no tool state; the next message starts it.",
@@ -11760,6 +11913,83 @@
                 }
             }
         },
+        "/api/chats/pages/{name}/ai": {
+            "post": {
+                "description": "The page SDK. The UI calls it for the page in its frame, for every call and every mode; the page stays offline. page.json must declare a grant for kind and id (\"grants\"); a call it does not declare is refused with not_declared. On your own page every grant runs as you. X-LocalAI-Page-Hash must be the hash of the current version of the page (page_changed otherwise); a page that others may edit also needs your consent to that version, and X-LocalAI-Page-Visit for a visit allowed once. For kind model, request is an OpenAI chat completion request: only messages (roles system, user and assistant; text, or text and images as data: URLs) and the sampling fields are kept; model and stream are set by the server, and tools, tool_choice, tool messages, metadata and every other field are dropped. The stream is OpenAI chat completion chunks ending with data: [DONE]. For kind agent and chat, request is {\"message\": \"...\"}; the message goes to a chat of the page (one per page and agent) in the account the call runs as. It is a normal chat: an agent runs with its own configured tools and skills, and a chat with the tools of that person, with the usual confirmations. The stream is {\"type\":\"text\",\"text\":...} lines and {\"type\":\"tool\",\"name\":...} lines for each tool the turn starts, then {\"type\":\"done\"} and data: [DONE]. A refusal before the stream is JSON {\"error\":{\"code\",\"message\"}}; a failure during the stream is such an object as a data line. Codes: not_declared, no_access, not_published, rate_limited, budget_exceeded, aborted, page_changed, unavailable, invalid_request.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Call a model, an agent or a chat for a page (bridge ai.call).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the call",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer as server-sent events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "403": {
+                        "description": "not_declared or no_access",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page (no_access)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "409": {
+                        "description": "page_changed: the page changed since the frame loaded it",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "503": {
+                        "description": "unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/pages/{name}/chat": {
             "post": {
                 "description": "The UI calls this after the person saw the message and chose Send. The message is added to the chat as a user message that says which page it comes from, so it shows in the chat before the assistant answers. Without chat_id it goes to the page's own chat, created on first use with model (or the model of your most recent chat). Rate limited per page.",
@@ -12096,6 +12326,155 @@
                     },
                     "400": {
                         "description": "The path leaves the page's folder",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/pages/{name}/grants": {
+            "get": {
+                "description": "declared is the grants block of the page's page.json: what the page asks to call (a model, a saved agent or the chat), in mode viewer (the call runs as whoever views the page) or author (it runs as you). published is the author grants you confirmed, with the limits each viewer gets; stale is set on one that you confirmed for an earlier version of the page, which does not work until you publish it again. hash is the version of the page that a publish binds to. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the page name, no API key, no tool, agent or MCP marker). A page that is not yours and a page that does not exist get 404. No MCP tool maps to this route.",
+                "tags": [
+                    "pages"
+                ],
+                "summary": "List the grants a page of your home declares and the ones you published (owner, UI only).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The declared and the published grants",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PageGrantsResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session, or the pages feature is off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/pages/{name}/grants/published": {
+            "put": {
+                "description": "Lets the viewers of the page call the model or saved agent as you, within the limits, for the version of the page that runs now. The page must declare the same grant with mode author in its page.json (409 otherwise). limits default to the ones the page declares; rate_per_minute is 1 to 600 and daily_tokens 1 to 10000000, for each viewer. When hash is sent and the page is another version, the answer is 409 and nothing is published. Any change to the page's code needs a new publish. For an agent, all viewers share one agent and its context. It has the same effect as confirming a page_grant card. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the page name, no API key, no tool, agent or MCP marker). Safe to repeat. No MCP tool maps to this route: only you can grant author access.",
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Publish a model or an agent for a page of your home (owner, UI only).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The model or agent, and the limits",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagePublishGrantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants after the change",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PageGrantsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "A grant that is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session, or the pages feature is off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The page does not declare this grant in author mode, or it changed since you looked at it",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/pages/{name}/grants/published/{kind}/{id}": {
+            "delete": {
+                "description": "Removes the published grant. It holds from the next call of the page on every frontend: a page that is open stops at that call with the error not_published. Calls that already streamed are not cut. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the page name, no API key, no tool, agent or MCP marker). Safe to repeat. Only a model or an agent is ever published (a chat runs as the viewer), so the id is required. No MCP tool maps to this route.",
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Take back a model or an agent that you published for a page (owner, UI only).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "model or agent",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "model or agent id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants after the change",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PageGrantsResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session, or the pages feature is off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -13489,6 +13868,90 @@
                         "description": "No such page, or no access to its folder",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/shared-pages/{folder}/{name}/ai": {
+            "post": {
+                "description": "As for your own pages, with your consent to the version that runs (X-LocalAI-Page-Hash, and X-LocalAI-Page-Visit for a visit allowed once; no_access without it). A viewer-mode grant runs as you, with your model allowlist, quota and permissions. An author-mode grant runs as the person who shared the page, only for a signed-in viewer, only when that person published the grant for the current version of the page (not_published otherwise; a change of the page's code needs a new publish), and within the limits they set for each viewer: at most 2 calls at once and calls per minute (rate_limited), and tokens per day, UTC (budget_exceeded). A call reserves its share of the day's tokens when it starts and gives back what it did not use; the tokens are counted from the stream, also when the call is aborted. The calls at once and the rate are counted on each server; only the daily budget is stored. A page of a folder that an administrator shared has no author: its author-mode grants are not_published. An author's agent is one conversation that every viewer shares, and its author can read it; one turn runs at most 2 minutes, and a viewer has at most one turn running or waiting. A chat grant runs as the viewer only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Call a model, an agent or a chat for a shared page (bridge ai.call).",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "shared folder id",
+                        "name": "folder",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the call",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer as server-sent events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "403": {
+                        "description": "not_declared, no_access or not_published",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page (no_access)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "409": {
+                        "description": "page_changed",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited or budget_exceeded",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "503": {
+                        "description": "unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
                         }
                     }
                 }
@@ -16936,7 +17399,7 @@
         },
         "/api/chats/{id}/events": {
             "get": {
-                "description": "Server-sent events: text, reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error, pending_delivered, sub_agent_done, compacted (the context was compacted, by the chat or by POST compact; before and after are token counts), cleared (the context was cleared; read the transcript again), paused (the tool loop reached its step limit, chats_max_iterations; steps is the limit), goal (the chat's goal changed; text is its state, empty when cleared: read the chat again), files and loops (the loops of the chat changed; read GET /api/chats/{id}/loops). The events of a running turn carry an id (\"\u003crun\u003e.\u003cn\u003e\"). Send the last id back as the Last-Event-ID header or the after query parameter to get the events you missed, then the live ones. A \"resync\" event means the server cannot give them (the id is of another run, is too old, or the server that runs the turn is gone or does not answer): read the transcript, and go on from the id of the resync event. Without an id the stream starts from now; read the transcript for what came before. The transcript does not hold a tool call that still runs: such a stream (and one after a resync) first gets the tool_start and the latest tool_progress of each running call, with no id, so a start can arrive twice for one call_id.",
+                "description": "Server-sent events: text, reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error, pending_delivered, pending (a waiting message is being edited, was edited or was removed: read the chat again), sub_agent_done, compacted (the context was compacted, by the chat or by POST compact; before and after are token counts), cleared (the context was cleared; read the transcript again), paused (the tool loop reached its step limit, chats_max_iterations; steps is the limit), goal (the chat's goal changed; text is its state, empty when cleared: read the chat again), files and loops (the loops of the chat changed; read GET /api/chats/{id}/loops). The events of a running turn carry an id (\"\u003crun\u003e.\u003cn\u003e\"). Send the last id back as the Last-Event-ID header or the after query parameter to get the events you missed, then the live ones. A \"resync\" event means the server cannot give them (the id is of another run, is too old, or the server that runs the turn is gone or does not answer): read the transcript, and go on from the id of the resync event. Without an id the stream starts from now; read the transcript for what came before. The transcript does not hold a tool call that still runs: such a stream (and one after a resync) first gets the tool_start and the latest tool_progress of each running call, with no id, so a start can arrive twice for one call_id.",
                 "produces": [
                     "text/event-stream"
                 ],
@@ -17226,6 +17689,89 @@
                     },
                     "409": {
                         "description": "The goal is reached, or this chat cannot have a goal",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/host-commands": {
+            "get": {
+                "description": "Says whether an add-on that isolates commands (the Sandbox) serves you, so the choice to run this chat's commands on this machine means something (available), whether you may turn it on (allowed: an administrator, on a server whose setting chats_host_exec is ask or on; reason says why not), the choice as stored (selected), and whether the next command really runs on this machine (active). consent is ask when each command waits for a yes in the chat. Another user's chat is 404.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read where the commands of a chat run.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The choice of the chat",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsHostCommands"
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Only for this chat, the commands run directly on this machine, with no isolation, instead of in the add-on that isolates them; the add-on keeps serving every other chat and its other tools. It needs an administrator (403 otherwise), a server whose setting chats_host_exec is ask or on (409 host_commands_off) and an add-on that isolates commands (409 host_commands_no_sandbox). Every rule of the built-in bash applies: in ask mode each command waits for an administrator's yes in the chat. The choice is checked again at each command, so a demoted user or a setting turned off puts the chat back in the sandbox. Turning it off always works. A sub-agent follows its parent (409). New chats can take the same choice as host_commands in the create request. The default is the sandbox.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Run the commands of a chat on this machine, or back in the sandbox.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the choice",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsHostCommandsSet"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The choice of the chat",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsHostCommands"
+                        }
+                    },
+                    "403": {
+                        "description": "Administrators only",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The server does not run commands on this machine, no sandbox is installed, or the chat is a sub-agent",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -18039,6 +18585,7 @@
                 }
             },
             "patch": {
+                "description": "With hold (from POST .../hold) the change also ends that hold, and a turn that the edit kept back starts.",
                 "tags": [
                     "chats"
                 ],
@@ -18071,6 +18618,124 @@
                 "responses": {
                     "200": {
                         "description": "updated",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The model has the message already, or it is being edited somewhere else (message_held)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/pending/{pid}/hold": {
+            "post": {
+                "description": "The model takes neither the message nor the ones sent after it until the hold ends: save the edit with PATCH and the hold, or release it. The hold lapses by itself after expires_in seconds; send its value again to renew it. If the turn ends meanwhile, the next one starts when the hold ends.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Hold a message that waits for the model while you edit it.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "pending message id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the hold to renew",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsPendingHoldRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The hold and the message as it is now",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsPendingHold"
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation or message, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The model has the message already, or it is being edited somewhere else (message_held)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Nothing happens when the hold ended already.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Release a message held for an edit.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "pending message id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the hold to end",
+                        "name": "hold",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "released",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -18451,7 +19116,7 @@
         },
         "/api/chats/{id}/send-now": {
             "post": {
-                "description": "After a stop or a failed turn the waiting messages stay put. This starts a turn from them.",
+                "description": "After a stop or a failed turn the waiting messages stay put. This starts a turn from them. While the first of them is being edited (POST .../hold) the answer is held: the turn starts when the edit ends.",
                 "tags": [
                     "chats"
                 ],
@@ -18467,12 +19132,9 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "sent",
+                        "description": "Whether they went, or wait for an edit",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "boolean"
-                            }
+                            "$ref": "#/definitions/schema.ChatsSendNowResponse"
                         }
                     },
                     "404": {
@@ -18702,7 +19364,7 @@
                 }
             },
             "post": {
-                "description": "Mints a random join token that lets a worker register with the cluster. It is good for 10 minutes and one use unless the request says otherwise (up to 24 hours and 100 uses, for Kubernetes or Compose), it can limit the connections of the worker (nats, websocket; P2P workers use their own invite), and a worker that uses it waits for an admin approval unless auto_approve is true (the default comes from the cluster setting join_auto_approve, off unless set). The server keeps only a hash of the token. The response carries the plain token and ready-to-copy commands for each way to run a worker (install script, Windows, docker, docker compose, kubernetes, manual), built from the external URL of this frontend; it is the only time the plain token is shown. Admin only.",
+                "description": "Mints a random join token that lets a worker register with the cluster. It is good for 10 minutes and one use unless the request says otherwise (up to 24 hours and 100 uses, for Kubernetes or Compose), it can limit the connections of the worker (nats, websocket; P2P workers use their own invite), and a worker that uses it waits for an admin approval unless auto_approve is true (the default comes from the cluster setting join_auto_approve, off unless set). The server keeps only a hash of the token. The response carries the plain token and ready-to-copy commands for each way to run a worker (install script, Windows, docker, docker compose, kubernetes, manual), built from the external URL of this frontend. On a worker pool it also carries share_link, a localai://join link that another LocalAI instance pastes on its Join another instance page to join as a worker. It is the only time the plain token is shown. Admin only.",
                 "tags": [
                     "Nodes"
                 ],
@@ -20137,6 +20799,192 @@
                 }
             }
         },
+        "/api/instance-join": {
+            "get": {
+                "description": "Returns whether this instance joined another LocalAI instance as a worker, and the state: none, connecting, waiting_approval, connected, reconnecting, paused, stopping, ended or left, with the last error. It never shows the share link or the token. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "The join of this instance to another one",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "503": {
+                        "description": "This instance cannot join another one",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Redeems a share link of another LocalAI instance: this instance runs a worker in its own process, which registers with the other instance and holds a websocket tunnel to it. This instance keeps serving its own users; only the compute of its backends is shared. The offer is required: enabled (off keeps the join paused), max_loads (models of the other instance loaded at once, 0 is no cap) and memory_percent (share of the GPU memory, 0 is no cap). The join is kept in the data path and comes back after a restart. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Join another instance as a worker",
+                "parameters": [
+                    {
+                        "description": "share link and offer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstanceJoinRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a share link, an expired one, or no offer",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The link makes a loop, or this instance joined another one already",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Stops the worker of the join: the other instance drains this node and it deregisters, as any worker that stops. Then the join, the own credential of the node and the models that the other instance staged here are removed. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Leave the instance that this instance joined",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "404": {
+                        "description": "This instance joined no other instance",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/instance-join/offer": {
+            "put": {
+                "description": "Changes the offer: enabled off pauses it (the worker stops and the other instance drains this node, the join is kept), on resumes it; a change of max_loads or memory_percent starts the worker again with the new limits. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Change what this instance offers to the instance it joined",
+                "parameters": [
+                    {
+                        "description": "offer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Offer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "400": {
+                        "description": "A limit is out of range",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "This instance joined no other instance",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/instance-join/preview": {
+            "post": {
+                "description": "Reads a share link of another instance, checks its expiry and that it makes no loop (a link to this instance, or to an instance that is a worker of this one), and returns the instance it leads to, what this machine has to offer and the offer that the form starts from. It does not contact the other instance and spends nothing. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Check a share link before joining",
+                "parameters": [
+                    {
+                        "description": "share link",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstanceJoinPreviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstanceJoinPreview"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a share link, or an expired one",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The link makes a loop",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/instructions": {
             "get": {
                 "description": "Returns a compact list of instruction areas with descriptions and URLs for detailed guides",
@@ -20258,7 +21106,7 @@
         },
         "/api/library/sources/{id}": {
             "put": {
-                "description": "Replaces the mirrors of a model or backend source; an empty list clears them. Each mirror is an http(s), github:, oci:// or file:// address. Administrators only.",
+                "description": "Changes the url and the mirrors of a source; a field that is absent stays as it is, and at least one must be set. A new url is checked as an add checks it (400), is refused when another source of the same kind has it (409), and drops what was fetched from the old address; the source is read again from the new one. The url of a fixed source (approved with a signed package) cannot be changed (409). Mirrors replace the mirrors of a model or backend source; an empty list clears them. Each mirror is an http(s), github:, oci:// or file:// address. Administrators only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20268,7 +21116,7 @@
                 "tags": [
                     "library"
                 ],
-                "summary": "Change the mirrors of a library source",
+                "summary": "Change a library source",
                 "parameters": [
                     {
                         "type": "string",
@@ -20578,6 +21426,140 @@
                         "description": "Removed",
                         "schema": {
                             "$ref": "#/definitions/schema.RemovedRouteResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/models/files": {
+            "get": {
+                "description": "Returns the relative path, size and LoRA status of the files under the models directory, in all sub-folders, ordered by folder and name. The LoRA status (yes, no or unknown) comes from the tensor names and metadata in the safetensors or GGUF header, not from the file name; LoHa and LoKr adapters count as yes, and pickle formats are unknown. Filters apply before offset and limit. Hidden entries, unfinished downloads and symbolic links that lead out of the models directory are left out. A folder that does not exist has no files.",
+                "tags": [
+                    "models"
+                ],
+                "summary": "List the files of the models directory",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Folder relative to the models directory",
+                        "name": "folder",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only files with this extension",
+                        "name": "extension",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only files whose name contains this text, any letter case",
+                        "name": "name",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "yes",
+                            "no",
+                            "unknown"
+                        ],
+                        "type": "string",
+                        "description": "Only files with this LoRA status",
+                        "name": "lora",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Matching files to skip",
+                        "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Maximum number of files (default 200, at most 1000)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/localai.ListModelFilesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Fetches a file such as a LoRA adapter (.safetensors) from an https URL on a public host into a path under the models directory. The path must be relative, must not contain \"..\", and must end in a weight extension (.safetensors, .gguf, .bin, .pt, .pth, .ckpt, .onnx). An existing file is not replaced unless overwrite is true. The size is checked against max_bytes (default 2 GiB, at most 8 GiB) before and after the download. The call returns when the download ends.",
+                "tags": [
+                    "models"
+                ],
+                "summary": "Download one weight file into the models directory",
+                "parameters": [
+                    {
+                        "description": "Source and target",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstallModelFileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstallModelFileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -20910,7 +21892,7 @@
         },
         "/api/models/updates": {
             "get": {
-                "description": "Every model installed from a gallery, with its state: up-to-date, update-available, edited (the update would overwrite keys a person changed; editedKeys lists them), unknown (reason says why), gone (no gallery lists the entry), held (the owner holds this version) or failed (the last upgrade was rolled back; upgrade has the error). needsPerson marks what the Updates page counts: models never update automatically. What the galleries offer is as of the last check; the hold flag, an edit and an upgrade show at once. Every frontend of a cluster gives the same answer.",
+                "description": "Every model installed from a gallery, with its state: up-to-date, update-available, edited (the update would overwrite keys a person changed; editedKeys lists them), unknown (reason says why), gone (no gallery lists the entry), held (the owner holds this version) or failed (the last upgrade was rolled back; upgrade has the error). needsPerson marks what the Changes page counts: models never update automatically. What the galleries offer is as of the last check; the hold flag, an edit and an upgrade show at once. Every frontend of a cluster gives the same answer.",
                 "tags": [
                     "models"
                 ],
@@ -20978,7 +21960,7 @@
         },
         "/api/models/upgrade/{name}": {
             "post": {
-                "description": "Queues an upgrade and returns its operation; follow it on status_url or /api/operations. Without config_only and choices the upgrade runs as an upgrade run of one item (see /api/updates/runs) and the answer adds the run; with them it is queued directly. While an upgrade run runs, every request is refused with 409 and code run_active. The upgrade checks the backend, the free disk and the files other models share, downloads the changed files beside the old ones and verifies their sha256, stops the model, switches the files and the config, and loads the new version as a check. A failed load puts the old version back (state failed, with the error and a retry). The old files are kept until removed with POST /api/models/{name}/remove-old. Keys a person edited are kept; an edited key the update also changes needs a choice in choices, or the request is refused with 409 and the keys. A held model is refused with 409; release the hold first. Nothing upgrades without this request.",
+                "description": "Queues an upgrade and returns its operation; follow it on status_url or /api/operations. Without config_only and choices the upgrade runs as an upgrade run of one item (see /api/updates/runs) and the answer adds the run; with them it is queued directly. While an upgrade run runs, every request is refused with 409 and code run_active. The upgrade checks the backend, the free disk and the files other models share, downloads the changed files beside the old ones and verifies their sha256, stops the model, switches the files and the config, and loads the new version as a check. A failed load puts the old version back (state failed, with the error and a retry). The old files are kept until removed with POST /api/models/{name}/remove-old. Keys a person edited are kept; an edited key the update also changes needs a choice in choices, or the request is refused with 409 and the keys. A held model is refused with 409, unless end_hold is true: the upgrade then ends the hold once the new version runs, and leaves it when the upgrade fails. Nothing upgrades without this request.",
                 "tags": [
                     "models"
                 ],
@@ -21240,7 +22222,7 @@
         },
         "/api/models/{name}/hold": {
             "put": {
-                "description": "With hold true the model is reported as held and offered no update until the hold is cleared. Only the gallery file changes: the model config, its revision and the loaded model stay as they are, and a reinstall keeps the hold. Refused with 409 while an upgrade of the model runs.",
+                "description": "With hold true the model is reported as held, and only an upgrade with end_hold runs until the hold is cleared. Only the gallery file changes: the model config, its revision and the loaded model stay as they are, and a reinstall keeps the hold. Refused with 409 while an upgrade of the model runs.",
                 "tags": [
                     "models"
                 ],
@@ -21657,6 +22639,49 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/hosttelemetry.Summary"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/backend-logs/{modelId}/last-known": {
+            "get": {
+                "description": "Returns the lines that this frontend last relayed from the worker to a viewer, and when. Use it when the worker does not answer. It is not complete: it holds up to 500 lines, nothing that the backend printed later, and nothing of a log that nobody opened on this frontend since it started. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the last known log of a model on a worker",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Model ID",
+                        "name": "modelId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.LastLog"
+                        }
+                    },
+                    "404": {
+                        "description": "This frontend has no lines of this log",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -22713,6 +23738,44 @@
                     },
                     "400": {
                         "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/operations/{jobID}/resume": {
+            "post": {
+                "description": "Starts a paused install again under a new job, with the request it was started with. The download goes on from the part that is still on the disk of the frontend that runs it, or starts again when there is none. Paused installs are in the \"paused\" list of GET /api/operations. Administrators only.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Resume a paused model install.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "jobID of the paused install",
+                        "name": "jobID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/localai.ResumeOperationResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "the install is not paused (any more)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -25480,6 +26543,134 @@
                 }
             }
         },
+        "/api/previous-versions": {
+            "get": {
+                "description": "LocalAI keeps one previous version of each backend and each model: the build, or the config and the replaced files, that the last update replaced. Each item says whether the server can roll back to it now (available, else reason), the operation that replaced it (change_id, the jobID of GET /api/operations/history), its disk space, whether files must be downloaded again (download, download_size) and whether edits of the model config are lost (config_edited). On a cluster, nodes lists each worker with its state: ready, none (keeps no previous version), older_worker (runs a release without roll backs) or unreachable. total_size is the disk space of all of them.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "List the previous versions kept for a roll back",
+                "responses": {
+                    "200": {
+                        "description": "The kept versions",
+                        "schema": {
+                            "$ref": "#/definitions/previousversions.List"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Frees the disk space of all of them. The installed versions do not change, and nothing can be rolled back until the next update. To keep none from now on, set keep_previous_versions to false in the settings.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Delete every previous version that is kept",
+                "responses": {
+                    "200": {
+                        "description": "How many were deleted; error says that some were not",
+                        "schema": {
+                            "$ref": "#/definitions/schema.DeletePreviousVersionsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/previous-versions/{kind}/{name}": {
+            "delete": {
+                "description": "Frees the disk space of the kept version. The installed version does not change, and it can no longer be rolled back.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Delete the previous version kept of a backend or a model",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "backend or model",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Installed name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted; error names the workers that did not answer",
+                        "schema": {
+                            "$ref": "#/definitions/schema.DeletePreviousVersionsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Nothing is kept",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    },
+                    "409": {
+                        "description": "A change of it runs, or a file is shared",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/previous-versions/{kind}/{name}/rollback": {
+            "post": {
+                "description": "Queues the roll back to the version listed by GET /api/previous-versions and returns its operation. A backend goes back to the build kept on disk, without a download; the build is started once as a check, and the models that run with it are stopped, so their next load uses it. A model goes back to its config and files of before the update, and is loaded once as a check. When the check fails, the current version stays. The version that is replaced is kept in its turn. The backend or model is then held: automatic updates leave it alone until it is updated by hand or the hold is released. On a cluster only the ready nodes change; the others are named in the warnings of the operation. Refused with 409 when it cannot work now (code is the reason) or an upgrade run runs (code run_active).",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Roll back a backend or a model to its previous version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "backend or model",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Installed name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Operation",
+                        "schema": {
+                            "$ref": "#/definitions/schema.RollBackResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Unknown kind",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not installed, or no previous version is kept (code no_previous)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    },
+                    "409": {
+                        "description": "It cannot be rolled back now",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/prompt-cache": {
             "get": {
                 "produces": [
@@ -26905,7 +28096,7 @@
         },
         "/api/updates/runs": {
             "get": {
-                "description": "The running run first, then the newest. active=1 lists only the running run. Dismissed runs are left out. Administrators only.",
+                "description": "The running run first, then the newest. active=1 lists only the running run. Dismissed runs are left out unless dismissed=1. Administrators only.",
                 "produces": [
                     "application/json"
                 ],
@@ -26924,6 +28115,12 @@
                         "type": "integer",
                         "description": "Most runs to return (default 20)",
                         "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "1 lists dismissed runs too",
+                        "name": "dismissed",
                         "in": "query"
                     }
                 ],
@@ -29594,6 +30791,33 @@
                 }
             }
         },
+        "/v1/messages/count_tokens": {
+            "post": {
+                "tags": [
+                    "inference"
+                ],
+                "summary": "Count the input tokens of a Messages request (cloud-proxy models in passthrough mode).",
+                "parameters": [
+                    {
+                        "description": "query params",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.AnthropicRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Response",
+                        "schema": {
+                            "$ref": "#/definitions/schema.AnthropicCountTokensResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/models": {
             "get": {
                 "tags": [
@@ -30211,8 +31435,10 @@
         },
         "/vad": {
             "post": {
+                "description": "JSON body is model and audio (16 kHz mono float32 PCM). multipart/form-data is model and file. The file is removed after the response. The body limit is the server upload limit.",
                 "consumes": [
-                    "application/json"
+                    "application/json",
+                    "multipart/form-data"
                 ],
                 "tags": [
                     "audio"
@@ -30220,13 +31446,24 @@
                 "summary": "Detect voice fragments in an audio stream",
                 "parameters": [
                     {
-                        "description": "query params",
+                        "description": "JSON body (model, audio). Omit when sending a file.",
                         "name": "request",
                         "in": "body",
-                        "required": true,
                         "schema": {
                             "$ref": "#/definitions/schema.VADRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "model name when uploading a file",
+                        "name": "model",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "audio file",
+                        "name": "file",
+                        "in": "formData"
                     }
                 ],
                 "responses": {
@@ -32227,6 +33464,14 @@
                     ],
                     "example": "running"
                 },
+                "theme": {
+                    "description": "Theme is the validated colour data of a theme add-on (kind \"theme\"),\nfrom the verified manifest. The web UI lists it in the Appearance tab\nand validates it again before it draws it; it is data, with no code.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.ThemeData"
+                        }
+                    ]
+                },
                 "title": {
                     "description": "Title and Description are the default-language text of the manifest.\nTitles and Descriptions carry every language when the manifest\nlocalizes the text, keyed by BCP 47 tag; they are absent otherwise.",
                     "type": "string",
@@ -32493,6 +33738,59 @@
                 }
             }
         },
+        "apps.Retained": {
+            "type": "object",
+            "properties": {
+                "backupBytes": {
+                    "type": "integer"
+                },
+                "backups": {
+                    "description": "Backups counts the backups and BackupBytes is their size.",
+                    "type": "integer"
+                },
+                "channel": {
+                    "type": "string"
+                },
+                "hasData": {
+                    "description": "HasData is true while the data directory holds anything. Only then an\ninstall must come from the same library, channel and signer.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "notes"
+                },
+                "previousCopies": {
+                    "description": "PreviousCopies counts the data copies that restores and failed upgrades\nset aside.",
+                    "type": "integer"
+                },
+                "sourceId": {
+                    "type": "string"
+                },
+                "storage": {
+                    "description": "Storage is the size of the data.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apps.Storage"
+                        }
+                    ]
+                },
+                "title": {
+                    "description": "Title, Titles, Version, SourceID and Channel are of the package that\nwas installed last. Without a record of one, Title is the ID.",
+                    "type": "string",
+                    "example": "Notes"
+                },
+                "titles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string",
+                    "example": "1.2.3"
+                }
+            }
+        },
         "apps.Setup": {
             "type": "object",
             "properties": {
@@ -32562,6 +33860,17 @@
                     "description": "OperationID names the lifecycle operation. Repeating it never runs the\nchange twice and, after an outcome_unknown answer, it is the identifier\nto poll.",
                     "type": "string",
                     "example": "start-notes-1"
+                }
+            }
+        },
+        "apps.Storage": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "truncated": {
+                    "type": "boolean"
                 }
             }
         },
@@ -32782,6 +34091,10 @@
                 "digest": {
                     "type": "string"
                 },
+                "held": {
+                    "description": "Held is true when a roll back holds the backend at its version.",
+                    "type": "boolean"
+                },
                 "installedDigest": {
                     "type": "string"
                 },
@@ -32812,6 +34125,10 @@
             "properties": {
                 "backends": {
                     "type": "boolean"
+                },
+                "locked": {
+                    "description": "Locked is true when the deployment decides the switch, so a change of\nthe settings would not hold: a page shows the value and no control.",
+                    "type": "boolean"
                 }
             }
         },
@@ -32826,6 +34143,10 @@
                 },
                 "driftNodes": {
                     "type": "integer"
+                },
+                "held": {
+                    "description": "Held is true when a roll back holds the backend at its version: the\nautomatic update leaves it alone until a person updates it or releases\nthe hold.",
+                    "type": "boolean"
                 },
                 "heldBack": {
                     "description": "HeldBack is true when the automatic update does not take this\nrelease: the same release already rolled back, or failed because it\ndoes not work here, in a recent upgrade run. A manual update still\ncan. It goes away when the gallery lists another release.",
@@ -33258,6 +34579,7 @@
                 "profile",
                 "skill",
                 "page",
+                "page_grant",
                 "dashboard",
                 "knowledge",
                 "voice_profile",
@@ -33269,6 +34591,7 @@
                 "ChangeProfile",
                 "ChangeSkill",
                 "ChangePage",
+                "ChangePageGrant",
                 "ChangeDashboard",
                 "ChangeKnowledge",
                 "ChangeVoiceProfile",
@@ -33940,6 +35263,29 @@
                 }
             }
         },
+        "contract.ThemeData": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "$ref": "#/definitions/contract.Localized"
+                },
+                "roles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "schema": {
+                    "type": "integer"
+                },
+                "title": {
+                    "$ref": "#/definitions/contract.Localized"
+                }
+            }
+        },
         "contract.ToolDefinition": {
             "type": "object",
             "properties": {
@@ -34262,6 +35608,31 @@
                     "description": "Names match exactly.",
                     "type": "array",
                     "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "enginesettings.Behavior": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "long_context": {
+                    "description": "LongContext, when above 0, also writes the context size: the model's\ntrained context, at most this many tokens. A client that does not know\nthe trained context leaves the context alone.",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "picks": {
+                    "description": "Picks maps a set to the id of one of its profiles: BatchSet for the\ndefault set, a profile set name (ProfileSetConcurrency,\nProfileSetPromptCache), or SpeedSetPrefix and a row id to a level of\nthat row. A set it does not name is left as it is.",
+                    "type": "object",
+                    "additionalProperties": {
                         "type": "string"
                     }
                 }
@@ -34878,7 +36249,7 @@
                     "type": "boolean"
                 },
                 "set": {
-                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
+                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetPromptCache the\nsize of the prompt cache, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
                     "type": "string"
                 },
                 "settings": {
@@ -34895,6 +36266,10 @@
         "enginesettings.PresetMemory": {
             "type": "object",
             "properties": {
+                "min_host_memory": {
+                    "description": "MinHostMemory is the system memory, in bytes, a value in host RAM (a\ncache) asks for, whatever the device. A client warns below it and still\noffers the profile: the machine it reads may not be the one that runs\nthe model. 0: any.",
+                    "type": "integer"
+                },
                 "min_memory": {
                     "description": "MinMemory is the smallest device memory, in bytes, the profile is\noffered for. 0: any.",
                     "type": "integer"
@@ -34924,6 +36299,13 @@
             "properties": {
                 "backends": {
                     "$ref": "#/definitions/enginesettings.BackendMatch"
+                },
+                "behaviors": {
+                    "description": "Behaviors are the behavior profiles of the quick setup. Absent without\nany.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.Behavior"
+                    }
                 },
                 "binary": {
                     "type": "string"
@@ -35030,6 +36412,10 @@
                         "type": "string"
                     }
                 },
+                "max_key": {
+                    "description": "MaxKey is the key of the bool flag the max level writes true. It is\nset exactly when the row has a max level. A client draws the flag only\nas the max level of the row, never as a field of its own.",
+                    "type": "string"
+                },
                 "needs": {
                     "description": "Needs says what a model must have for the row to be offered. Empty:\nevery model. NeedsDisk: a model that runs partly from disk or has a MoE\ncache.",
                     "type": "string"
@@ -35059,7 +36445,7 @@
                     "type": "string"
                 },
                 "maximum": {
-                    "description": "Maximum is true when the max level writes true for the switch.",
+                    "description": "Maximum is true when the max level of the row can turn the switch on.\nThe backend turns it on only on the devices where it was measured.",
                     "type": "boolean"
                 },
                 "quality": {
@@ -35756,6 +37142,10 @@
                 "backend_name": {
                     "type": "string"
                 },
+                "held": {
+                    "description": "Held is true when a roll back holds the backend at its version, here or\non a node: the automatic updates leave it alone.",
+                    "type": "boolean"
+                },
                 "installed_digest": {
                     "type": "string"
                 },
@@ -35787,6 +37177,111 @@
             "properties": {
                 "model": {
                     "description": "Model is the name of a gallery entry that declares no variants of its own.",
+                    "type": "string"
+                }
+            }
+        },
+        "galleryop.KeptNode": {
+            "type": "object",
+            "properties": {
+                "current": {
+                    "type": "string"
+                },
+                "held": {
+                    "type": "boolean"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "State is ready, none, older_worker or unreachable. A roll back changes\nonly the ready nodes.",
+                    "type": "string",
+                    "enum": [
+                        "ready",
+                        "none",
+                        "older_worker",
+                        "unreachable"
+                    ]
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "galleryop.KeptVersion": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is true when the server can roll back to it now. Reason says\nwhy not: busy, files_missing, files_shared, backend_missing, no_record,\ninstalls_disabled or no_node.",
+                    "type": "boolean"
+                },
+                "change_id": {
+                    "type": "string"
+                },
+                "config_edited": {
+                    "description": "ConfigEdited is true when the model config was edited after the change:\nthe roll back undoes these edits.",
+                    "type": "boolean"
+                },
+                "current": {
+                    "description": "Current is the version that runs, Version the kept one: a version, or a\ndigest when there is no version. Empty when it is not known.",
+                    "type": "string"
+                },
+                "download": {
+                    "description": "Download is true when files of a model must be downloaded again.\nDownloadSize is their size in bytes.",
+                    "type": "boolean"
+                },
+                "download_size": {
+                    "type": "integer"
+                },
+                "held": {
+                    "description": "Held is true when the automatic updates leave the running version alone.",
+                    "type": "boolean"
+                },
+                "kind": {
+                    "description": "Kind is model or backend.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "newer": {
+                    "description": "Newer is true when the kept version is the newer one of the two: a roll\nback replaced it.",
+                    "type": "boolean"
+                },
+                "nodes": {
+                    "description": "Nodes is what each node of a cluster keeps, for a backend. Empty on a\nsingle server.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/galleryop.KeptNode"
+                    }
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "busy",
+                        "files_missing",
+                        "files_shared",
+                        "backend_missing",
+                        "no_record",
+                        "installs_disabled",
+                        "no_node"
+                    ]
+                },
+                "replaced_at": {
+                    "description": "ReplacedAt is when the kept version was replaced, and ChangeID the\nchange that did it.",
+                    "type": "string"
+                },
+                "size": {
+                    "description": "Size is what the kept version uses on the disk, in bytes.",
+                    "type": "integer"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -35878,6 +37373,10 @@
                         "$ref": "#/definitions/galleryop.NodeProgress"
                     }
                 },
+                "pausable": {
+                    "description": "Pausable is true for an install that a pause would keep and a resume\ncontinue. Admission sets it and it holds while the operation can be\ncancelled.",
+                    "type": "boolean"
+                },
                 "phase": {
                     "type": "string"
                 },
@@ -35886,6 +37385,10 @@
                 },
                 "progress": {
                     "type": "number"
+                },
+                "rollback": {
+                    "description": "Rollback is true if the operation goes back to the previous version.",
+                    "type": "boolean"
                 },
                 "rolled_back": {
                     "description": "RolledBack is true for a failed backend upgrade (or forced install)\nwhose new build did not start and whose previous build was put back:\nthe backend still runs the version it ran before. On a cluster it is\ntrue when every node that failed rolled back.",
@@ -37240,6 +38743,17 @@
                 }
             }
         },
+        "gateway.RetainedAddons": {
+            "type": "object",
+            "properties": {
+                "addons": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apps.Retained"
+                    }
+                }
+            }
+        },
         "gateway.Selection": {
             "type": "object",
             "properties": {
@@ -37913,6 +39427,80 @@
                 }
             }
         },
+        "instancejoin.Offer": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled is off when the admin paused the offer: the worker is stopped\nand the other instance drains this node, and the join is kept.",
+                    "type": "boolean"
+                },
+                "max_loads": {
+                    "description": "MaxLoads caps the models of the other instance loaded here at once.\n0 is no cap.",
+                    "type": "integer"
+                },
+                "memory_percent": {
+                    "description": "MemoryPercent caps the share of the GPU memory of this machine that the\nother instance may place models in (the VRAM budget of the node). 0 is\nno cap.",
+                    "type": "integer"
+                }
+            }
+        },
+        "instancejoin.State": {
+            "type": "string",
+            "enum": [
+                "none",
+                "connecting",
+                "waiting_approval",
+                "connected",
+                "reconnecting",
+                "paused",
+                "stopping",
+                "ended",
+                "left"
+            ],
+            "x-enum-varnames": [
+                "StateNone",
+                "StateConnecting",
+                "StateWaitingApproval",
+                "StateConnected",
+                "StateReconnecting",
+                "StatePaused",
+                "StateStopping",
+                "StateEnded",
+                "StateLeft"
+            ]
+        },
+        "instancejoin.Status": {
+            "type": "object",
+            "properties": {
+                "instance": {
+                    "type": "string"
+                },
+                "joined_at": {
+                    "type": "string"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "offer": {
+                    "$ref": "#/definitions/instancejoin.Offer"
+                },
+                "since": {
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/instancejoin.State"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "library.Info": {
             "type": "object",
             "properties": {
@@ -38063,6 +39651,156 @@
                 }
             }
         },
+        "localai.BackendRunEntry": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "description": "Backend is the name of the directory that the backend runs from.",
+                    "type": "string"
+                },
+                "dismissed": {
+                    "description": "Dismissed is set when an administrator put the crash aside.",
+                    "type": "boolean"
+                },
+                "earlier": {
+                    "description": "Earlier marks a process of an earlier run of this server or worker.",
+                    "type": "boolean"
+                },
+                "ended_at": {
+                    "description": "EndedAt is absent while the process runs, and when nobody saw its end.",
+                    "type": "string"
+                },
+                "exit_code": {
+                    "description": "ExitCode is absent for a process that a signal ended.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "model_removed": {
+                    "description": "ModelRemoved says that no model with this name exists any more.",
+                    "type": "boolean"
+                },
+                "node_id": {
+                    "description": "NodeID is empty for a process that this server itself started.",
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "process": {
+                    "description": "Process is the key of the log of the process: the model ID, with\n\"#\u003creplica\u003e\" on a worker.",
+                    "type": "string"
+                },
+                "replica": {
+                    "type": "integer"
+                },
+                "signal": {
+                    "type": "string"
+                },
+                "signaled": {
+                    "description": "Signaled says that a signal ended the process. Signal is its name, and is\nempty when the operating system does not tell it.",
+                    "type": "boolean"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "enum": [
+                        "running",
+                        "stopped",
+                        "crashed",
+                        "exited",
+                        "unknown"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.RunStatus"
+                        }
+                    ]
+                },
+                "stop_reason": {
+                    "description": "StopReason is set when LocalAI ended the process.",
+                    "enum": [
+                        "unload",
+                        "idle",
+                        "busy",
+                        "memory",
+                        "limit",
+                        "group",
+                        "evicted",
+                        "failed_load",
+                        "replaced",
+                        "backend_change",
+                        "worker_serves",
+                        "shutdown"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.StopReason"
+                        }
+                    ]
+                }
+            }
+        },
+        "localai.BackendRunWorker": {
+            "type": "object",
+            "properties": {
+                "current": {
+                    "description": "Current is true when the report is the state of now: the worker answers\nand its last report is recent.",
+                    "type": "boolean"
+                },
+                "last_logs": {
+                    "description": "LastLogs names the models whose log this frontend relayed, and when it\nlast read each one.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "reported_at": {
+                    "description": "ReportedAt is when the worker last reported its processes. Absent for a\nworker that never did, such as one of an older version.",
+                    "type": "string"
+                }
+            }
+        },
+        "localai.BackendRunsResponse": {
+            "type": "object",
+            "properties": {
+                "runs": {
+                    "description": "Runs holds the processes, the newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/localai.BackendRunEntry"
+                    }
+                },
+                "storage": {
+                    "description": "Storage says whether the logs of this server survive a restart.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.LogStorage"
+                        }
+                    ]
+                },
+                "workers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/localai.BackendRunWorker"
+                    }
+                }
+            }
+        },
         "localai.BrandingResponse": {
             "type": "object",
             "properties": {
@@ -38160,6 +39898,18 @@
                     "items": {
                         "$ref": "#/definitions/localai.ReplicaView"
                     }
+                }
+            }
+        },
+        "localai.DismissBackendRunRequest": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "description": "NodeID is empty for a process that this server itself started.",
+                    "type": "string"
                 }
             }
         },
@@ -38434,6 +40184,134 @@
                 }
             }
         },
+        "localai.InstallModelFileRequest": {
+            "type": "object",
+            "properties": {
+                "max_bytes": {
+                    "description": "MaxBytes caps the size of the file. Default 2 GiB, at most 8 GiB.",
+                    "type": "integer"
+                },
+                "overwrite": {
+                    "description": "Overwrite replaces an existing file.",
+                    "type": "boolean"
+                },
+                "path": {
+                    "description": "Path is the target, relative to the models directory.",
+                    "type": "string"
+                },
+                "sha256": {
+                    "description": "SHA256 is the expected hex digest of the file. Optional.",
+                    "type": "string"
+                },
+                "uri": {
+                    "description": "URI is an https URL of the file (a Hugging Face resolve URL is one).",
+                    "type": "string"
+                }
+            }
+        },
+        "localai.InstallModelFileResponse": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                }
+            }
+        },
+        "localai.InstanceJoinHost": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "instance": {
+                    "type": "string"
+                },
+                "loopback": {
+                    "description": "Loopback says that the address names the machine of the other\ninstance only: the link works only when both run on one machine.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "localai.InstanceJoinMachine": {
+            "type": "object",
+            "properties": {
+                "gpu_vendor": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "total_ram": {
+                    "type": "integer"
+                },
+                "total_vram": {
+                    "type": "integer"
+                },
+                "unified_memory": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "localai.InstanceJoinPreview": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "$ref": "#/definitions/localai.InstanceJoinHost"
+                },
+                "machine": {
+                    "$ref": "#/definitions/localai.InstanceJoinMachine"
+                },
+                "offer": {
+                    "description": "Offer is the offer that the form starts from. The admin confirms it,\nor changes it, before the join.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/instancejoin.Offer"
+                        }
+                    ]
+                }
+            }
+        },
+        "localai.InstanceJoinPreviewRequest": {
+            "type": "object",
+            "properties": {
+                "link": {
+                    "description": "Link is the share link that the other instance made.",
+                    "type": "string"
+                }
+            }
+        },
+        "localai.InstanceJoinRequest": {
+            "type": "object",
+            "properties": {
+                "link": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "description": "NodeName is the name of this instance on the other one. Empty is the\nhost name of this machine.",
+                    "type": "string"
+                },
+                "offer": {
+                    "description": "Offer is what this instance lends. It is required: the admin chooses\nit at the first join.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/instancejoin.Offer"
+                        }
+                    ]
+                }
+            }
+        },
         "localai.JoinCommands": {
             "type": "object",
             "properties": {
@@ -38526,6 +40404,29 @@
                 }
             }
         },
+        "localai.ListModelFilesResponse": {
+            "type": "object",
+            "properties": {
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/localai.ModelFileEntry"
+                    }
+                },
+                "folder": {
+                    "description": "Folder is the folder that was listed; empty for the whole directory.",
+                    "type": "string"
+                },
+                "next_offset": {
+                    "description": "NextOffset is the offset of the next page when truncated is true.",
+                    "type": "integer"
+                },
+                "truncated": {
+                    "description": "Truncated says that more files match than Files holds.",
+                    "type": "boolean"
+                }
+            }
+        },
         "localai.LoadOutcomesResponse": {
             "type": "object",
             "properties": {
@@ -38614,6 +40515,10 @@
                         "type": "string"
                     }
                 },
+                "share_link": {
+                    "description": "ShareLink carries the token to another LocalAI instance, which joins as\na worker on its Join another instance page with no command. It is set\non a worker pool, for a token that allows the websocket connection.",
+                    "type": "string"
+                },
                 "state": {
                     "description": "unused, partly_used, used_up, expired or revoked",
                     "type": "string"
@@ -38633,6 +40538,27 @@
                 "model_exports": {
                     "description": "ModelExports is false only when this instance does not see the models\npath of the add-on owner. It is the same value as the model_exports key\nof GET /api/features.",
                     "type": "boolean"
+                }
+            }
+        },
+        "localai.ModelFileEntry": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "lora": {
+                    "description": "LoRA is yes, no or unknown, read from the content of the file.",
+                    "type": "string",
+                    "enum": [
+                        "yes",
+                        "no",
+                        "unknown"
+                    ]
+                },
+                "path": {
+                    "description": "Path is relative to the models directory.",
+                    "type": "string"
                 }
             }
         },
@@ -39022,6 +40948,18 @@
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "localai.ResumeOperationResponse": {
+            "type": "object",
+            "properties": {
+                "jobID": {
+                    "description": "JobID is the new job of the install.",
+                    "type": "string"
+                },
+                "message": {
                     "type": "string"
                 }
             }
@@ -39429,6 +41367,10 @@
         "model.BackendLogLine": {
             "type": "object",
             "properties": {
+                "run": {
+                    "description": "Run is the ID of the process that printed the line (BackendRun). An older\nworker does not send it.",
+                    "type": "string"
+                },
                 "stream": {
                     "description": "\"stdout\" or \"stderr\"",
                     "type": "string"
@@ -39440,6 +41382,76 @@
                     "type": "string"
                 }
             }
+        },
+        "model.LogStorage": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "description": "Error is why the last write failed. The log in memory is not affected.",
+                    "type": "string"
+                },
+                "max_size_mb": {
+                    "type": "integer"
+                },
+                "persisted": {
+                    "description": "Persisted is false when a restart loses the logs.",
+                    "type": "boolean"
+                },
+                "retention_days": {
+                    "type": "integer"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "model.RunStatus": {
+            "type": "string",
+            "enum": [
+                "running",
+                "stopped",
+                "crashed",
+                "exited",
+                "unknown"
+            ],
+            "x-enum-varnames": [
+                "RunRunning",
+                "RunStopped",
+                "RunCrashed",
+                "RunExited",
+                "RunUnknown"
+            ]
+        },
+        "model.StopReason": {
+            "type": "string",
+            "enum": [
+                "unload",
+                "idle",
+                "busy",
+                "memory",
+                "limit",
+                "group",
+                "evicted",
+                "failed_load",
+                "replaced",
+                "backend_change",
+                "worker_serves",
+                "shutdown"
+            ],
+            "x-enum-varnames": [
+                "StopUnload",
+                "StopIdle",
+                "StopBusy",
+                "StopMemory",
+                "StopLimit",
+                "StopGroup",
+                "StopEvicted",
+                "StopFailedLoad",
+                "StopReplaced",
+                "StopBackendChange",
+                "StopWorkerServes",
+                "StopShutdown"
+            ]
         },
         "modeladmin.VRAMRequest": {
             "type": "object",
@@ -40027,6 +42039,10 @@
                 "held": {
                     "type": "boolean"
                 },
+                "heldByRollback": {
+                    "description": "HeldByRollback is true when the model is held because it was rolled\nback, not because a person held it.",
+                    "type": "boolean"
+                },
                 "id": {
                     "description": "ID is \"model:\u003cname\u003e\".",
                     "type": "string"
@@ -40137,6 +42153,10 @@
                         "type": "string"
                     }
                 },
+                "rollback": {
+                    "description": "Rollback is a roll back to the version before, not an upgrade.",
+                    "type": "boolean"
+                },
                 "running": {
                     "type": "boolean"
                 },
@@ -40174,6 +42194,21 @@
                     }
                 },
                 "vram_budget": {
+                    "type": "string"
+                }
+            }
+        },
+        "nodes.LastLog": {
+            "type": "object",
+            "properties": {
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.BackendLogLine"
+                    }
+                },
+                "read_at": {
+                    "description": "ReadAt is when the frontend last got lines from the worker. What the\nbackend printed after it is not here.",
                     "type": "string"
                 }
             }
@@ -42784,6 +44819,32 @@
                 }
             }
         },
+        "previousversions.List": {
+            "type": "object",
+            "properties": {
+                "errors": {
+                    "description": "Errors say what could not be listed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/galleryop.KeptVersion"
+                    }
+                },
+                "keep": {
+                    "description": "Keep is the setting keep_previous_versions. The versions kept before it\nwas turned off stay until the next update or until they are deleted.",
+                    "type": "boolean"
+                },
+                "total_size": {
+                    "description": "TotalSize is the disk space of all of them, in bytes.",
+                    "type": "integer"
+                }
+            }
+        },
         "promptcache.Reclaimed": {
             "type": "object",
             "properties": {
@@ -42899,6 +44960,37 @@
                 }
             }
         },
+        "promptcachesvc.ClusterStatus": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled is true when the switch is on and nothing stands in the way.",
+                    "type": "boolean"
+                },
+                "hits": {
+                    "type": "integer"
+                },
+                "misses": {
+                    "type": "integer"
+                },
+                "off_reason": {
+                    "description": "OffReason says why the copy does not run although the switch is on:\ndisk_cache_off or no_common_store.",
+                    "type": "string"
+                },
+                "pulls": {
+                    "description": "Pulls, Hits and Misses sum the nodes that answered.",
+                    "type": "integer"
+                },
+                "store": {
+                    "description": "Store is what the central store holds; absent while the switch is off.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/promptcachesvc.StoreStatus"
+                        }
+                    ]
+                }
+            }
+        },
         "promptcachesvc.ModelUsage": {
             "type": "object",
             "properties": {
@@ -42917,6 +45009,49 @@
                 }
             }
         },
+        "promptcachesvc.NodeClusterStatus": {
+            "type": "object",
+            "properties": {
+                "backlog_bytes": {
+                    "type": "integer"
+                },
+                "backlog_files": {
+                    "description": "BacklogFiles and BacklogBytes wait for their upload.",
+                    "type": "integer"
+                },
+                "hits": {
+                    "type": "integer"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_error_age_ms": {
+                    "type": "integer"
+                },
+                "misses": {
+                    "type": "integer"
+                },
+                "pulls": {
+                    "description": "Pulls counts the entries fetched from the store. A pulled entry that\nthe backend read is a hit, one that it did not read in time a miss.",
+                    "type": "integer"
+                },
+                "skipped": {
+                    "description": "Skipped counts the entries not uploaded, by reason: too_large,\nsuperseded, opt_out or purged.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "supported": {
+                    "description": "Supported is false for a worker of a version without the cluster copy.",
+                    "type": "boolean"
+                },
+                "uploaded_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
         "promptcachesvc.NodeStatus": {
             "type": "object",
             "properties": {
@@ -42926,6 +45061,14 @@
                 "can_reclaim": {
                     "description": "CanReclaim is true when an administrator can run the reclaimer of the\nnode from this server (\"Free space now\").",
                     "type": "boolean"
+                },
+                "cluster": {
+                    "description": "Cluster is what the node does for the cluster copy; absent for a node\nthat did not answer, and outside distributed mode.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/promptcachesvc.NodeClusterStatus"
+                        }
+                    ]
                 },
                 "enabled": {
                     "description": "Enabled is false when the tier is off on the node; Error says why a\nnode gave no usage (offline, no answer).",
@@ -42982,6 +45125,14 @@
         "promptcachesvc.StatusReport": {
             "type": "object",
             "properties": {
+                "cluster": {
+                    "description": "Cluster is the cluster copy; absent outside distributed mode.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/promptcachesvc.ClusterStatus"
+                        }
+                    ]
+                },
                 "enabled": {
                     "description": "Enabled is the global switch with a place to keep the files.",
                     "type": "boolean"
@@ -43011,6 +45162,24 @@
                             "$ref": "#/definitions/promptcachesvc.Total"
                         }
                     ]
+                }
+            }
+        },
+        "promptcachesvc.StoreStatus": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "files": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "Kind is s3 or frontend.",
+                    "type": "string"
+                },
+                "max_bytes": {
+                    "type": "integer"
                 }
             }
         },
@@ -44432,6 +46601,14 @@
                 }
             }
         },
+        "schema.AnthropicCountTokensResponse": {
+            "type": "object",
+            "properties": {
+                "input_tokens": {
+                    "type": "integer"
+                }
+            }
+        },
         "schema.AnthropicImageSource": {
             "type": "object",
             "properties": {
@@ -44553,7 +46730,7 @@
                     "type": "integer"
                 },
                 "type": {
-                    "description": "\"enabled\" | \"disabled\"",
+                    "description": "\"enabled\" | \"adaptive\" | \"disabled\"",
                     "type": "string"
                 }
             }
@@ -44581,6 +46758,19 @@
                 },
                 "output_tokens": {
                     "type": "integer"
+                }
+            }
+        },
+        "schema.AudioOutputOptions": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "description": "Format is \"wav\" (default) or \"pcm16\".",
+                    "type": "string"
+                },
+                "voice": {
+                    "description": "Voice is passed to the backend as a hint. Its meaning is the backend's.",
+                    "type": "string"
                 }
             }
         },
@@ -44712,6 +46902,10 @@
                 },
                 "commands_fallback_reason": {
                     "type": "string"
+                },
+                "commands_host_chosen": {
+                    "description": "CommandsHostChosen is true when the commands run on this machine because\nthis chat chose so (PUT /api/chats/{id}/host-commands), although an\nadd-on that isolates commands is installed.",
+                    "type": "boolean"
                 },
                 "commands_host_exec": {
                     "description": "CommandsHostExec is the mode of the setting chats_host_exec as it applies\nnow (off, ask or on), so a client can say that the built-in bash is off\nwhen no add-on runs commands. Every signed-in user may read it.",
@@ -49378,6 +51572,10 @@
                         "type": "string"
                     }
                 },
+                "host_commands": {
+                    "description": "HostCommands runs the commands of the chat on this machine instead of in\nthe add-on that isolates them, as PUT /api/chats/{id}/host-commands\nsets it, with the same checks and errors (administrators only, and only\nwhere the server runs commands on this machine). Unset: isolated.",
+                    "type": "boolean"
+                },
                 "model": {
                     "description": "Model is the model the conversation talks to. It cannot change later.",
                     "type": "string"
@@ -50474,6 +52672,41 @@
                 }
             }
         },
+        "schema.ChatsHostCommands": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "type": "boolean"
+                },
+                "allowed": {
+                    "description": "Allowed is true when you may turn it on: you are an administrator and\nthe server's setting chats_host_exec is ask or on. Reason says why not.",
+                    "type": "boolean"
+                },
+                "available": {
+                    "description": "Available is true when an add-on that isolates commands serves you, so\nthe choice means something. The interface hides the switch when it is\nfalse.",
+                    "type": "boolean"
+                },
+                "consent": {
+                    "description": "Consent is ask when each command waits for a yes in the chat.",
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "selected": {
+                    "description": "Selected is the choice as stored; Active says the next command really\nruns on this machine (the server may refuse it later, for example when\nthe chat's agent works in one folder).",
+                    "type": "boolean"
+                }
+            }
+        },
+        "schema.ChatsHostCommandsSet": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "schema.ChatsHostConsent": {
             "type": "object",
             "properties": {
@@ -50744,6 +52977,14 @@
                 },
                 "run": {
                     "type": "integer"
+                },
+                "wait": {
+                    "description": "Wait is set when the line is the wake-up of a wait. A line stored by an\nolder version has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsWaitMark"
+                        }
+                    ]
                 }
             }
         },
@@ -51727,11 +53968,19 @@
                         "$ref": "#/definitions/schema.ChatsAttachment"
                     }
                 },
+                "held": {
+                    "description": "Held says that somebody edits the message now. The model takes neither it\nnor the messages after it until the edit ends.",
+                    "type": "boolean"
+                },
                 "id": {
                     "type": "string"
                 },
                 "seq": {
                     "type": "integer"
+                },
+                "starts_after_edit": {
+                    "description": "StartsAfterEdit says that no turn runs and one starts by itself when the\nedit ends.",
+                    "type": "boolean"
                 },
                 "text": {
                     "type": "string"
@@ -51741,7 +53990,40 @@
         "schema.ChatsPendingEdit": {
             "type": "object",
             "properties": {
+                "hold": {
+                    "description": "Hold is the hold of the editor (POST .../hold). Saving ends it.",
+                    "type": "string"
+                },
                 "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsPendingHold": {
+            "type": "object",
+            "properties": {
+                "expires_in": {
+                    "description": "ExpiresIn is how many seconds the hold lasts from now. Renew it before.",
+                    "type": "integer"
+                },
+                "hold": {
+                    "type": "string"
+                },
+                "message": {
+                    "description": "Message is the message as it is now.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsPending"
+                        }
+                    ]
+                }
+            }
+        },
+        "schema.ChatsPendingHoldRequest": {
+            "type": "object",
+            "properties": {
+                "hold": {
+                    "description": "Hold is empty for a new hold, and the hold to renew otherwise.",
                     "type": "string"
                 }
             }
@@ -52728,6 +55010,18 @@
                 },
                 "limited": {
                     "description": "Limited is set when the search stopped at one of its limits before it\nlooked at every file below the path: a file that matches may be\nmissing, so narrow the path or the query.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "schema.ChatsSendNowResponse": {
+            "type": "object",
+            "properties": {
+                "held": {
+                    "description": "Held says that the first message is being edited: a turn starts from the\nmessages when that edit ends.",
+                    "type": "boolean"
+                },
+                "sent": {
                     "type": "boolean"
                 }
             }
@@ -54677,7 +56971,7 @@
             "type": "object",
             "properties": {
                 "checks": {
-                    "description": "Checks is how many checks were made. LastCheck is when the last one\nended and Outcome what it found: unchanged, changed or error. LastError\nis a short message with the URLs cut to host and path; it is set while\nthe source fails.",
+                    "description": "Checks is how many checks were made. LastCheck is when the last one\nended and Outcome what it found: baseline (the first check of a change\nwait), unchanged, changed, not_yet (mode all) or error. LastError\nis a short message with the URLs cut to host and path; it is set while\nthe source fails.",
                     "type": "integer"
                 },
                 "condition": {
@@ -54687,12 +56981,31 @@
                     "description": "Deadline is when the wait times out.",
                     "type": "string"
                 },
+                "earlier": {
+                    "description": "Earlier are the times this wait ended before and the model armed it\nagain, oldest first; only the last ones are kept. EarlierChecks counts\nthe checks of all of them. Checks counts those since the last one.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWaitRound"
+                    }
+                },
+                "earlier_checks": {
+                    "type": "integer"
+                },
                 "end": {
-                    "description": "End says how the wait ended: condition_met, source_failing, timed_out or\nstopped. It is set when Phase is waking or ended, and absent before.",
+                    "description": "End says how the wait ended: condition_met, condition_not_met (mode all),\nsource_failing, timed_out or\nstopped. It is set when Phase is waking or ended, and absent before.",
+                    "type": "string"
+                },
+                "equals": {
                     "type": "string"
                 },
                 "errors": {
                     "description": "Errors is the number of failed checks in a row; MaxErrors ends the wait.",
+                    "type": "integer"
+                },
+                "field": {
+                    "type": "string"
+                },
+                "idle_seconds": {
                     "type": "integer"
                 },
                 "last_check": {
@@ -54701,11 +57014,15 @@
                 "last_error": {
                     "type": "string"
                 },
+                "matched": {
+                    "description": "Matched and Total are the counts of the last check of a wait with mode\nall: how many of the selected items match. Both are zero in other modes.",
+                    "type": "integer"
+                },
                 "max_errors": {
                     "type": "integer"
                 },
                 "mode": {
-                    "description": "Mode is change, match, json_equals, exit_zero, exit or stall; Condition says it in\nwords.",
+                    "description": "Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in\nwords, in English. A client that writes the condition in another\nlanguage takes Mode and its arguments: Pattern (match), Field and Equals\n(json_equals), Field and Values (all: one of the values matches; Selected\nwhen the wait counts only some items of the list) and IdleSeconds\n(stall). A long argument is cut.",
                     "type": "string"
                 },
                 "next_check": {
@@ -54713,6 +57030,9 @@
                     "type": "string"
                 },
                 "outcome": {
+                    "type": "string"
+                },
+                "pattern": {
                     "type": "string"
                 },
                 "phase": {
@@ -54723,11 +57043,53 @@
                     "description": "Reason is the line the model gave for the wait.",
                     "type": "string"
                 },
+                "selected": {
+                    "type": "boolean"
+                },
                 "source": {
                     "type": "string"
                 },
                 "source_kind": {
                     "description": "SourceKind is \"tool\", \"url\", \"script\", \"job\" or \"agent\". Source is the\nname of the tool, the host and path of the URL without the query, \"a\nscript\", the id and label of the job, or the id of the background\nsub-agent: the text of a command is never in this object.",
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.ChatsWaitMark": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "type": "integer"
+                },
+                "end": {
+                    "description": "End says how it ended, as in ChatsWait. Checks is how many checks it\nmade, and Reason the line the model gave for the wait.",
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsWaitRound": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "checks": {
+                    "type": "integer"
+                },
+                "end": {
+                    "description": "End says how it ended, as in ChatsWait.",
                     "type": "string"
                 }
             }
@@ -56027,13 +58389,20 @@
                 }
             }
         },
+        "schema.DeletePreviousVersionsResponse": {
+            "type": "object",
+            "properties": {
+                "deleted": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.DepthRequest": {
             "type": "object",
             "properties": {
-                "dst": {
-                    "description": "optional output directory for exports (glb/colmap)",
-                    "type": "string"
-                },
                 "exports": {
                     "description": "requested exports: \"glb\", \"colmap\"",
                     "type": "array",
@@ -56091,8 +58460,8 @@
                         "type": "number"
                     }
                 },
-                "export_paths": {
-                    "description": "paths written for the requested exports",
+                "export_urls": {
+                    "description": "one URL per requested export; a data URI when content may not be stored",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -56424,6 +58793,14 @@
                         }
                     ]
                 },
+                "prompt_cache": {
+                    "description": "PromptCache is the RAM prompt cache of this load. Absent when the\ncache is off, or the backend does not report it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.EnginePromptCache"
+                        }
+                    ]
+                },
                 "switches": {
                     "description": "Switches lists the patch switches the backend could answer for. A\nswitch that is missing is unknown (an older backend, or a llama.cpp\ntree without the patch report).",
                     "type": "array",
@@ -56498,6 +58875,23 @@
                 }
             }
         },
+        "schema.EnginePromptCache": {
+            "type": "object",
+            "properties": {
+                "queue_mib": {
+                    "description": "QueueMiB is the size limit of the states waiting for the disk tier,\nin MiB. 0 without the disk tier.",
+                    "type": "integer"
+                },
+                "ram_mib": {
+                    "description": "RAMMiB is the size limit of the RAM prompt cache, in MiB.",
+                    "type": "integer"
+                },
+                "set_by": {
+                    "description": "SetBy is \"auto\" (the model file sets no cache_ram: the backend sized\nit from the free memory after the load) or \"model\" (cache_ram or\n--cache-ram).",
+                    "type": "string"
+                }
+            }
+        },
         "schema.EngineSwitch": {
             "type": "object",
             "properties": {
@@ -56510,7 +58904,7 @@
                     "type": "string"
                 },
                 "set_by": {
-                    "description": "SetBy is \"default\" (nothing set), \"model\" (the model option) or\n\"environment\" (the variable was set when the backend started).",
+                    "description": "SetBy is \"default\" (nothing set), \"model\" (the model option),\n\"maximum\" (the Maximum level of its speed row turned it on for this\ndevice) or \"environment\" (the variable was set when the backend\nstarted).",
                     "type": "string"
                 },
                 "state": {
@@ -57593,6 +59987,14 @@
         "schema.Message": {
             "type": "object",
             "properties": {
+                "audio": {
+                    "description": "Audio is the spoken answer of a request that asked for audio output.\nOn a streamed chunk it carries one slice of the audio.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.MessageAudio"
+                        }
+                    ]
+                },
                 "content": {
                     "description": "The message content"
                 },
@@ -57619,6 +60021,27 @@
                     "items": {
                         "$ref": "#/definitions/schema.ToolCall"
                     }
+                }
+            }
+        },
+        "schema.MessageAudio": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "sample_rate": {
+                    "description": "SampleRate is a LocalAI extension: the rate in Hz of the audio, which\nOpenAI fixes at 24000 and a local model may not.",
+                    "type": "integer"
+                },
+                "transcript": {
+                    "type": "string"
                 }
             }
         },
@@ -58041,6 +60464,10 @@
                 },
                 "config_only": {
                     "description": "ConfigOnly applies the new model config and prompt templates and\ndownloads nothing. It fails when the update needs new files.",
+                    "type": "boolean"
+                },
+                "end_hold": {
+                    "description": "EndHold upgrades a model that is held (held of GET /api/models/updates)\nand ends its hold once the new version runs. Without it a held model is\nrefused.",
                     "type": "boolean"
                 }
             }
@@ -58604,10 +61031,16 @@
         "schema.OpenAIModel": {
             "type": "object",
             "properties": {
+                "created": {
+                    "type": "integer"
+                },
                 "id": {
                     "type": "string"
                 },
                 "object": {
+                    "type": "string"
+                },
+                "owned_by": {
                     "type": "string"
                 }
             }
@@ -58618,6 +61051,14 @@
                 "file"
             ],
             "properties": {
+                "audio": {
+                    "description": "Audio holds the options of the spoken answer; the chat endpoint reads\nit when Modalities contains \"audio\".",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.AudioOutputOptions"
+                        }
+                    ]
+                },
                 "backend": {
                     "type": "string"
                 },
@@ -58731,6 +61172,13 @@
                 },
                 "min_p": {
                     "type": "number"
+                },
+                "modalities": {
+                    "description": "Modalities lists the output types the caller wants from a chat\ncompletion: \"text\", \"audio\" or both. Missing means text only.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "model": {
                     "type": "string"
@@ -59142,6 +61590,109 @@
                 }
             }
         },
+        "schema.PageGrant": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the model or the saved agent; empty for chat.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is model, agent or chat.",
+                    "type": "string"
+                },
+                "limits": {
+                    "description": "Limits are set on an author grant only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.PageGrantLimits"
+                        }
+                    ]
+                },
+                "mode": {
+                    "description": "Mode is viewer (the call runs as the person who views the page) or\nauthor (it runs as the author of the page, after the author published\nthe grant for this version of the page).",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.PageGrantLimits": {
+            "type": "object",
+            "properties": {
+                "daily_tokens": {
+                    "description": "DailyTokens is the most tokens one viewer uses in a day, counted from\nthe tokens that were streamed.",
+                    "type": "integer"
+                },
+                "rate_per_minute": {
+                    "description": "RatePerMinute is the most calls one viewer makes in a minute.",
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.PageGrantsResponse": {
+            "type": "object",
+            "properties": {
+                "declared": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.PageGrant"
+                    }
+                },
+                "hash": {
+                    "description": "Hash is the version of the page that a confirmation binds to.",
+                    "type": "string"
+                },
+                "published": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.PagePublishedGrant"
+                    }
+                }
+            }
+        },
+        "schema.PagePublishGrantRequest": {
+            "type": "object",
+            "properties": {
+                "hash": {
+                    "description": "Hash is the version of the page that the author looked at. When it is\nnot the current one the answer is 409 and nothing is published.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "limits": {
+                    "description": "Limits default to the ones the page declares.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.PageGrantLimits"
+                        }
+                    ]
+                }
+            }
+        },
+        "schema.PagePublishedGrant": {
+            "type": "object",
+            "properties": {
+                "confirmed_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "limits": {
+                    "$ref": "#/definitions/schema.PageGrantLimits"
+                },
+                "stale": {
+                    "description": "Stale is set when the page changed after the author confirmed the\ngrant: it does not work until the author confirms it again.",
+                    "type": "boolean"
+                }
+            }
+        },
         "schema.PageShareGrant": {
             "type": "object",
             "properties": {
@@ -59190,6 +61741,42 @@
                 },
                 "role": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.PagesAIError": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/schema.PagesAIErrorBody"
+                }
+            }
+        },
+        "schema.PagesAIErrorBody": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.PagesAIRequest": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the model name or the saved agent ID; empty for chat.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is model, agent or chat.",
+                    "type": "string"
+                },
+                "request": {
+                    "description": "Request is, for model, an OpenAI chat completion request (messages and\nsampling fields; model and stream are set by the server; tools,\ntool_choice, tool messages and every other field are dropped), and for\nagent and chat a PagesAIMessage.",
+                    "type": "object"
                 }
             }
         },
@@ -59442,6 +62029,13 @@
                 "folder_id": {
                     "type": "integer"
                 },
+                "grants": {
+                    "description": "Grants is what the page asks to call, from the grants block of its\npage.json: models, saved agents and the chat of the person. A page\nwithout grants has no access. They are a request: a grant in author\nmode works only after the author published it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.PageGrant"
+                    }
+                },
                 "hash": {
                     "type": "string"
                 },
@@ -59641,6 +62235,14 @@
                 }
             }
         },
+        "schema.ReleaseBackendHoldResponse": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.RemovedRouteResponse": {
             "type": "object",
             "properties": {
@@ -59648,6 +62250,20 @@
                     "type": "string"
                 },
                 "replacement": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.RollBackResponse": {
+            "type": "object",
+            "properties": {
+                "jobID": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -61622,11 +64238,13 @@
             "type": "string",
             "enum": [
                 "manual",
-                "auto"
+                "auto",
+                "assistant"
             ],
             "x-enum-varnames": [
                 "SourceManual",
-                "SourceAuto"
+                "SourceAuto",
+                "SourceAssistant"
             ]
         },
         "upgraderun.StartItem": {

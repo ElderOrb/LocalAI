@@ -86,6 +86,10 @@ int main() {
         EXPECT(state_of(r, "localai_yield_park") == "off"); // off by default
         EXPECT(state_of(r, "localai_kpool_reuse") == "on");
         EXPECT(state_of(r, "localai_kv_pad") == "on");
+        EXPECT(state_of(r, "localai_mtp_prompt_lite") == "off"); // off by default
+        EXPECT(state_of(r, "localai_fast_logprobs") == "off"); // off by default
+        EXPECT(state_of(r, "localai_mtp_prompt_tail") == "off"); // off by default
+        EXPECT(state_of(r, "localai_ext_gdn_replay") == "on");
         EXPECT(state_of(r, "localai_mtp_wide") == "off"); // off by default
         EXPECT(state_of(r, "localai_metal_fa_gqa") == "not_used");
         EXPECT(state_of(r, "localai_mmq_stream_k_order") == "on");
@@ -93,6 +97,7 @@ int main() {
         EXPECT(state_of(r, "localai_moe_stream") == "on");
         EXPECT(state_of(r, "localai_moe_prefetch") == "on");
         EXPECT(state_of(r, "localai_moe_cache_preload") == "on");
+        EXPECT(state_of(r, "localai_prompt_sweep") == "on");
         EXPECT(state_of(r, "localai_mmq_fused_iq") == "on");
         EXPECT(state_of(r, "localai_fa_q4_0_rows") == "on");
         EXPECT(state_of(r, "localai_ngram_auto") == "on");
@@ -225,6 +230,16 @@ int main() {
         EXPECT(none.empty());
     }
 
+    // The slots switch is on unless its variable is "0", and not used without a GPU.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(on, "localai_prompt_chunk_slots") == "on");
+        const auto zero = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS", "0"}}));
+        EXPECT(state_of(zero, "localai_prompt_chunk_slots") == "off");
+        const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({}));
+        EXPECT(state_of(cpu, "localai_prompt_chunk_slots") == "not_used");
+    }
+
     // One stream with an MTP head: off unless the variable is "1" (the server writes it on a GB10 load, 2 goes back).
     {
         const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1"}, {"LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1"}}));
@@ -235,6 +250,71 @@ int main() {
         EXPECT(state_of(old, "localai_mtp_vocab_paired") == "off");
         const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
         EXPECT(state_of(unset, "localai_mtp_one_stream") == "off");
+    }
+
+    // The measured MTP draft length: off unless the variable is "1" (the server writes it for a discrete NVIDIA MTP load).
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_LEN_TUNE", "1"}}));
+        EXPECT(state_of(on, "localai_mtp_len_tune") == "on");
+        const auto off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_LEN_TUNE", "0"}}));
+        EXPECT(state_of(off, "localai_mtp_len_tune") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_mtp_len_tune") == "off");
+    }
+
+    // The window price of the draft length: off unless the variable is "1" (the server writes it for a GPU MTP load).
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "1"}}));
+        EXPECT(state_of(on, "localai_draft_window_price") == "on");
+        const auto off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "0"}}));
+        EXPECT(state_of(off, "localai_draft_window_price") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_draft_window_price") == "off");
+    }
+
+    // The prompt lane: off unless the variable is "1", on every backend; no device turns it on.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_PROMPT_LANE", "1"}}));
+        EXPECT(state_of(on, "localai_prompt_lane") == "on");
+        const auto off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_PROMPT_LANE", "0"}}));
+        EXPECT(state_of(off, "localai_prompt_lane") == "off");
+        const auto shared = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(shared, "localai_prompt_lane") == "off");
+        const auto own = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(own, "localai_prompt_lane") == "off");
+        const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({{"LLAMA_LOCALAI_PROMPT_LANE", "1"}}));
+        EXPECT(state_of(cpu, "localai_prompt_lane") == "on");
+    }
+
+    // One stream with a DFlash-family drafter: off unless the variable is "1" (the server writes it by the device rule).
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DFLASH_ONE_STREAM", "1"}}));
+        EXPECT(state_of(on, "localai_dflash_one_stream") == "on");
+        const auto zero = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DFLASH_ONE_STREAM", "0"}}));
+        EXPECT(state_of(zero, "localai_dflash_one_stream") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_dflash_one_stream") == "off");
+    }
+
+    // A quantized copy of a full-precision drafter: the report shows the variable only ("1" on, "0" and unset off).
+    // The server reads the variable and the device rule (auto_draft_quant) itself and does not write the variable back.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DRAFT_QUANT", "1"}}));
+        EXPECT(state_of(on, "localai_draft_quant") == "on");
+        const auto zero = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DRAFT_QUANT", "0"}}));
+        EXPECT(state_of(zero, "localai_draft_quant") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_draft_quant") == "off");
+    }
+
+    // The acceptance gate of the draft length: off unless the variable is "1"; no Automatic rule on any device.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "1"}}));
+        EXPECT(state_of(on, "localai_draft_accept_gate") == "on");
+        const auto off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "0"}}));
+        EXPECT(state_of(off, "localai_draft_accept_gate") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_draft_accept_gate") == "off");
     }
 
     // Temperature sampling on the backend: on where the memory is shared, on elsewhere only when asked, off with "0".
@@ -249,6 +329,14 @@ int main() {
         EXPECT(state_of(card_on, "localai_gpu_sample_temp") == "on");
         const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({}));
         EXPECT(state_of(cpu, "localai_gpu_sample_temp") == "not_used");
+        // Penalties on the backend: the same rule.
+        EXPECT(state_of(gb10, "localai_gpu_sample_penalty") == "on");
+        const auto pen_off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_GPU_SAMPLE_PENALTY", "0"}}));
+        EXPECT(state_of(pen_off, "localai_gpu_sample_penalty") == "off");
+        EXPECT(state_of(card, "localai_gpu_sample_penalty") == "off");
+        const auto pen_on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, nullptr, {}, env_of({{"LLAMA_LOCALAI_GPU_SAMPLE_PENALTY", "1"}}));
+        EXPECT(state_of(pen_on, "localai_gpu_sample_penalty") == "on");
+        EXPECT(state_of(cpu, "localai_gpu_sample_penalty") == "not_used");
     }
 
     // Metal: shared memory, the Metal patches on, the CUDA ones not used.
@@ -272,6 +360,7 @@ int main() {
         EXPECT(state_of(r, "localai_moe_stream") == "not_used");
         EXPECT(state_of(r, "localai_moe_prefetch") == "not_used");
         EXPECT(state_of(r, "localai_moe_cache_preload") == "not_used");
+        EXPECT(state_of(r, "localai_prompt_sweep") == "not_used");
         EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
     }
 
@@ -288,6 +377,9 @@ int main() {
         EXPECT(find_switch(r, "localai_yield_park")->value("set_by", std::string()) == "model");
         EXPECT(state_of(r, "localai_result_batch") == "off");
         EXPECT(state_of(r, "localai_kpool_reuse") == "on");
+        EXPECT(state_of(r, "localai_mtp_prompt_lite") == "off");
+        EXPECT(state_of(r, "localai_mtp_prompt_tail") == "off");
+        EXPECT(state_of(r, "localai_ext_gdn_replay") == "on");
         EXPECT(state_of(r, "localai_fast_sample") == "off");
         EXPECT(find_switch(r, "localai_fast_sample")->value("set_by", std::string()) == "model");
         EXPECT(state_of(r, "localai_metal_fa_gqa") == "off");

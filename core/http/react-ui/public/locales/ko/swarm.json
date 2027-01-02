@@ -488,15 +488,14 @@
   },
   "localMachine": {
     "name": "이 머신",
-    "running_one": "현재 모델 {{count}}개를 실행 중입니다.",
-    "running_other": "현재 모델 {{count}}개를 실행 중입니다.",
-    "idle": "현재 실행 중인 모델이 없습니다.",
+    "chip": "이 프로세스 안",
     "rule": "어떤 워커도 모델을 제공할 수 없을 때만 모델을 로드합니다.",
     "workers_one": "워커 {{count}}개 중 {{healthy}}개 정상",
     "workers_other": "워커 {{count}}개 중 {{healthy}}개 정상",
     "noWorkers": "연결된 워커가 없습니다",
     "openWorkers": "워커 열기",
-    "addWorker": "워커 추가"
+    "addWorker": "워커 추가",
+    "host": "LocalAI 프로세스 안에서 실행됩니다. 워커가 아닙니다."
   },
   "attention": {
     "connection": "연결 문제",
@@ -608,8 +607,8 @@
     "named_other": "노드 {{count}}개에서 {{backend}} 업데이트",
     "many_one": "노드 {{count}}개에서 백엔드 업데이트",
     "many_other": "노드 {{count}}개에서 백엔드 업데이트",
-    "started_one": "노드 {{count}}개에서 백엔드 업데이트 중. 진행 상황은 Activity에서 확인할 수 있습니다.",
-    "started_other": "노드 {{count}}개에서 백엔드 업데이트 중. 진행 상황은 Activity에서 확인할 수 있습니다.",
+    "started_one": "노드 {{count}}개에서 백엔드 업데이트 중. 진행 상황은 변경 사항에서 확인할 수 있습니다.",
+    "started_other": "노드 {{count}}개에서 백엔드 업데이트 중. 진행 상황은 변경 사항에서 확인할 수 있습니다.",
     "partial": "업데이트 {{failed}} / {{total}}개를 시작할 수 없습니다."
   },
   "map": {
@@ -679,11 +678,6 @@
     "unloaded": "모델 \"{{name}}\" 언로드됨",
     "backendDeleted": "백엔드 \"{{name}}\" 삭제됨",
     "loadFailed": "노드를 로드하지 못함: {{message}}"
-  },
-  "scale": {
-    "title": "분산 모드가 활성화되어 있지 않음",
-    "sub": "분산 모드는 모델을 워커 머신에 분산하고 요청을 라우팅합니다. LocalAI를 활성화한 상태로 시작하고 워커를 등록하세요.",
-    "next": "워커 설정"
   },
   "command": {
     "copy": "복사",

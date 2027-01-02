@@ -234,19 +234,12 @@
       "staging": "Menyiapkan model",
       "removing": "Menghapus {{kind}}",
       "failedRemoval": "Tidak dapat menghapus {{kind}}",
-      "failedStaging": "Tidak dapat menyiapkan model"
-    },
-    "filter": {
-      "addons": "Add-on",
-      "all": "Semua",
-      "models": "Model",
-      "backends": "Backend",
-      "cluster": "Cluster"
+      "failedStaging": "Tidak dapat menyiapkan model",
+      "paused": "Dijeda",
+      "rollingBack": "Mengembalikan {{kind}}",
+      "failedRollback": "Tidak dapat mengembalikan {{kind}}"
     },
     "upgradeVersions": "{{from}} ke {{to}}",
-    "rowUpgraded": "Diperbarui dalam {{duration}}",
-    "rowUpgradedPlain": "Diperbarui",
-    "viewInAddons": "Lihat di Add-on",
     "upgradeWaiting": "Menunggu layanan add-on dimulai. Pemeriksaan berikutnya dalam {{seconds}} dtk.",
     "addonStage": {
       "submitting": "Mengirim pembaruan",
@@ -300,44 +293,21 @@
     "reviewLabel": "Tinjau {{name}}",
     "fileOf": "Berkas {{index}} dari {{count}}: {{name}}",
     "file": "Berkas: {{name}}",
-    "title": "Aktivitas",
-    "filterLabel": "Filter operasi",
     "hideNodes": "Sembunyikan detail per node",
     "showNodes": "Tampilkan {{count}} node",
     "waitingForInstaller": "menunggu installer",
     "timeLeft": "sisa {{value}}",
     "pause": "Jeda",
     "pauseLabel": "Jeda {{name}} dan simpan data yang telah diunduh",
+    "resume": "Lanjutkan",
+    "resumeLabel": "Lanjutkan {{name}}",
+    "resumeFailed": "Tidak dapat melanjutkan: {{message}}",
     "dismiss": "Tutup",
     "nodeCount": "{{count}} node",
-    "clearHistory": "Hapus riwayat",
-    "inProgress": "Sedang berjalan",
-    "needsAttention": "Perlu perhatian",
-    "record": "Rekam",
-    "historyNote": "Menyimpan 50 operasi terakhir. Riwayat berada di memori dan direset saat LocalAI dimulai ulang.",
-    "emptyTitle": "Tidak ada operasi sejak startup",
-    "emptyBody": "Instalasi model dan backend muncul di sini saat berjalan dan tetap tersimpan sebagai catatan setelahnya. Riwayat disimpan di memori, sehingga direset saat LocalAI dimulai ulang.",
     "browseModels": "Jelajahi model",
-    "viewInModels": "Lihat di Model",
-    "viewInBackends": "Lihat di Backend",
     "startAgain": "Mulai lagi",
-    "startAgainTitle": "Memulai instalasi lagi. Unduhan yang dijeda berlanjut dari tempat terhenti; yang dibatalkan dimulai ulang.",
-    "startAgainNode": "Instalasi node tidak dapat dimulai lagi dari sini",
-    "startedAgain": "Memulai {{name}} lagi",
-    "rowInstalled": "Terinstal dalam {{duration}}",
-    "rowFailed": "gagal: {{error}}",
-    "rowCancelled": "dibatalkan",
-    "rowRemoved": "dihapus",
-    "rowInstalledPlain": "Terinstal",
-    "summaryRunning_one": "{{count}} operasi berjalan.",
-    "summaryRunning_other": "{{count}} operasi berjalan.",
-    "summaryFailed_one": "{{count}} operasi memerlukan perhatian.",
-    "summaryFailed_other": "{{count}} operasi memerlukan perhatian.",
-    "summaryQuiet_one": "Tidak ada yang berjalan. {{count}} operasi sejak startup.",
-    "summaryQuiet_other": "Tidak ada yang berjalan. {{count}} operasi sejak startup.",
-    "summaryIdle": "Tidak ada yang berjalan.",
-    "emptyFiltered": "Tidak ada operasi yang cocok dengan filter ini.",
-    "showAll": "Tampilkan semua"
+    "startAgainTitle": "Memulai instalasi lagi.",
+    "startedAgain": "Memulai {{name}} lagi"
   },
   "overview": {
     "title": "Ringkasan",
@@ -357,7 +327,6 @@
     "ofTotal": "dari {{total}}",
     "loaded": "Dimuat",
     "inFlight": "Berjalan",
-    "memory": "Memori",
     "disk": "Disk",
     "diskFree": "{{free}} bebas dari {{total}}",
     "traffic": "Lalu lintas, {{hours}} jam",
@@ -366,26 +335,48 @@
     "failed": "Gagal",
     "p95": "P95",
     "barsLabel": "Permintaan dalam {{hours}} jam terakhir",
-    "access": "Akses",
-    "users": "Pengguna",
-    "waiting": "Menunggu",
-    "admins": "Admin",
-    "openUsers": "Buka pengguna",
     "needsUnknown": "Tidak dapat mengetahui apa yang memerlukan Anda.",
     "needsUnread": "Tidak dapat membaca: {{sources}}. {{message}}. Mungkin ada masalah yang tidak tercantum di sini.",
     "workersFailed": "Tidak dapat memuat worker.",
     "machineFailed": "Tidak dapat memuat mesin ini.",
     "trafficFailed": "Tidak dapat memuat lalu lintas.",
-    "usersFailed": "Tidak dapat memuat pengguna.",
     "sources": {
       "nodes": "worker",
       "operations": "operasi",
       "updates": "pembaruan",
       "users": "pendaftaran",
-      "loads": "pemuatan model"
+      "loads": "pemuatan model",
+      "runs": "proses pembaruan",
+      "crashes": "proses backend"
     },
     "openLog": "Buka log",
-    "dismissFailed": "Tidak dapat menutup: {{message}}"
+    "dismissFailed": "Tidak dapat menutup: {{message}}",
+    "running_one": "{{count}} perubahan berjalan.",
+    "running_other": "{{count}} perubahan berjalan.",
+    "happening": "Sedang berlangsung",
+    "seeRunning": "Lihat yang berjalan",
+    "nothingRunning": "Tidak ada yang berjalan.",
+    "canStart_one": "{{count}} pembaruan dapat dimulai.",
+    "canStart_other": "{{count}} pembaruan dapat dimulai.",
+    "automatic": "Dipasang otomatis: {{names}}.",
+    "waitForYou": "Menunggu Anda memulai: {{names}}.",
+    "seeUpdates": "Lihat pembaruan",
+    "models": "Model",
+    "openModels": "Buka model",
+    "installed": "Terpasang",
+    "modelsFailed": "Tidak dapat memuat model.",
+    "onWorkers_one": "{{count}} worker",
+    "onWorkers_other": "{{count}} worker",
+    "onMachines_one": "di {{count}} mesin",
+    "onMachines_other": "di {{count}} mesin",
+    "more": "{{count}} lagi",
+    "gpu": "GPU",
+    "ram": "RAM",
+    "down": "mati",
+    "recent": "Perubahan terbaru",
+    "allChanges": "Semua perubahan",
+    "recentFailed": "Tidak dapat membaca semua perubahan terbaru.",
+    "recentNone": "Belum ada yang berubah."
   },
   "status": {
     "ledger": "Status instalasi ini",
@@ -427,7 +418,15 @@
     "loadFailed": "{{name}} tidak mulai",
     "loadFailedOn": "{{name}} tidak mulai di {{worker}}",
     "loadFailing_one": "{{name}} gagal di {{failed}} dari {{count}} worker",
-    "loadFailing_other": "{{name}} gagal di {{failed}} dari {{count}} worker"
+    "loadFailing_other": "{{name}} gagal di {{failed}} dari {{count}} worker",
+    "updateHeld": "{{name}} {{version}} meminta akses baru",
+    "updateHeldBody": "Pembaruan menunggu jawaban Anda.",
+    "runAttention_one": "{{count}} pembaruan tidak selesai",
+    "runAttention_other": "{{count}} pembaruan tidak selesai",
+    "crashed": "{{name}} mogok",
+    "crashedOn": "{{name}} mogok di {{worker}}",
+    "crashedRepeated_one": "{{name}} mogok {{count}} kali dalam satu jam terakhir",
+    "crashedRepeated_other": "{{name}} mogok {{count}} kali dalam satu jam terakhir"
   },
   "running": {
     "none": "Tidak ada yang berjalan.",
@@ -475,9 +474,7 @@
     "dataTable": "Tabel data",
     "time": "Waktu",
     "inUse": "Digunakan",
-    "capacityColumn": "Kapasitas",
-    "scopeHost": "Sejak Anda membuka halaman ini. LocalAI tidak menyimpan riwayat memori.",
-    "waitingHost": "Grafik dimulai dengan pembacaan kedua, sekitar 5 detik setelah Anda membuka halaman ini. Grafik hanya menampilkan pembacaan yang diambil saat halaman ini terbuka."
+    "capacityColumn": "Kapasitas"
   },
   "unload": {
     "title": "Hentikan {{name}}?",
@@ -493,8 +490,6 @@
   "machine": {
     "title": "Mesin ini",
     "subtitle": "Model yang dimuat pada instance LocalAI ini dan kapasitas host yang digunakannya.",
-    "scaleOut": "Tambahkan mesin",
-    "hideScaleOut": "Sembunyikan penyiapan",
     "hostOverview": "Ikhtisar host",
     "gpuMemory": "Memori GPU",
     "gpuMemoryUsed": "Memori GPU, {{used}} dari {{total}} digunakan",
@@ -550,7 +545,10 @@
     "cpuNone": "CPU tidak dilaporkan",
     "viewLogs": "Lihat log",
     "stopModel": "Hentikan model…",
-    "stopping": "Menghentikan…"
+    "stopping": "Menghentikan…",
+    "poolUnavailable": "Worker tidak tersedia: {{reason}}",
+    "controllerTitle": "Pengendali ini",
+    "controllerSubtitle": "Server yang menjadwalkan worker. Ini bukan worker; ini pembacaannya sendiri."
   },
   "logs": {
     "title": "Log",
@@ -558,7 +556,7 @@
     "supportingCluster": "Yang dicetak setiap model, di setiap worker, dan mengapa sebuah model tidak mulai.",
     "listFailed": "Tidak dapat memuat log.",
     "noProcessesTitle": "Belum ada model yang mencetak apa pun",
-    "noProcessesBody": "Log dimulai saat model dimuat. Server menyimpannya sampai server berhenti.",
+    "noProcessesBody": "Log dimulai saat model dimuat.",
     "noProcessesLink": "Buka model terpasang",
     "find": "Cari model",
     "findNone": "Tidak ada log dengan nama itu.",
@@ -566,14 +564,16 @@
     "group": {
       "failed": "Tidak mulai",
       "loaded": "Dimuat",
-      "stopped": "Tidak dimuat, keluaran disimpan"
+      "stopped": "Tidak dimuat, keluaran disimpan",
+      "crashed": "Mogok"
     },
     "state": {
       "failed": "Tidak mulai",
       "loaded": "Dimuat",
       "stopped": "Berhenti",
       "idle": "Tidak dimuat",
-      "offline": "Tidak merespons"
+      "offline": "Tidak merespons",
+      "crashed": "Mogok"
     },
     "thisServer": "Server ini",
     "workers_one": "{{count}} worker",
@@ -593,7 +593,7 @@
     "offlineTitle_other": "{{workers}} tidak merespons",
     "offlineBody": "Worker menyimpan log-nya sendiri. Anda dapat membacanya saat worker kembali.",
     "noneTitle": "Tidak ada keluaran dari model ini",
-    "noneBody": "{{model}} belum mencetak apa pun sejak server dimulai.",
+    "noneBody": "Server tidak memiliki keluaran dari {{model}}.",
     "failure": {
       "label": "Mengapa tidak mulai",
       "title": "{{model}} tidak mulai ({{time}})",
@@ -608,7 +608,8 @@
       "worker": "Buka worker",
       "machine": "Buka Mesin ini",
       "reported": "Kesalahan yang dilaporkan: {{message}}",
-      "noReason": "Server tidak mengetahui alasannya."
+      "noReason": "Server tidak mengetahui alasannya.",
+      "process": "Proses backend: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Sepertinya model tidak muat di memori GPU. Lepaskan model lain, atau gunakan varian yang lebih kecil atau konteks yang lebih pendek.",
@@ -687,6 +688,58 @@
     "clearing": "Menghapus log",
     "clearNow": "Hapus sekarang",
     "cleared": "Log dihapus",
-    "clearFailed": "Gagal menghapus: {{message}}"
+    "clearFailed": "Gagal menghapus: {{message}}",
+    "offlineReport": "Worker terakhir melaporkan prosesnya pada {{time}}.",
+    "lastKnown": "Tidak langsung: ini baris terakhir yang dibaca server ini dari {{worker}}, pada {{time}}. Yang dicetak model setelahnya tidak ada di sini.",
+    "unread": "Tidak dapat membaca log ini.",
+    "storage": {
+      "kept_one": "Log disimpan di disk server ini selama {{count}} hari, paling banyak {{size}} MiB.",
+      "kept_other": "Log disimpan di disk server ini selama {{count}} hari, paling banyak {{size}} MiB.",
+      "memory": "Log hanya ada di memori. Log hilang saat server dimulai ulang.",
+      "workers": "Setiap worker menyimpan log modelnya. Opsinya sendiri menentukan berapa lama.",
+      "error": "Log tidak dapat disimpan: {{message}}. Log dapat hilang saat server dimulai ulang."
+    },
+    "crash": {
+      "label": "Bagaimana proses mogok",
+      "title": "{{model}} mogok ({{time}})",
+      "titleOn": "{{model}} mogok di {{worker}} ({{time}})",
+      "crashedCode": "Proses backend berakhir dengan kode keluar {{code}}. LocalAI tidak menghentikannya.",
+      "crashedSignalName": "{{signal}} mengakhiri proses backend. LocalAI tidak mengirim sinyal ini.",
+      "crashedSignal": "Sebuah sinyal mengakhiri proses backend. LocalAI tidak mengirimnya.",
+      "crashed": "Proses backend berakhir dengan kesalahan. LocalAI tidak menghentikannya.",
+      "lastError": "Kesalahan terakhir yang dicetak:",
+      "load": "Muat lagi"
+    },
+    "run": {
+      "pick": "Proses",
+      "all": "Semua baris terbaru",
+      "noLines": "Tidak ada baris dari proses ini yang disimpan.",
+      "earlier": "Proses sebelumnya",
+      "started": "Proses dimulai",
+      "running": "Berjalan",
+      "crashed": "Mogok",
+      "crashedCode": "Mogok, kode keluar {{code}}",
+      "crashedSignalName": "Mogok, {{signal}}",
+      "crashedSignal": "Mogok, diakhiri oleh sinyal",
+      "exited": "Berakhir sendiri, kode keluar 0",
+      "exitedSignal": "Diminta berakhir dari luar LocalAI, {{signal}}",
+      "unknown": "Tidak diketahui bagaimana berakhirnya",
+      "lastReport": "Berjalan pada laporan terakhir worker. Setelah itu tidak diketahui.",
+      "stopped": {
+        "unload": "Dihentikan: model dikeluarkan dari memori",
+        "idle": "Dihentikan: model tidak digunakan",
+        "busy": "Dihentikan: model sibuk terlalu lama",
+        "memory": "Dihentikan untuk membebaskan memori",
+        "limit": "Dihentikan: terlalu banyak model dimuat",
+        "group": "Dihentikan untuk model lain dalam grupnya",
+        "evicted": "Dihentikan untuk memberi ruang di worker",
+        "failed_load": "Dihentikan: pemuatan gagal",
+        "replaced": "Dihentikan: digantikan oleh proses baru",
+        "backend_change": "Dihentikan untuk mengganti backend",
+        "worker_serves": "Dihentikan: worker menjalankan model ini",
+        "shutdown": "Dihentikan: LocalAI dimatikan",
+        "other": "Dihentikan oleh LocalAI"
+      }
+    }
   }
 }

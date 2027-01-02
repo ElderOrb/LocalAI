@@ -123,6 +123,11 @@ curl -s localhost:8080/api/chats -H 'Content-Type: application/json' -d '{
 }'
 ```
 
+`host_commands: true` runs the commands of the new chat on this machine instead
+of in the Sandbox. It needs an administrator and a server that allows commands
+on this machine, and the default stays the Sandbox. See [Run one chat on this
+machine]({{% relref "/features/chats-and-agents/chats-commands#run-one-chat-on-this-machine-with-the-sandbox-installed" %}}).
+
 ### Start a chat with its switches
 
 A chat can start with tools, add-ons and skills already switched off, and with
@@ -215,11 +220,36 @@ curl -X PATCH  .../api/chats/3f1c.../pending/p2 -H 'Content-Type: application/js
 curl -X DELETE .../api/chats/3f1c.../pending/p2
 ```
 
+To let a person edit a waiting message, hold it first. The model takes neither
+the held message nor the messages after it until the hold ends:
+
+```bash
+curl -X POST .../api/chats/3f1c.../pending/p2/hold
+```
+
+```json
+{"hold": "9b2e...", "expires_in": 90, "message": {"id": "p2", "text": "Use euros.", "seq": 12, "held": true}}
+```
+
+- To save the edit, send `PATCH .../pending/p2` with `{"text": "...", "hold": "9b2e..."}`.
+  This also ends the hold.
+- To end the hold with no change, send `DELETE .../pending/p2/hold?hold=9b2e...`.
+- To keep the hold, send the `POST` again with `{"hold": "9b2e..."}` before
+  `expires_in` seconds pass. A hold that is not renewed ends by itself, and the
+  message goes as it is.
+
+If the turn ends while a message is held, the next turn starts when the hold
+ends. `starts_after_edit` on the message says so. A message that waited for you
+after a stop still waits for you after the edit. A second editor, or a `PATCH`
+without the hold, gets `409` with the type `message_held`. `DELETE` on the
+message always works.
+
 In the chat of a messaging bot, the message of a sender that waits runs with that
 sender's rights, so only the web page can change it: an API request gets `400`.
 
-Once a message has reached the model, both calls answer `409`. A
-`pending_delivered` event tells you when that happened.
+Once a message has reached the model, these calls answer `409` with the type
+`conflict`. A `pending_delivered` event tells you when that happened. A `pending`
+event says that a waiting message was held, changed or removed.
 
 If the turn ends normally before a waiting message was delivered, that message
 starts the next turn. After a **stop** or a **failed turn**, nothing starts by
@@ -229,6 +259,10 @@ itself: the messages stay, and you decide.
 curl -X POST .../api/chats/3f1c.../stop       # end the running turn
 curl -X POST .../api/chats/3f1c.../send-now   # start a turn from the waiting messages
 ```
+
+A new message also starts a turn, and the messages that wait go with it. While
+the first waiting message is held, `send-now` answers `{"sent": false, "held": true}`
+and the turn starts when the hold ends.
 
 When the chat's agent already has as many runs going as it may (see
 [Runs at once]({{% relref "/features/chats-and-agents/chats-agents#runs-at-once" %}})), a send answers
@@ -381,6 +415,21 @@ your own. A turn that pauses is otherwise like one that ended by itself:
 messages that wait start the next turn, and a sub-agent that pauses reports
 back. The API reports it as `last_turn: "paused"` and sends a `paused` event
 with `steps` before `turn_end`.
+
+A turn also pauses, long before the limit, when the model keeps sending the
+same tool call. A call that repeats an earlier call of the same turn (the same
+tool and the same arguments, whatever the order of their keys) and got the
+same result twice is not run a third time: the model gets a note that it
+already has this result and should answer with what it has. If it sends the
+call once more, the tool loop ends there and the model writes its answer, as
+at the step limit. A call with other arguments always runs, and so does a call
+whose result changes (a job that makes progress). When a tool that may change
+something runs (an edit, a command), the other calls are forgotten, so a test
+command can run again after each edit. A status tool that answers with the same
+text every time ("running") counts as a repeated call: give it a result that
+changes, such as the elapsed time, or use a tool that waits. Each turn starts
+with no calls remembered. The line and the `paused` event still name the step limit,
+not the steps the turn used.
 
 On the right, the context meter shows how full the model's context was at the
 last request: a bar, the tokens used and the limit (for example

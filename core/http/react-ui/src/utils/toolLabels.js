@@ -10,6 +10,11 @@
 // Checked in order: the first verb with a word in the name wins, so
 // "search_files" is a search and "list_collections" a listing.
 const VERBS = [
+  // The tools that read what compaction took out of the model's context
+  // (read_artifact, search_artifacts). "Artifact" is the tool loop's word for
+  // that text; to a person it is the earlier part of the chat.
+  ['recallsearch', (w) => w[0] === 'search' && w[1] === 'artifacts'],
+  ['recall', (w) => w[0] === 'read' && w[1] === 'artifact'],
   // The built-in web tools (web_search, web_fetch) read as what they did on
   // the web, before the generic verbs claim "search" and "fetch".
   ['websearch', (w) => w.includes('web') && w.includes('search')],
@@ -33,6 +38,22 @@ const FILE_VERBS = new Set(['read', 'write', 'create', 'change', 'delete'])
 
 // Argument keys, the most telling first.
 const ARG_KEYS = ['path', 'file', 'file_path', 'filename', 'query', 'q', 'pattern', 'url', 'command', 'cmd', 'name', 'from']
+
+// The summary the host stores for the confirmed result of a held add-on call
+// (RecordOutputResult): the call's arguments are not repeated, so the line
+// says one word. It is the host's word, not the add-on's, and the chat says it
+// in the language of the person.
+export const CONFIRMED_SUMMARY = 'confirmed'
+
+const ADDON_TOOL = /^addon__([a-z][a-z0-9-]{0,63})__([a-z][a-z0-9-]{0,63})$/
+
+// The tool of an add-on as a person reads it: "document-issue" is "document
+// issue". An add-on tool carries no title in its manifest, so the words of its
+// name are all there is. A name that is not an add-on tool is returned as is.
+export function addonToolParts(name) {
+  const m = ADDON_TOOL.exec(String(name || ''))
+  return m ? { addonId: m[1], tool: m[2].replace(/-+/g, ' ') } : null
+}
 
 // The words of a tool name: the last part of a namespaced id ("files__read",
 // "addon__sandbox__bash"), split on _, - and . and lower-cased.
@@ -106,6 +127,11 @@ export function toolResult(verb, output) {
     const n = (out.match(/^\d+\. /gm) || []).length
     return n > 0 ? { key: 'steps.results', values: { count: n } } : null
   }
+  if (verb === 'recallsearch') {
+    if (/^No (matches found|artifacts available)/.test(out)) return { key: 'steps.noMatches' }
+    const n = (out.match(/^artifact:\/\/\d+, line \d+:$/gm) || []).length
+    return n > 0 ? { key: 'steps.matches', values: { count: n } } : null
+  }
   if (verb === 'list') {
     if (/^the folder is empty\.?$/i.test(out)) return { key: 'steps.emptyFolder' }
     let entries
@@ -137,15 +163,25 @@ export function toolResult(verb, output) {
 //   argTitle the full argument, for the title
 //   file     the argument is a file the call wrote: shown as a chip
 //   result   see toolResult
+//   addonId  the add-on of an add-on tool ('' for any other tool); tool is then
+//            the readable name of the tool without the add-on prefix
+//   confirmed the line is the confirmed result of a held add-on call: arg is
+//            empty and the view says "confirmed" in its own language
 export function toolLabel(name, summary, output) {
   const verb = toolVerb(name)
-  const full = toolArg(summary)
+  const addon = addonToolParts(name)
+  const confirmed = Boolean(addon) && String(summary || '').trim() === CONFIRMED_SUMMARY
+  const full = confirmed ? '' : toolArg(summary)
   let arg = full && FILE_VERBS.has(verb) ? baseName(full) : full
   // A page read from the web shows its host; the full address is the title.
   if (verb === 'webfetch' && full) arg = hostOf(full) || full
+  // The path of an artifact says nothing to a person; it stays in the title.
+  if (verb === 'recall') arg = ''
   return {
     verb,
-    tool: String(name || ''),
+    tool: addon ? addon.tool : String(name || ''),
+    addonId: addon ? addon.addonId : '',
+    confirmed,
     arg,
     argTitle: full,
     file: Boolean(arg) && (verb === 'write' || verb === 'create'),

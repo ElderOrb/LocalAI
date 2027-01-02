@@ -138,7 +138,7 @@ export default function App() {
   const themeToggleLabel = theme === 'dark' ? t('switchToLightMode') : t('switchToDarkMode')
 
   // Updates sits above the inbox: the panel's footer shows the number of
-  // updates and the way to the Updates page.
+  // updates and the way to the Changes page.
   return (
     <ViewAsProvider>
     <LanPairingProvider key={user?.id} adminId={authEnabled && isAdmin && user?.id}>
@@ -153,7 +153,7 @@ export default function App() {
         <AppearanceSync />
         <SoundSync />
         <SetupAfterApproval enabled={isAdmin && Boolean(features) && features.addons !== false} />
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} />
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} addToast={addToast} />
         <main className="main-content" {...(sidebarOpen ? { 'aria-hidden': 'true', inert: '' } : {})}>
           {!isTranscript && !/^\/app\/?$/.test(location.pathname) && <BackgroundLayer bgKey="pageBackground" testId="page-bg" />}
           {/* Mobile header — primary actions reachable without opening the

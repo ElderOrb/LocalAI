@@ -488,15 +488,14 @@
   },
   "localMachine": {
     "name": "Cette machine",
-    "running_one": "exécute {{count}} modèle en ce moment.",
-    "running_other": "exécute {{count}} modèles en ce moment.",
-    "idle": "n'exécute aucun modèle en ce moment.",
+    "chip": "Dans ce processus",
     "rule": "Elle charge un modèle seulement quand aucun worker ne peut le servir.",
     "workers_one": "{{healthy}} worker sur {{count}} en bon état",
     "workers_other": "{{healthy}} workers sur {{count}} en bon état",
     "noWorkers": "Aucun worker n'est connecté",
     "openWorkers": "Ouvrir les workers",
-    "addWorker": "Ajouter un worker"
+    "addWorker": "Ajouter un worker",
+    "host": "Fonctionne dans le processus LocalAI. Ce n'est pas un worker."
   },
   "attention": {
     "connection": "Problème de connexion",
@@ -608,8 +607,8 @@
     "named_other": "Mettre à jour {{backend}} sur {{count}} nœuds",
     "many_one": "Mettre à jour les backends sur {{count}} nœud",
     "many_other": "Mettre à jour les backends sur {{count}} nœuds",
-    "started_one": "Mise à jour des backends sur {{count}} nœud. La progression est dans Activité.",
-    "started_other": "Mise à jour des backends sur {{count}} nœuds. La progression est dans Activité.",
+    "started_one": "Mise à jour des backends sur {{count}} nœud. La progression est dans Modifications.",
+    "started_other": "Mise à jour des backends sur {{count}} nœuds. La progression est dans Modifications.",
     "partial": "{{failed}} sur {{total}} mises à jour n'ont pas pu être lancées."
   },
   "map": {
@@ -679,11 +678,6 @@
     "unloaded": "Modèle \"{{name}}\" déchargé",
     "backendDeleted": "Backend \"{{name}}\" supprimé",
     "loadFailed": "Échec du chargement du nœud : {{message}}"
-  },
-  "scale": {
-    "title": "Le mode distribué n'est pas activé",
-    "sub": "Le mode distribué répartit les modèles sur les machines workers et route les requêtes entre elles. Démarrez LocalAI avec ce mode activé, puis enregistrez un worker.",
-    "next": "Configurer un worker"
   },
   "command": {
     "copy": "Copier",

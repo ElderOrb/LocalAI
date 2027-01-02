@@ -23,7 +23,7 @@ const EXPECTED = [
 const ROUTES = [
   '/app', '/app/chats/all', '/app/chats/skills', '/app/chats/agents', '/app/chats/triggers', '/app/chats/connectors',
   '/app/chats/conversion', '/app/files', '/app/collections', '/app/build', '/app/operate', '/app/models',
-  '/app/settings', '/app/usage', '/app/account', '/app/activity', '/app/traces', '/app/backends', '/app/updates',
+  '/app/settings', '/app/usage', '/app/account', '/app/changes?tab=history', '/app/traces', '/app/backends', '/app/changes',
 ]
 
 const PHONE = { width: 390, height: 844 }
@@ -178,7 +178,7 @@ test.describe('Keyboard', () => {
     const r = await page.request.post('/api/chats/skills', { data: { layer: 'personal', name: `kb-${Date.now().toString(36)}`, description: 'x', body: 'y' } })
     test.skip(!r.ok(), 'files are off on this server build')
     await page.reload()
-    await page.getByRole('button', { name: 'Delete' }).first().click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).first().click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toBeVisible()
     await page.keyboard.press('Tab')

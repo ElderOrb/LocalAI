@@ -55,6 +55,10 @@
     "confirm": "确认",
     "cancel": "取消",
     "close": "关闭",
+    "done": {
+      "applied": "已完成。更改已应用。",
+      "cancelled": "更改已取消。"
+    },
     "states": {
       "pending": "等待你的决定",
       "applied": "已应用",
@@ -198,7 +202,7 @@
     "busy": "附加组件服务器正忙，未能及时响应。请稍后再试。",
     "needsNewerHost": "此插件需要更新版本的 LocalAI。请更新 LocalAI 后重试。未安装任何内容。",
     "requiredByDeployment": "此服务器要求使用该扩展。未做任何更改。",
-    "identityChanged": "此文件的库、频道或签名者与本服务器上已安装或保留数据的插件不同。请先卸载并删除其数据。",
+    "identityChanged": "此构建的库、频道或签名者与本服务器上已安装或保留数据的附加组件不同。请先卸载该附加组件，然后在“附加组件”页面的“已卸载但仍有数据的附加组件”下删除其数据。",
     "incompatibleData": "此版本无法读取该插件在本服务器上的数据。"
   },
   "installed": {
@@ -595,6 +599,16 @@
     "stopped": "我已停止源实例上的监听器",
     "resume": "恢复连接器运行"
   },
+  "retained": {
+    "title": "已卸载但仍有数据的附加组件",
+    "lead": "移除附加组件会保留其数据，重新安装时可继续使用。只要数据还在，就无法安装来自其他库、频道或签名者的构建。",
+    "data": "数据：{{size}}",
+    "backups": "备份：{{count}} 个（{{size}}）",
+    "copies": "留存的副本：{{count}} 个",
+    "noData": "数据已删除，因此可以安装此附加组件的任何构建。此处列出的内容仍然保留。",
+    "delete": "删除数据…",
+    "deleteNamed": "删除 {{name}} 的数据…"
+  },
   "recovery": {
     "title": "数据恢复",
     "loading": "正在读取恢复状态",
@@ -825,11 +839,11 @@
     },
     "waitingService": "插件服务正在启动。LocalAI 将在 {{seconds}} 秒后再次查询更新状态。",
     "checkAgain": "立即检查",
-    "open": "打开更新",
+    "open": "打开变更",
     "cancelledNote": "{{name}} 的更新已取消。版本 {{version}} 继续运行。",
     "cancelling": "正在取消…",
-    "openCount_one": "打开更新，{{count}} 个可用",
-    "openCount_other": "打开更新，{{count}} 个可用",
+    "openCount_one": "打开变更，{{count}} 个更新可用",
+    "openCount_other": "打开变更，{{count}} 个更新可用",
     "checkNowShort": "立即检查"
   },
   "install": {
@@ -927,9 +941,10 @@
   "attention": {
     "label": "需要处理",
     "failedTitle": "{{name}} 已停止。",
-    "failedRestarts_one": "连续 {{count}} 次启动失败。",
-    "failedRestarts_other": "连续 {{count}} 次启动失败。",
-    "failedOnce": "它没有启动。",
+    "failedRestarts_one": "它已连续 {{count}} 次停止或启动失败。LocalAI 会继续尝试启动它。",
+    "failedRestarts_other": "它已连续 {{count}} 次停止或启动失败。LocalAI 会继续尝试启动它。",
+    "failedOnce": "它已停止或没有启动。",
+    "retry": "重试",
     "toolsOff_one": "在它重新运行前,它的 {{count}} 个聊天工具不可用。",
     "toolsOff_other": "在它重新运行前,它的 {{count}} 个聊天工具不可用。",
     "pageOff": "在它重新运行前,它的页面不可用。",
@@ -943,7 +958,7 @@
     "count_other": "{{count}} 个需要你处理",
     "reviewAll": "全部查看",
     "hide": "收起列表",
-    "sumFailed": "{{name}} 启动失败",
+    "sumFailed": "{{name}} 未在运行",
     "sumSetup": "{{name}} 需要设置"
   },
   "meta": {
@@ -1235,6 +1250,8 @@
     "unsignedTitle": "本地文件，未签名",
     "unsignedNotice": "没有人为此文件签名，因此 LocalAI 无法确定它由谁制作。只有在你信任其来源时才安装。",
     "unsignedControlAck": "我信任此文件，并愿意授予它这一控制权。",
+    "unsignedThemeAck": "我信任此文件，并愿意添加此主题。",
+    "unsignedThemeNotice": "此文件没有任何签名，因此 LocalAI 无法判断它由谁制作。它是一个主题：不运行任何代码，但会为选择它的所有人更改界面颜色。",
     "unsignedControlNotice": "此文件没有任何签名，因此 LocalAI 无法判断它由谁制作。它请求控制此实例，包括其下载凭据。",
     "unsignedShort": "本地文件，未签名",
     "badge": "本地文件，未签名",

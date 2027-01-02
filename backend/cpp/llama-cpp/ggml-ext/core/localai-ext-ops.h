@@ -43,6 +43,13 @@
 #define LOCALAI_EXT_MOE_FP4_SCALES 2 // src[6..8] are the F32 scales of the gate, up and down experts
 #define LOCALAI_EXT_MOE_FP4_JOBS   8 // the down kernel takes its first tile (128 values of a step) also where the second one fits: tests and measurement
 #define LOCALAI_EXT_MOE_FP4_EXACT  4 // tests only: the CPU reference does not quantise the activations (the CUDA op ignores it)
+#define LOCALAI_EXT_MOE_FP4_NOGATE 16 // MXFP4 experts with no gate (localai_ext_moe_mxfp4_new): src[3] and src[4] are both the up weights
+#define LOCALAI_EXT_MOE_FP4_SOFTCAP 32 // with NOGATE: the squared ReLU has the soft cap of eps and scale (see localai_ext_moe_mxfp4_new)
+#define LOCALAI_EXT_MOE_FP4_FIT    64 // without the half-of-memory rule (the MXFP4 form takes its copy layer by layer, with 8 GiB to spare)
+// the up tile of the MXFP4 form, bits 8 to 11 of the flags: 0 the switch LLAMA_LOCALAI_EXT_MOE_MXFP4_UP decides, n the
+// tile n - 1 (tests and measurement). Every up tile gives the same bits (see ext_moe_up_tiles in localai-ext-moe-fp4.cu).
+#define LOCALAI_EXT_MOE_FP4_UP_SHIFT 8
+#define LOCALAI_EXT_MOE_FP4_UP_MASK  (15 << LOCALAI_EXT_MOE_FP4_UP_SHIFT)
 
 // the variant of localai.moe.fp4: the sums of the expert products have another order than the upstream nodes
 #define LOCALAI_EXT_MOE_FP4_VARIANT 1
@@ -235,7 +242,49 @@ static inline ggml_tensor * localai_ext_moe_fp4_new(ggml_context * ctx, ggml_ten
     return out;
 }
 
+// localai.moe.fp4 for MXFP4 expert weights with no gate (NemoChonk Nano): the same node and kernels, with one product
+// in front of the activation:
+//
+//   u[k]   = mul_mat(w_up[e], x)                        e = ids[k, t], x [n_embd, T]
+//   h[k]   = r*r, r = max(u[k], 0)                      (softcap false)
+//   h[k]   = r*r, r = max(tanh(u[k]*scale)*cap, 0)      (softcap true: build_relu_clamp with limit cap, scale 1/cap)
+//   out    = sum over k of weights[k, t] * mul_mat(w_down[e], h[k])     [n_embd, T]
+//
+// The inputs of both products are quantised to NVFP4 as in localai_ext_moe_fp4_new. The weights are read exactly: the
+// planes hold every MXFP4 block with a power-of-two E4M3 scale and one factor per matrix (localai-ext-moe-layout.h).
+static inline ggml_tensor * localai_ext_moe_mxfp4_new(ggml_context * ctx, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
+        ggml_tensor * w_up, ggml_tensor * w_down, bool softcap, float scale, float cap, int flags, int free_mib, int n_layers = 1) {
+    const int64_t n_embd = w_down->ne[1];
+    const int64_t T      = ids->ne[1];
+
+    ggml_tensor * args[6] = { x, ids, weights, w_up, w_up, w_down };
+    ggml_tensor * out = ggml_custom_4d(ctx, GGML_TYPE_F32, n_embd, T, 1, 1, args, 6, nullptr, 1, (void *) LOCALAI_EXT_OP_MOE_FP4);
+
+    localai_ext_params p = {};
+    p.version  = LOCALAI_EXT_PARAMS_VERSION;
+    p.variant  = LOCALAI_EXT_MOE_FP4_VARIANT;
+    p.flags    = (flags & ~LOCALAI_EXT_MOE_FP4_SCALES) | LOCALAI_EXT_MOE_FP4_NOGATE | (softcap ? LOCALAI_EXT_MOE_FP4_SOFTCAP : 0);
+    p.eps      = softcap ? scale : 1.0f;
+    p.scale    = softcap ? cap : 1.0f;
+    p.spare[0] = free_mib;
+    p.spare[1] = n_layers;
+    localai_ext_set_params(out, p);
+    return out;
+}
+
 #include "localai-ext-ffn-post.h" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-moe-few.h"  // localai.moe.few
+#include "localai-ext-moe-down.h" // localai.moe.down
 #include "localai-ext-hc-few.h"   // localai.hc.few
 #include "localai-ext-hc-few-pair.h" // the pair of localai.hc.few
+#include "localai-ext-head-screen.h" // localai.head.screen
+#include "localai-ext-gdn.h"      // localai.gdn
+#include "localai-ext-gdp.h"      // localai.gdp
+#include "localai-ext-hc-link.h"  // the linked form of localai.hc.post and localai.ffn.post
+#include "localai-ext-qsa.h"     // localai.qsa.pick, localai.qsa.mask
+#include "localai-ext-qsa-score.h" // localai.qsa.score
+#include "localai-ext-qsa-kv-max.h" // the end of the mask of localai.qsa.mask
+#include "localai-ext-q8-few.h"   // one q8_1 image of an input for the matmuls of a short step
+#include "localai-ext-hc-few-tr.h"  // the gate kernel of localai.hc.few, its warp sums reduced together
+#include "localai-ext-moe-half.h"  // half a warp per row in the MUL_MAT_ID mat-vec of 2 to 8 tokens
+#include "localai-ext-moe-tiles.h" // persistent blocks over the expert tiles in use, MUL_MAT_ID matmul of 9 to 32 tokens

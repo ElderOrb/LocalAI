@@ -152,7 +152,9 @@
     "imported": "Imported \"{{title}}\".",
     "importFailed": "The chat could not be imported: {{message}}",
     "modelChanged": "The next turn uses {{model}}.",
-    "windowSet": "The context window of {{model}} is now {{window}} tokens."
+    "windowSet": "The context window of {{model}} is now {{window}} tokens.",
+    "focusModeAutoCollapsed": "Focus mode collapsed the sidebar.",
+    "dontShowAgain": "Don't show again"
   },
   "menu": {
     "trigger": "Chats",
@@ -252,7 +254,8 @@
   "message": {
     "you": "You",
     "assistant": "Assistant",
-    "loopRun": "Loop run {{run}}"
+    "loopRun": "Loop run {{run}}",
+    "wake": "A wait ended"
   },
   "error": {
     "title": "The reply failed",
@@ -295,7 +298,7 @@
       "timeout": "Retry, or use a smaller or faster model.",
       "cancelled": "Retry when you are ready.",
       "model_backend_outdated": "Ask an administrator to update the backend, then retry.",
-      "model_backend_outdated_admin": "Update the backend from the Updates page, then retry."
+      "model_backend_outdated_admin": "Update the backend from the Changes page, then retry."
     },
     "openBackends": "Open Backends",
     "titleInterrupted": "The reply was interrupted",
@@ -310,7 +313,7 @@
     "updateBackendBusy": "Updating...",
     "updateBackendStarted": "The update of {{backend}} has started. Retry when it is done.",
     "updateBackendFailed": "The update could not be started.",
-    "openUpdates": "Open Updates"
+    "openUpdates": "Open Changes"
   },
   "slash": {
     "group": {
@@ -617,6 +620,8 @@
       "fetch": "Fetched",
       "websearch": "Searched the web for",
       "webfetch": "Read",
+      "recall": "Read earlier messages",
+      "recallsearch": "Searched earlier messages for",
       "delegate": "Asked an agent",
       "used": "Used"
     },
@@ -632,6 +637,7 @@
     "minutes": "{{min}} min {{sec}} s",
     "tool": "Tool",
     "input": "Input",
+    "confirmed": "confirmed",
     "showLess": "Show less",
     "running": "Running",
     "failed": "Failed",
@@ -739,6 +745,8 @@
       "search": "Searching",
       "list": "Listing",
       "read": "Reading",
+      "recall": "Reading earlier messages",
+      "recallsearch": "Searching earlier messages",
       "create": "Creating",
       "write": "Writing",
       "change": "Changing",
@@ -1240,14 +1248,5 @@
     "closed": "These actions have ended.",
     "gone": "This action is no longer available.",
     "failed": "The choice could not be saved."
-  },
-  "wait": {
-    "agent": "<b>Waiting:</b> {{going}} of {{limit}} runs of this agent are active. Yours starts when one ends.",
-    "server": "<b>Waiting:</b> {{going}} of {{limit}} agent runs on this server are active. Yours starts when one ends.",
-    "next": "Next in line. Waiting since {{since}}.",
-    "place": "Place {{place}} in line. Waiting since {{since}}.",
-    "stop": "Stop waiting",
-    "placeholder": "Your message is in line. You can still write; it is sent after this one.",
-    "lapsed": "Not started: it waited {{minutes}} minutes for a free run of this agent and gave up. Your message is kept."
   }
 }

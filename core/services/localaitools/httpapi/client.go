@@ -26,6 +26,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/httpclient"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
@@ -408,6 +409,37 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 	return &localaitools.ImportModelURIResponse{JobID: raw.ID}, nil
 }
 
+func (c *Client) ListModelFiles(ctx context.Context, req localaitools.ListModelFilesRequest) (*localaitools.ListModelFilesResponse, error) {
+	q := url.Values{}
+	for key, value := range map[string]string{"folder": req.Folder, "extension": req.Extension, "name": req.Name, "lora": req.LoRA} {
+		if value != "" {
+			q.Set(key, value)
+		}
+	}
+	for key, value := range map[string]int{"offset": req.Offset, "limit": req.Limit} {
+		if value != 0 {
+			q.Set(key, strconv.Itoa(value))
+		}
+	}
+	path := routeModelsFiles
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	var out localaitools.ListModelFilesResponse
+	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) InstallModelFile(ctx context.Context, req localaitools.InstallModelFileRequest) (*localaitools.InstallModelFileResponse, error) {
+	var out localaitools.InstallModelFileResponse
+	if err := c.do(ctx, http.MethodPost, routeModelsFiles, req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *Client) DeleteModel(ctx context.Context, name string) error {
 	return c.do(ctx, http.MethodPost, routeModelDelete(name), nil, nil)
 }
@@ -694,6 +726,37 @@ func (c *Client) SetModelHold(ctx context.Context, name string, hold bool) (*loc
 		return nil, err
 	}
 	return &localaitools.ModelHoldResult{Name: resp.Name, Hold: resp.Hold}, nil
+}
+
+func (c *Client) ListPreviousVersions(ctx context.Context) (*previousversions.List, error) {
+	var out previousversions.List
+	if err := c.do(ctx, http.MethodGet, routePreviousVersions, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) RollBack(ctx context.Context, kind, name string) (string, error) {
+	var out schema.RollBackResponse
+	if err := c.do(ctx, http.MethodPost, routePreviousVersion(kind, name)+"/rollback", nil, &out); err != nil {
+		return "", err
+	}
+	return out.JobID, nil
+}
+
+func (c *Client) DeletePreviousVersion(ctx context.Context, kind, name string) error {
+	var out schema.DeletePreviousVersionsResponse
+	if err := c.do(ctx, http.MethodDelete, routePreviousVersion(kind, name), nil, &out); err != nil {
+		return err
+	}
+	if out.Error != "" {
+		return errors.New(out.Error)
+	}
+	return nil
+}
+
+func (c *Client) ReleaseBackendHold(ctx context.Context, name string) error {
+	return c.do(ctx, http.MethodPost, routeBackendReleaseHold(name), nil, nil)
 }
 
 func (c *Client) AdoptModel(ctx context.Context, name, galleryName, entry string) (*localaitools.ModelAdoptResult, error) {

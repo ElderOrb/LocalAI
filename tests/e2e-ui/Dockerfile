@@ -1,10 +1,10 @@
-ARG GO_VERSION=1.25.4
+ARG GO_VERSION=1.26.0
 ARG PLAYWRIGHT_VERSION=v1.58.2
 
 ###################################
 # Stage 1: Build React UI
 ###################################
-FROM node:25-slim AS react-ui-builder
+FROM node:26-slim AS react-ui-builder
 WORKDIR /app
 COPY core/http/react-ui/package*.json ./
 RUN npm install

@@ -53,6 +53,11 @@ type Config struct {
 	PromptCachePath string `env:"LOCALAI_PROMPT_CACHE_PATH" type:"path" help:"Directory of the disk prompt cache of this worker. Give a directory on a local disk. Default: <data-path>/prompt-cache" group:"server"`
 	DataPath        string `env:"LOCALAI_DATA_PATH" type:"path" help:"Data directory of this worker. The disk prompt cache goes under it, in prompt-cache. Default: none, and the cache uses <models path>/../data/prompt-cache when that is on a local disk" group:"server"`
 
+	// The stored logs of the backends of this worker.
+	BackendLogsPersist       bool `env:"LOCALAI_BACKEND_LOGS_PERSIST" default:"true" negatable:"" help:"Store the output of the backends of this worker under its data directory, so it survives a restart. Only the user of the worker can read the files. With --no-backend-logs-persist the logs stay in memory and what was stored is deleted" group:"server"`
+	BackendLogsMaxSizeMB     int  `name:"backend-logs-max-size-mb" env:"LOCALAI_BACKEND_LOGS_MAX_SIZE_MB" default:"100" help:"Most disk space of the stored backend logs of this worker, in MiB. The oldest go first" group:"server"`
+	BackendLogsRetentionDays int  `env:"LOCALAI_BACKEND_LOGS_RETENTION_DAYS" default:"7" help:"Days to keep the stored backend logs of this worker" group:"server"`
+
 	PreferDevelopmentBackends bool   `env:"LOCALAI_PREFER_DEV_BACKENDS,PREFER_DEV_BACKENDS" default:"false" help:"Prefer compatible installed development aliases and development downloads (worker-local; restart to apply)" group:"server"`
 	BackendsPath              string `env:"LOCALAI_BACKENDS_PATH,BACKENDS_PATH" type:"path" default:"${basepath}/backends" help:"Path containing backends" group:"server"`
 	BackendsSystemPath        string `env:"LOCALAI_BACKENDS_SYSTEM_PATH" type:"path" default:"${backendssystempath}" help:"Path containing system backends" group:"server"`
@@ -115,6 +120,7 @@ type Config struct {
 	ShutdownAbortWait       string   `env:"LOCALAI_SHUTDOWN_ABORT_WAIT" default:"30s" help:"On SIGTERM, how long the worker waits for the loads it aborts to end (their processes to exit and their installs to return) before it drains. The frontend releases a load that did not end after its stop window" group:"registration"`
 	ShutdownRequestWait     string   `env:"LOCALAI_SHUTDOWN_REQUEST_WAIT" default:"30s" help:"On SIGTERM, how long the worker waits for the requests in flight on its models before it deregisters. Loads in progress are aborted at once" group:"registration"`
 	ShutdownTimeout         string   `env:"LOCALAI_SHUTDOWN_TIMEOUT" default:"60s" help:"On SIGTERM, the bound of drain, wait for requests and deregistration together. Stopping the backends comes after it" group:"registration"`
+	ShutdownCacheFlushWait  string   `env:"LOCALAI_SHUTDOWN_CACHE_FLUSH_WAIT" default:"30s" help:"On SIGTERM, how long the worker uploads its last disk prompt cache entries to the central store after it stopped its backends. Only with the cluster copy of the prompt cache on" group:"registration"`
 	NodeLabels              string   `env:"LOCALAI_NODE_LABELS" help:"Comma-separated key=value labels for this node (e.g. tier=fast,gpu=a100)" group:"registration"`
 	// NodeWeight is the relative weight (priority) of this node for routing.
 	NodeWeight int `env:"LOCALAI_NODE_WEIGHT" default:"100" help:"Relative routing weight of this node (default 100, >= 1). A heavier node is preferred for new requests and carries proportionally more in-flight work; a strong prefix-cache hit still wins. Equal weights = no weighting." group:"registration"`
@@ -166,6 +172,10 @@ type Config struct {
 
 	// join is the P2P side of a worker that started with --join. Run sets it.
 	join *p2pJoin
+
+	// embedded is set by Serve: the worker runs inside a LocalAI server and
+	// shares its backends directory.
+	embedded bool
 
 	// dataToken is the bearer token between the frontends and this worker for the
 	// data plane (the gRPC calls to its backends and its file transfer server). Run

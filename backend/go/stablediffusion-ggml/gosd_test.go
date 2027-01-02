@@ -599,36 +599,15 @@ var _ = DescribeTable("detectVideoPartition",
 )
 
 var _ = Describe("MiniMax-H3 video conditioning", func() {
-	gather := func(opts *pb.GenerateVideoRequest, params map[string]string) videoReferences {
-		extra, err := parseVideoRequestParams(params)
-		Expect(err).ToNot(HaveOccurred())
-		refs, err := gatherVideoReferences(opts, extra)
-		Expect(err).ToNot(HaveOccurred())
-		return refs
-	}
-
-	It("maps ref_image and ref_video params and ignores unknown keys", func() {
-		extra, err := parseVideoRequestParams(map[string]string{"ref_image": " /tmp/a.png ", "ref_video": "/tmp/frames", "other": "1"})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(extra.refImage).To(Equal("/tmp/a.png"))
-		Expect(extra.refVideo).To(Equal("/tmp/frames"))
-	})
-
-	It("keeps the phase 1 spellings: params.ref_image and audio", func() {
-		refs := gather(&pb.GenerateVideoRequest{Audio: "a.wav"}, map[string]string{"ref_image": "a.png"})
-		Expect(refs.images).To(Equal([]string{"a.png"}))
-		Expect(refs.audios).To(Equal([]string{"a.wav"}))
-		Expect(refs.videos).To(BeEmpty())
-	})
-
-	It("appends the repeated proto fields after the legacy ones", func() {
-		refs := gather(&pb.GenerateVideoRequest{
+	It("puts the single audio field before the reference fields", func() {
+		refs, err := gatherVideoReferences(&pb.GenerateVideoRequest{
 			Audio:     "a.wav",
 			RefImages: []string{"b.png", "c.png"},
 			RefAudios: []string{"d.wav"},
 			RefVideos: []*pb.VideoReference{{FramesDir: "/f1", Fps: 12, Audio: "v.wav"}, {FramesDir: "/f2"}},
-		}, map[string]string{"ref_image": "a.png"})
-		Expect(refs.images).To(Equal([]string{"a.png", "b.png", "c.png"}))
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(refs.images).To(Equal([]string{"b.png", "c.png"}))
 		Expect(refs.audios).To(Equal([]string{"a.wav", "d.wav"}))
 		Expect(refs.videos).To(HaveLen(2))
 		Expect(refs.videos[0].GetFps()).To(Equal(int32(12)))
@@ -647,7 +626,7 @@ var _ = Describe("MiniMax-H3 video conditioning", func() {
 
 	DescribeTable("rejects references the hand-off cannot carry",
 		func(opts *pb.GenerateVideoRequest) {
-			_, err := gatherVideoReferences(opts, videoExtraParams{})
+			_, err := gatherVideoReferences(opts)
 			Expect(err).To(HaveOccurred())
 		},
 		Entry("empty image", &pb.GenerateVideoRequest{RefImages: []string{" "}}),
@@ -692,4 +671,95 @@ var _ = Describe("MiniMax-H3 video conditioning", func() {
 		Entry("start image and a reference video", &pb.GenerateVideoRequest{StartImage: "s.png"}, videoReferences{videos: []*pb.VideoReference{{FramesDir: "/f"}}}),
 		Entry("start image and reference audio", &pb.GenerateVideoRequest{StartImage: "s.png"}, videoReferences{audios: []string{"a.wav"}}),
 	)
+})
+
+var _ = Describe("Load auxiliary option path resolution", func() {
+	cStringValue := func(ptr uintptr) string {
+		if ptr == 0 {
+			return ""
+		}
+		// Reinterpret the address instead of converting the uintptr,
+		// which vet rejects.
+		base := *(*unsafe.Pointer)(unsafe.Pointer(&ptr))
+		var out []byte
+		for i := 0; ; i++ {
+			b := *(*byte)(unsafe.Add(base, i))
+			if b == 0 {
+				return string(out)
+			}
+			out = append(out, b)
+		}
+	}
+
+	captureLoadOptions := func(modelPath string, options []string) []string {
+		fake := &fakeSDLib{}
+		fake.install()
+		var got []string
+		LoadModel = func(_ string, _ string, opts []uintptr, _ int32, _ int) int {
+			for _, p := range opts {
+				got = append(got, cStringValue(p))
+			}
+			return 0
+		}
+		sd := &SDGGML{}
+		Expect(sd.Load(&pb.ModelOptions{
+			ModelPath: modelPath,
+			ModelFile: filepath.Join(modelPath, "stablediffusion/flux/flux1-dev.gguf"),
+			Options:   options,
+		})).To(Succeed())
+		return got
+	}
+
+	It("resolves relative auxiliary model paths against ModelPath", func() {
+		root := GinkgoT().TempDir()
+		got := captureLoadOptions(root, []string{
+			"sampler:euler",
+			"clip_l_path:stablediffusion/flux/clip_l.safetensors",
+			"t5xxl_path:stablediffusion/flux/t5xxl.safetensors",
+			"vae_path:stablediffusion/flux/ae.safetensors",
+		})
+		Expect(got).To(Equal([]string{
+			"sampler:euler",
+			"clip_l_path:" + filepath.Join(root, "stablediffusion/flux/clip_l.safetensors"),
+			"t5xxl_path:" + filepath.Join(root, "stablediffusion/flux/t5xxl.safetensors"),
+			"vae_path:" + filepath.Join(root, "stablediffusion/flux/ae.safetensors"),
+		}))
+	})
+
+	It("preserves absolute auxiliary paths already inside ModelPath without double-prefixing or dropping", func() {
+		root := GinkgoT().TempDir()
+		clip := filepath.Join(root, "stablediffusion/flux/clip_l.safetensors")
+		t5 := filepath.Join(root, "stablediffusion/flux/t5xxl.safetensors")
+		vae := filepath.Join(root, "stablediffusion/flux/ae.safetensors")
+
+		got := captureLoadOptions(root, []string{
+			"sampler:euler",
+			"clip_l_path:" + clip,
+			"t5xxl_path:" + t5,
+			"vae_path:" + vae,
+		})
+		Expect(got).To(Equal([]string{
+			"sampler:euler",
+			"clip_l_path:" + clip,
+			"t5xxl_path:" + t5,
+			"vae_path:" + vae,
+		}))
+	})
+
+	It("rejects traversal and absolute paths outside ModelPath", func() {
+		root := GinkgoT().TempDir()
+		outside := GinkgoT().TempDir()
+		got := captureLoadOptions(root, []string{
+			"sampler:euler",
+			"clip_l_path:../../etc/passwd",
+			"t5xxl_path:" + filepath.Join(outside, "t5xxl.safetensors"),
+			"vae_path:" + filepath.Join(root, "..", "escape.safetensors"),
+		})
+		Expect(got).To(Equal([]string{"sampler:euler"}))
+	})
+
+	It("rejects absolute auxiliary paths when ModelPath is empty", func() {
+		_, ok := resolveOptionPath("/models/stablediffusion/flux/clip_l.safetensors", "")
+		Expect(ok).To(BeFalse())
+	})
 })

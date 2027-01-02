@@ -234,19 +234,12 @@
       "staging": "Modell wird vorbereitet",
       "removing": "{{kind}} wird entfernt",
       "failedRemoval": "{{kind}} konnte nicht entfernt werden",
-      "failedStaging": "Modell konnte nicht vorbereitet werden"
-    },
-    "filter": {
-      "addons": "Add-ons",
-      "all": "Alle",
-      "models": "Modelle",
-      "backends": "Backends",
-      "cluster": "Cluster"
+      "failedStaging": "Modell konnte nicht vorbereitet werden",
+      "paused": "Pausiert",
+      "rollingBack": "{{kind}} wird zurückgesetzt",
+      "failedRollback": "{{kind}} konnte nicht zurückgesetzt werden"
     },
     "upgradeVersions": "{{from}} auf {{to}}",
-    "rowUpgraded": "Aktualisiert in {{duration}}",
-    "rowUpgradedPlain": "Aktualisiert",
-    "viewInAddons": "In Add-ons anzeigen",
     "upgradeWaiting": "Wartet auf den Start des Add-on-Dienstes. Nächste Prüfung in {{seconds}} s.",
     "addonStage": {
       "submitting": "Aktualisierung wird übermittelt",
@@ -300,44 +293,21 @@
     "reviewLabel": "{{name}} prüfen",
     "fileOf": "Datei {{index}} von {{count}}: {{name}}",
     "file": "Datei: {{name}}",
-    "title": "Aktivität",
-    "filterLabel": "Vorgänge filtern",
     "hideNodes": "Knotendetails ausblenden",
     "showNodes": "{{count}} Knoten anzeigen",
     "waitingForInstaller": "Warten auf den Installer",
     "timeLeft": "{{value}} übrig",
     "pause": "Pausieren",
     "pauseLabel": "{{name}} pausieren und geladene Daten behalten",
+    "resume": "Fortsetzen",
+    "resumeLabel": "{{name}} fortsetzen",
+    "resumeFailed": "Fortsetzen nicht möglich: {{message}}",
     "dismiss": "Ausblenden",
     "nodeCount": "{{count}} Knoten",
-    "clearHistory": "Verlauf löschen",
-    "inProgress": "In Bearbeitung",
-    "needsAttention": "Erfordert Aufmerksamkeit",
-    "record": "Aufzeichnung",
-    "historyNote": "Behält die letzten 50 Vorgänge. Der Verlauf befindet sich im Speicher und wird bei einem LocalAI-Neustart zurückgesetzt.",
-    "emptyTitle": "Seit dem Start keine Vorgänge",
-    "emptyBody": "Hier sehen Sie laufende und abgeschlossene Modell- und Backend-Installationen. Der Verlauf wird im Arbeitsspeicher gespeichert und beim Neustart von LocalAI zurückgesetzt.",
     "browseModels": "Modelle durchsuchen",
-    "viewInModels": "In Modellen anzeigen",
-    "viewInBackends": "In Backends anzeigen",
     "startAgain": "Erneut starten",
-    "startAgainTitle": "Startet die Installation erneut. Ein pausierter Download setzt an der Stelle fort, an der er unterbrochen wurde; ein abgebrochener beginnt von vorn.",
-    "startAgainNode": "Die Installation auf einem Knoten lässt sich hier nicht erneut starten",
-    "startedAgain": "{{name}} erneut gestartet",
-    "rowInstalled": "in {{duration}} installiert",
-    "rowFailed": "fehlgeschlagen: {{error}}",
-    "rowCancelled": "abgebrochen",
-    "rowRemoved": "entfernt",
-    "rowInstalledPlain": "installiert",
-    "summaryRunning_one": "{{count}} Vorgang läuft.",
-    "summaryRunning_other": "{{count}} Vorgänge laufen.",
-    "summaryFailed_one": "{{count}} Vorgang erfordert Ihre Aufmerksamkeit.",
-    "summaryFailed_other": "{{count}} Vorgänge erfordern Ihre Aufmerksamkeit.",
-    "summaryQuiet_one": "Kein Vorgang läuft. {{count}} Vorgang seit dem Start.",
-    "summaryQuiet_other": "Kein Vorgang läuft. {{count}} Vorgänge seit dem Start.",
-    "summaryIdle": "Keine Vorgänge laufen.",
-    "emptyFiltered": "Keine Vorgänge entsprechen diesem Filter.",
-    "showAll": "Alle anzeigen"
+    "startAgainTitle": "Startet die Installation erneut.",
+    "startedAgain": "{{name}} erneut gestartet"
   },
   "overview": {
     "title": "Übersicht",
@@ -357,7 +327,6 @@
     "ofTotal": "von {{total}}",
     "loaded": "Geladen",
     "inFlight": "In Bearbeitung",
-    "memory": "Speicher",
     "disk": "Datenträger",
     "diskFree": "{{free}} frei von {{total}}",
     "traffic": "Traffic, {{hours}} Std.",
@@ -366,26 +335,48 @@
     "failed": "Fehlgeschlagen",
     "p95": "P95",
     "barsLabel": "Anfragen der letzten {{hours}} Stunden",
-    "access": "Zugriff",
-    "users": "Benutzer",
-    "waiting": "Wartend",
-    "admins": "Admins",
-    "openUsers": "Benutzer öffnen",
     "needsUnknown": "Es lässt sich nicht sagen, was dich braucht.",
     "needsUnread": "Nicht lesbar: {{sources}}. {{message}}. Es kann Probleme geben, die hier nicht aufgeführt sind.",
     "workersFailed": "Worker konnten nicht geladen werden.",
     "machineFailed": "Dieser Rechner konnte nicht geladen werden.",
     "trafficFailed": "Der Traffic konnte nicht geladen werden.",
-    "usersFailed": "Benutzer konnten nicht geladen werden.",
     "sources": {
       "nodes": "Worker",
       "operations": "Vorgänge",
       "updates": "Updates",
       "users": "Registrierungen",
-      "loads": "Modell-Ladevorgänge"
+      "loads": "Modell-Ladevorgänge",
+      "runs": "Update-Läufe",
+      "crashes": "Backend-Prozesse"
     },
     "openLog": "Log öffnen",
-    "dismissFailed": "Konnte nicht verworfen werden: {{message}}"
+    "dismissFailed": "Konnte nicht verworfen werden: {{message}}",
+    "running_one": "{{count}} Änderung läuft.",
+    "running_other": "{{count}} Änderungen laufen.",
+    "happening": "Gerade aktiv",
+    "seeRunning": "Laufende ansehen",
+    "nothingRunning": "Es läuft nichts.",
+    "canStart_one": "{{count}} Update kann starten.",
+    "canStart_other": "{{count}} Updates können starten.",
+    "automatic": "Automatisch installiert: {{names}}.",
+    "waitForYou": "Warten auf Ihren Start: {{names}}.",
+    "seeUpdates": "Updates ansehen",
+    "models": "Modelle",
+    "openModels": "Modelle öffnen",
+    "installed": "Installiert",
+    "modelsFailed": "Modelle konnten nicht geladen werden.",
+    "onWorkers_one": "{{count}} Worker",
+    "onWorkers_other": "{{count}} Worker",
+    "onMachines_one": "auf {{count}} Maschine",
+    "onMachines_other": "auf {{count}} Maschinen",
+    "more": "{{count}} weitere",
+    "gpu": "GPU",
+    "ram": "RAM",
+    "down": "offline",
+    "recent": "Letzte Änderungen",
+    "allChanges": "Alle Änderungen",
+    "recentFailed": "Nicht alle letzten Änderungen konnten gelesen werden.",
+    "recentNone": "Noch hat sich nichts geändert."
   },
   "status": {
     "ledger": "Status dieser Installation",
@@ -427,7 +418,15 @@
     "loadFailed": "{{name}} ist nicht gestartet",
     "loadFailedOn": "{{name}} ist auf {{worker}} nicht gestartet",
     "loadFailing_one": "{{name}} hat Fehler auf {{failed}} von {{count}} Worker",
-    "loadFailing_other": "{{name}} hat Fehler auf {{failed}} von {{count}} Workern"
+    "loadFailing_other": "{{name}} hat Fehler auf {{failed}} von {{count}} Workern",
+    "updateHeld": "{{name}} {{version}} verlangt neue Zugriffe",
+    "updateHeldBody": "Das Update wartet auf Ihre Antwort.",
+    "runAttention_one": "{{count}} Update wurde nicht abgeschlossen",
+    "runAttention_other": "{{count}} Updates wurden nicht abgeschlossen",
+    "crashed": "{{name}} ist abgestürzt",
+    "crashedOn": "{{name}} ist auf {{worker}} abgestürzt",
+    "crashedRepeated_one": "{{name}} ist in der letzten Stunde {{count}}-mal abgestürzt",
+    "crashedRepeated_other": "{{name}} ist in der letzten Stunde {{count}}-mal abgestürzt"
   },
   "running": {
     "none": "Es läuft nichts.",
@@ -475,9 +474,7 @@
     "dataTable": "Datentabelle",
     "time": "Zeit",
     "inUse": "In Verwendung",
-    "capacityColumn": "Kapazität",
-    "scopeHost": "Seit Sie diese Seite geöffnet haben. LocalAI speichert keinen Speicherverlauf.",
-    "waitingHost": "Das Diagramm beginnt mit dem zweiten Messwert, etwa 5 Sekunden nach dem Öffnen dieser Seite. Es zeigt nur Messwerte, die während des offenen Seitenaufrufs erfasst wurden."
+    "capacityColumn": "Kapazität"
   },
   "unload": {
     "title": "{{name}} stoppen?",
@@ -493,8 +490,6 @@
   "machine": {
     "title": "Dieser Rechner",
     "subtitle": "Modelle, geladen auf dieser LocalAI-Instanz, und die Host-Kapazität, auf die sie zugreifen.",
-    "scaleOut": "Eine Maschine hinzufügen",
-    "hideScaleOut": "Einrichtung ausblenden",
     "hostOverview": "Host-Übersicht",
     "gpuMemory": "GPU-Speicher",
     "gpuMemoryUsed": "GPU-Speicher, {{used}} von {{total}} belegt",
@@ -550,7 +545,10 @@
     "cpuNone": "CPU nicht gemeldet",
     "viewLogs": "Logs anzeigen",
     "stopModel": "Modell stoppen…",
-    "stopping": "Wird gestoppt…"
+    "stopping": "Wird gestoppt…",
+    "poolUnavailable": "Worker sind nicht verfügbar: {{reason}}",
+    "controllerTitle": "Dieser Controller",
+    "controllerSubtitle": "Der Server, der die Worker einteilt. Er ist kein Worker; dies sind seine eigenen Messwerte."
   },
   "logs": {
     "title": "Logs",
@@ -558,7 +556,7 @@
     "supportingCluster": "Was jedes Modell auf jedem Worker ausgibt und warum ein Modell nicht gestartet ist.",
     "listFailed": "Die Logs konnten nicht geladen werden.",
     "noProcessesTitle": "Noch kein Modell hat etwas ausgegeben",
-    "noProcessesBody": "Ein Log beginnt, wenn ein Modell geladen wird. Der Server behält es, bis er stoppt.",
+    "noProcessesBody": "Ein Log beginnt, wenn ein Modell geladen wird.",
     "noProcessesLink": "Installierte Modelle öffnen",
     "find": "Modell suchen",
     "findNone": "Kein Log hat diesen Namen.",
@@ -566,14 +564,16 @@
     "group": {
       "failed": "Nicht gestartet",
       "loaded": "Geladen",
-      "stopped": "Nicht geladen, Ausgabe behalten"
+      "stopped": "Nicht geladen, Ausgabe behalten",
+      "crashed": "Abgestürzt"
     },
     "state": {
       "failed": "Nicht gestartet",
       "loaded": "Geladen",
       "stopped": "Gestoppt",
       "idle": "Nicht geladen",
-      "offline": "Antwortet nicht"
+      "offline": "Antwortet nicht",
+      "crashed": "Abgestürzt"
     },
     "thisServer": "Dieser Server",
     "workers_one": "{{count}} Worker",
@@ -593,7 +593,7 @@
     "offlineTitle_other": "{{workers}} antworten nicht",
     "offlineBody": "Ein Worker behält sein eigenes Log. Sie können es lesen, wenn der Worker wieder da ist.",
     "noneTitle": "Keine Ausgabe von diesem Modell",
-    "noneBody": "{{model}} hat seit dem Start des Servers nichts ausgegeben.",
+    "noneBody": "Der Server hat keine Ausgabe von {{model}}.",
     "failure": {
       "label": "Warum es nicht gestartet ist",
       "title": "{{model}} ist nicht gestartet ({{time}})",
@@ -608,7 +608,8 @@
       "worker": "Worker öffnen",
       "machine": "Diese Maschine öffnen",
       "reported": "Gemeldeter Fehler: {{message}}",
-      "noReason": "Der Server kennt keinen Grund dafür."
+      "noReason": "Der Server kennt keinen Grund dafür.",
+      "process": "Backend-Prozess: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Anscheinend passt das Modell nicht in den GPU-Speicher. Entladen Sie ein anderes Modell oder nutzen Sie eine kleinere Variante oder einen kürzeren Kontext.",
@@ -687,6 +688,58 @@
     "clearing": "Protokoll wird gelöscht",
     "clearNow": "Jetzt löschen",
     "cleared": "Protokoll gelöscht",
-    "clearFailed": "Löschen fehlgeschlagen: {{message}}"
+    "clearFailed": "Löschen fehlgeschlagen: {{message}}",
+    "offlineReport": "Der Worker hat seine Prozesse zuletzt um {{time}} gemeldet.",
+    "lastKnown": "Nicht live: Dies sind die letzten Zeilen, die dieser Server von {{worker}} gelesen hat, um {{time}}. Spätere Ausgaben des Modells fehlen hier.",
+    "unread": "Dieses Log konnte nicht gelesen werden.",
+    "storage": {
+      "kept_one": "Logs bleiben {{count}} Tag auf der Festplatte dieses Servers, höchstens {{size}} MiB.",
+      "kept_other": "Logs bleiben {{count}} Tage auf der Festplatte dieses Servers, höchstens {{size}} MiB.",
+      "memory": "Logs liegen nur im Arbeitsspeicher. Ein Neustart des Servers löscht sie.",
+      "workers": "Jeder Worker behält die Logs seiner Modelle. Seine eigenen Optionen legen fest, wie lange.",
+      "error": "Die Logs konnten nicht gespeichert werden: {{message}}. Ein Neustart des Servers kann sie löschen."
+    },
+    "crash": {
+      "label": "Wie es abgestürzt ist",
+      "title": "{{model}} ist abgestürzt ({{time}})",
+      "titleOn": "{{model}} ist auf {{worker}} abgestürzt ({{time}})",
+      "crashedCode": "Der Backend-Prozess endete mit Exit-Code {{code}}. LocalAI hat ihn nicht gestoppt.",
+      "crashedSignalName": "{{signal}} hat den Backend-Prozess beendet. LocalAI hat dieses Signal nicht gesendet.",
+      "crashedSignal": "Ein Signal hat den Backend-Prozess beendet. LocalAI hat es nicht gesendet.",
+      "crashed": "Der Backend-Prozess endete mit einem Fehler. LocalAI hat ihn nicht gestoppt.",
+      "lastError": "Der letzte Fehler, den er ausgegeben hat:",
+      "load": "Erneut laden"
+    },
+    "run": {
+      "pick": "Prozess",
+      "all": "Alle letzten Zeilen",
+      "noLines": "Von diesem Prozess sind keine Zeilen gespeichert.",
+      "earlier": "Früherer Lauf",
+      "started": "Prozess gestartet",
+      "running": "Läuft",
+      "crashed": "Abgestürzt",
+      "crashedCode": "Abgestürzt, Exit-Code {{code}}",
+      "crashedSignalName": "Abgestürzt, {{signal}}",
+      "crashedSignal": "Abgestürzt, durch ein Signal beendet",
+      "exited": "Von selbst beendet, Exit-Code 0",
+      "exitedSignal": "Von außerhalb von LocalAI zum Beenden aufgefordert, {{signal}}",
+      "unknown": "Wie er endete, ist nicht bekannt",
+      "lastReport": "Er lief bei der letzten Meldung des Workers. Was danach war, ist nicht bekannt.",
+      "stopped": {
+        "unload": "Gestoppt: Das Modell wurde entladen",
+        "idle": "Gestoppt: Das Modell war untätig",
+        "busy": "Gestoppt: Das Modell war zu lange beschäftigt",
+        "memory": "Gestoppt, um Speicher freizugeben",
+        "limit": "Gestoppt: Zu viele Modelle waren geladen",
+        "group": "Gestoppt für ein anderes Modell seiner Gruppe",
+        "evicted": "Gestoppt, um Platz auf dem Worker zu schaffen",
+        "failed_load": "Gestoppt: Das Laden ist fehlgeschlagen",
+        "replaced": "Gestoppt: Ein neuer Prozess hat ihn ersetzt",
+        "backend_change": "Gestoppt, um das Backend zu ändern",
+        "worker_serves": "Gestoppt: Ein Worker führt das Modell aus",
+        "shutdown": "Gestoppt: LocalAI wurde beendet",
+        "other": "Von LocalAI gestoppt"
+      }
+    }
   }
 }

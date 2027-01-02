@@ -197,7 +197,7 @@ What applies to a copy that the frontend runs:
 - A change of the model configuration stops the copy, so that the next request loads it with the new configuration. Each frontend stops its own copy.
 - Its output is on `GET /api/backend-logs` and `GET /api/backend-logs/:modelId` of that frontend. The logs of a worker stay on `/api/nodes/:id/backend-logs`.
 - How its last load ended is on `GET /api/load-outcomes`, next to the loads on the workers (see [Outcomes of model loads](#outcomes-of-model-loads)).
-- The **Workers** page shows a line "This machine" above the workers, with the number of models that the frontend runs now. The frontend is not a node: it has no row, and you cannot drain, label or remove it.
+- The frontend is not a node: it has no row on the **Workers** page, and you cannot drain, label or remove it. **This controller** on that page opens its memory, disk and CPU readings, and the models that it runs now.
 
 Limits to know:
 
@@ -342,6 +342,25 @@ A record without `node_id` is a load that the server itself ran. A single server
 
 The records are shared state in memory: the frontend that ran the load sends the record to the other frontends over the broadcast bus, and nothing is stored in the database. Two effects follow. A frontend that starts later lists only the loads that end after its start, so two frontends can differ until each model loads again. When the last frontend stops, the records are gone.
 
+### Processes and logs of the workers
+
+A worker keeps its own logs, on its own disk. It also reports the records of its backend processes, without any log text: when each one started, whether it runs, and [how it ended]({{% relref "/models/backends#how-a-process-ended" %}}). The report goes with the heartbeat after a change, and every 10 minutes. The frontends store the last report of each worker in the database, at most 100 processes, so every frontend shows the same, also when the worker is gone. `GET /api/backend-runs` (administrators only) lists them with the processes that this frontend itself started, and `POST /api/backend-runs/dismiss` with `node_id` and `id` hides a crash from **Needs you** for every administrator.
+
+What you see of a worker that does not answer:
+
+- The processes of its last report, with the time of the report. A process that ran then is shown as not known, because nobody sees what happens to it now.
+- The end of a log, but only when somebody opened that log on the same frontend before: `GET /api/nodes/{id}/backend-logs/{model}/last-known`. The viewer marks these lines as not live and gives the time of the last read. They are at most 500 lines for each log, 50 logs in total, for 24 hours, in the memory of that frontend. A frontend never copies a log that nobody opened, so most logs are readable again only when the worker is back.
+
+When you shut down a worker, it stops its backends after it left the cluster. The frontends learn how they ended when the worker is back.
+
+With workers of an earlier version:
+
+- They report no processes, so their logs have no rows for starts and ends, and their crashes are not listed.
+- They do not store their logs.
+- An earlier frontend gives no reason for a stop, so the worker records it as an unload.
+
+During a [zero-retention request]({{% relref "/features/chats-and-agents/incognito" %}}) the frontend asks the worker not to record the output of the backend. If the worker cannot be asked, the frontend logs a warning and the request goes on.
+
 ### Requests for a model that is still loading
 
 A cold load in distributed mode is a long-running background job: install the backend, stage multi-GB model files to the worker, then load the checkpoint. Staging a 35.7 GB GGUF onto a fresh worker takes roughly twenty minutes on a fast LAN, far longer than any HTTP request can be held open.
@@ -442,7 +461,9 @@ Upgrade the frontends first. The first frontend of this version that starts move
 
 **Backend upgrades need workers that serve `backend.upgrade`.** A frontend never falls back to a forced `backend.install` for a worker that does not serve the upgrade subject. Such a worker fails the upgrade with an error that says the worker is too old. The node stays healthy, and a queued upgrade for it waits, without counting a failed attempt, and is tried again every 15 minutes. This is a hard break for old workers: upgrade the workers with the frontend.
 
-**A worker keeps its backend build until the new one starts.** On `backend.upgrade` the worker stops the processes of the backend, installs the new build, and starts it once under a process of its own, with the same readiness check (30 seconds) as a model load. Only when it answers does the worker delete the previous build. When it does not, the worker puts the previous build back and registers it. In both cases it then starts the processes it stopped again, on the build that is in place, with no model loaded (the next load uses them). None of this talks to NATS, so it works the same on a worker that holds only a tunnel.
+**A worker keeps its backend build until the new one starts.** On `backend.upgrade` the worker stops the processes of the backend, installs the new build, and starts it once under a process of its own, with the same readiness check (30 seconds) as a model load. When it answers, the worker keeps the previous build for a roll back (or deletes it, when `keep_previous_versions` is off on the frontend). When it does not, the worker puts the previous build back and registers it. In both cases it then starts the processes it stopped again, on the build that is in place, with no model loaded (the next load uses them). None of this talks to NATS, so it works the same on a worker that holds only a tunnel.
+
+**Rolling a backend back.** Each worker keeps the previous build on its own disk, one for each backend. A roll back from the [history of the Changes page]({{% relref "/administration/activity#roll-back" %}}) puts it back on every worker that keeps one, over the control verb `backend.previous`, with the same start check. The dialog and the job name each node that stays as it is: one whose worker is older and does not know the verb, one that keeps no previous build (for example because it installed the backend later), and one that does not answer. Nothing is queued for a node that is away: it keeps its version, and the update list shows that the nodes differ. Queued upgrades of the backend that still wait for a node are dropped, because they would undo the roll back. When no node that keeps the build answers, no roll back is offered. Older workers and newer frontends work together: such a worker keeps no build, and nothing else changes. Deleting a kept version deletes it on the workers that answer.
 
 The answer of the worker says what happened, on every route (NATS, and the tunnel over a websocket or P2P): `code` (the `error_key` of the step that failed), `rolled_back`, `verified` (the new build answered), `cause` (the last output of a build that did not start, at most 512 bytes), and `restarted_process_keys`. The frontend keeps the outcome of each node: in the job status, each entry of `nodes` has a `status` (`success`, `error`, `rolled_back`, `unconfirmed` or `queued`) and an `error_key`. The job has `rolled_back: true` when every node that failed rolled back. A rolled back upgrade is not retried by the reconciler, because the same build would fail the same way.
 
@@ -458,7 +479,7 @@ This matters only if your NATS server sets `max_payload` above 8 MiB. The defaul
 
 ### NATS JWT authentication (recommended for production)
 
-By default, NATS connections are anonymous: any client that can reach port `4222` may publish control-plane subjects such as `nodes.<id>.backend.install`. Enable JWT auth to scope workers to their own node subjects and give the frontend a dedicated service credential.
+By default, NATS connections are anonymous: any client that can reach port `4222` may publish control-plane subjects such as `nodes.<id>.backend.install`. It can also read the messages to every worker, which with the [cluster copy of the prompt cache]({{%relref "/models/disk-prompt-cache" %}}) on S3 include download URLs of cached prompts. Enable JWT auth to scope workers to their own node subjects and give the frontend a dedicated service credential.
 
 | Flag | Env Var | Description |
 |------|---------|-------------|
@@ -512,6 +533,8 @@ For multi-host deployments where workers don't share a filesystem, S3-compatible
 | `--storage-access-key` | `LOCALAI_STORAGE_ACCESS_KEY` | *(empty)* | S3 access key |
 | `--storage-secret-key` | `LOCALAI_STORAGE_SECRET_KEY` | *(empty)* | S3 secret key |
 | `--storage-accept-blob-backend` | `LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND` | *(empty)* | Accept a planned switch of the Files blob backend to `filesystem` or `objectstore`. Set it for one start only. See [Shared filesystem for Files]({{% relref "/administration/chats-deployment#shared-filesystem-for-files" %}}) |
+
+The workers have the credentials of this bucket. The [cluster copy of the prompt cache]({{%relref "/models/disk-prompt-cache#s3-bucket-for-the-prompt-cache" %}}) uses it too, so a compromised worker can read the cached prompts of every user there. To isolate them, give the cluster copy a bucket with credentials of its own (`LOCALAI_PROMPT_CACHE_STORAGE_*`, on the frontends only).
 
 When S3 is not configured, model files are transferred directly from the frontend to workers via **HTTP** - no shared filesystem needed. Each worker runs a small HTTP file transfer server alongside the gRPC backend process. This is the default and works out of the box.
 
@@ -606,8 +629,8 @@ several workers, a roll-up of how far the fan-out has got, `Node 3 of 5`.
 Per-file byte counts are not on the tab; they are in the per-node detail
 below.
 
-The per-node detail is on the **Admin → Activity** page
-([Activity]({{% relref "/administration/activity" %}})). When an install targets
+The per-node detail is on the **Running** tab of **Admin → Changes**
+([Changes]({{% relref "/administration/activity" %}})). When an install targets
 more than one worker, an **N nodes** tag appears on the operation card, with
 one row per worker showing:
 
@@ -650,7 +673,10 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--grpc-max-port` | `LOCALAI_GRPC_MAX_PORT` | `65535` | Highest port the worker may assign to a backend gRPC process. Each backend gets its own port, allocated upward from the base port, so the width of `[base port, this]` caps how many backends this worker can run at once (see [Backend gRPC port range](#backend-grpc-port-range)) |
 | `--prompt-cache-disk` | `LOCALAI_PROMPT_CACHE_DISK` | `true` | Keep the prompt cache of long llama.cpp prompts on the local disk of this worker, under the root that `--prompt-cache-path` or `--data-path` gives. `false` turns it off on this worker only. The other settings (time to live, cap, quota, marks) and the clears come from the frontends over the control channel; the worker runs the defaults until it gets them. See [Disk Prompt Cache]({{%relref "/models/disk-prompt-cache#distributed-mode" %}}) |
 | `--prompt-cache-path` | `LOCALAI_PROMPT_CACHE_PATH` | *(empty)* | Directory of the disk prompt cache of this worker. It must be on a local disk. On a network disk, or when it is not writable, the cache is off on this worker. See [Worker setup]({{%relref "/models/disk-prompt-cache#worker-setup" %}}) |
-| `--data-path` | `LOCALAI_DATA_PATH` | *(empty)* | Data directory of this worker. The disk prompt cache goes under it, in `prompt-cache`. Empty: the cache uses `<models path>/../data/prompt-cache` when that is on a local disk, else it is off. In a container, mount a local volume here |
+| `--data-path` | `LOCALAI_DATA_PATH` | *(empty)* | Data directory of this worker. The stored backend logs go under it, in `worker-backend-logs`, and the disk prompt cache in `prompt-cache`. Empty: the cache uses `<models path>/../data/prompt-cache` when that is on a local disk, else it is off. In a container, mount a local volume here |
+| `--backend-logs-persist` | `LOCALAI_BACKEND_LOGS_PERSIST` | `true` | Store the output of the backends of this worker, so that it [survives a restart]({{% relref "/models/backends#where-the-logs-are-kept" %}}). `--no-backend-logs-persist` keeps it in memory only and deletes what was stored |
+| `--backend-logs-max-size-mb` | `LOCALAI_BACKEND_LOGS_MAX_SIZE_MB` | `100` | Most disk space of the stored backend logs of this worker, in MiB |
+| `--backend-logs-retention-days` | `LOCALAI_BACKEND_LOGS_RETENTION_DAYS` | `7` | Days to keep the stored backend logs of this worker |
 | `--advertise-addr` | `LOCALAI_ADVERTISE_ADDR` | *(auto)* | Address the frontend uses to reach this node (see below) |
 | `--http-addr` | `LOCALAI_HTTP_ADDR` | gRPC port - 1 | HTTP file transfer server bind address |
 | `--advertise-http-addr` | `LOCALAI_ADVERTISE_HTTP_ADDR` | *(auto)* | HTTP address the frontend uses for file transfer |
@@ -684,6 +710,7 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--shutdown-abort-wait` | `LOCALAI_SHUTDOWN_ABORT_WAIT` | `30s` | On `SIGTERM`, how long the worker waits for the loads it aborts to end (their processes exit and their downloads stop) before it drains. A load that did not end in this time is released by the frontend after its stop window. See [Worker shutdown](#worker-shutdown) |
 | `--shutdown-request-wait` | `LOCALAI_SHUTDOWN_REQUEST_WAIT` | `30s` | On `SIGTERM`, how long the worker waits for the requests in flight on its models before it deregisters. See [Worker shutdown](#worker-shutdown) |
 | `--shutdown-timeout` | `LOCALAI_SHUTDOWN_TIMEOUT` | `60s` | On `SIGTERM`, the bound of the drain, the wait for requests and the deregistration together. Stopping the backends comes after it |
+| `--shutdown-cache-flush-wait` | `LOCALAI_SHUTDOWN_CACHE_FLUSH_WAIT` | `30s` | On `SIGTERM`, how long the worker uploads prompt cache entries to the central store after it stopped its backends. Only with the [cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) on |
 | `--routes` | `LOCALAI_WORKER_ROUTES` | *(derived)* | Routes this worker holds, comma separated: `nats`, `tunnel`, or both. When empty: `nats` when `--nats-url` is set (never with `--join`), and always `tunnel`. See [Workers and routes](#workers-and-routes) |
 | `--nats-url` | `LOCALAI_NATS_URL` | *(empty)* | NATS server URL. With it the worker holds the NATS route. With `--routes nats` and no URL, the worker uses the NATS address that the frontend hands over |
 | `--nats-jwt` | `LOCALAI_NATS_JWT` | *(empty)* | Optional override for the `nats_jwt` returned at registration |
@@ -805,6 +832,8 @@ returns. See
 Workers reserve local capacity before accepting per-request audio, image, and other ephemeral inputs. The limit covers both direct HTTP staging and the worker's S3 download cache. A request is rejected before inference when accepting its input would exceed the byte limit or the configured free-space headroom. One request-scoped cleanup operation releases all exact input keys and their reservations after inference, while a one-hour recovery sweep removes abandoned files after crashes. The sweep runs at startup and every 15 minutes, preserves active requests, and considers the newest file in each request directory.
 
 Set both capacity variables to positive byte counts when a worker needs fixed limits. Leaving either value at zero selects its filesystem-based default. These settings apply only below the two `ephemeral` roots; model, data, and configuration files are excluded.
+
+The frontend sends an input file to a worker only from the directories where it keeps request inputs: its temporary directory, the generated content directory, the models directory and the clips of saved voice profiles. A file elsewhere is refused with an `InvalidArgument` error. A voice path in a model configuration, or one that an administrator sends as `voice`, can be in any directory.
 
 ### Worker Health Probes
 
@@ -1277,13 +1306,13 @@ When the SmartRouter needs to free capacity, it can unload models with zero in-f
 
 ### Managing nodes in the WebUI
 
-With distributed mode on, the **Cluster** group of the Administration sidebar holds the cluster: **Workers**, **Placement** (with a **Rules** view and a **Failover** view) and **Sharing**. A single-node install shows **This machine** instead and never draws the cluster pages. With P2P on, a single-node install also has **Cluster**, with **Sharing** alone.
+With distributed mode on, the **Cluster** group of the Administration sidebar holds the cluster: **Workers**, **Placement** (with a **Rules** view and a **Failover** view), **Backends**, **Logs** and **Sharing**. On a single-node install the group is named **Server**: it has **This machine** in place of the workers and never draws the cluster pages.
 
 **Nodes** lists every worker in a sortable table: name, role, state in words, GPU or system memory, loaded models, last heartbeat and version. Switch between comfortable and compact rows, between **List**, **Map** and **Running models**, and filter to **Needs attention** (waiting for approval, not answering, or low GPU memory, system memory or models disk). The **Map** draws this instance, the message bus and database, and each worker; a dashed line is a worker that gets no traffic. It is not drawn on a phone. When a backend has a newer version, an **Update** button on the page asks first, then sends the update to the nodes that differ from the rest of the cluster, or to the nodes you selected.
 
 A worker stops the running processes of a backend before it installs the new version, so every update that touches a node shows a confirmation. It lists each node, the versions, and the models that stop on it. The model list comes from the backend each model was loaded with, as the registry recorded it. It can be empty or name another backend, so an empty list for a node reads "No loaded model recorded", not "none stop". A model starts again when a request needs it. The nodes update one after another, and the dialog shows each result when it ends. A node is updated only when its operation ended without an error and a new check shows the node on the new version. A node that fails does not stop the others, and **Retry** runs only the failed ones. **Stop after this node** keeps the nodes that have not started from starting.
 
-The same confirmation opens from the **Nodes** action of a backend on the **Updates** tab (`/app/updates/backend/<name>`). That page lists every node that has the backend, with its version, the models that use it and its state. A node that differs from the rest of the cluster is shown as "Differs from the cluster", not as behind, because it can be newer. The page is for administrators and is only offered when more than one node has the backend.
+The same confirmation opens from the **Nodes** action of a backend on the **Changes** page (`/app/updates/backend/<name>`). That page lists every node that has the backend, with its version, the models that use it and its state. A node that differs from the rest of the cluster is shown as "Differs from the cluster", not as behind, because it can be newer. The page is for administrators and is only offered when more than one node has the backend.
 
 The **Running models** view groups replicas by model. Its **View logs…** action opens logs directly when there is one placement. When a model has several, it opens the row so you can choose the logs of one replica.
 
@@ -1514,6 +1543,7 @@ Some settings stay with each frontend, in its own `runtime_settings.json`, becau
 | `artifact_download_concurrency`, `max_concurrent_backend_operations`, `max_concurrent_model_operations` | They limit the work of this process. |
 | `prefer_development_backends` | The backend resolver reads it once, when the process starts. |
 | `debug`, `enable_backend_logging` | The logs of this process. |
+| `backend_logs_persist`, `backend_logs_max_size_mb`, `backend_logs_retention_days` | The logs of the backends that this process starts, on the disk of its host. A worker has the flags of the same names. |
 | `enable_tracing`, `tracing_max_items`, `tracing_max_body_bytes` | Each frontend keeps its own trace buffer in memory. |
 | `vram_persistent_cache`, `collections_db_path` | Files on the disk of the host. |
 | `mitm_listen` | A listener on the host. |
@@ -1547,6 +1577,7 @@ The [disk prompt cache]({{%relref "/models/disk-prompt-cache#distributed-mode" %
 | Settings (`prompt_cache_disk*`) | The cluster. They are memory settings (see above): stored once in `cluster_shared_settings`, applied on every frontend, and sent to every worker with the control verb `promptcache.sync`. A worker does not read them from its environment; `LOCALAI_PROMPT_CACHE_DISK=false` on a worker can only turn its tier off. |
 | Clears and the purge of a deleted user or device | The cluster. Written to the purge log (table `prompt_cache_purges`) and sent to every online worker at once. A worker that was offline gets the clears it missed when it is back. The log keeps a clear for 30 days; a worker that missed a clear that the log dropped deletes all its entries older than that clear. |
 | Usage | Each worker answers `promptcache.usage`. `GET /api/prompt-cache` lists every worker and a total. |
+| Cluster copy (optional, off) | The cluster. The bytes are in S3 (the bucket of the prompt cache, else the one of the file staging), else in the data path of the frontends; the index is in the database (table `prompt_cache_cluster_entries`), with the users and models that each worker served in the last 24 hours (table `prompt_cache_cluster_routes`): a worker can add entries only for those. Any frontend serves any upload step. One frontend at a time (advisory lock) applies retention, quota and cap. Frontends send `promptcache.pull` to the chosen worker; each frontend remembers for itself what it asked, so another frontend can ask once more. With several frontends, all must use one store. See [Cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}). |
 
 Table `prompt_cache_node_sync` records, for each worker, the last clear it applied, the settings it runs and its process. One frontend at a time (advisory lock) checks every 30 seconds, and at once after a change of the settings, which workers are behind, and sends them what they miss. A worker that restarted gets the settings again. A clear of everything or of one model deletes only entries last used before the clear was asked for, so a clear sent twice or late deletes nothing newer. A worker older than the verbs is listed as not answering, and keeps its cache until the time to live.
 
@@ -1763,14 +1794,15 @@ A worker that gets `SIGTERM` (or a `node.stop` from the frontend) shuts down in 
 4. Its loaded models keep serving the requests in flight for up to `--shutdown-request-wait` (`30s`). New requests go to other replicas when there are any. The reconciler starts the replacements of the [drain](#draining-a-node) in this window.
 5. It deregisters (`offline`): the frontend removes its replicas, and the reconciler places what is still missing.
 6. It stops its backends: each gets a bounded `Free()` call and is then stopped.
+7. With the [cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) on, it uploads the prompt cache entries that are left, those of step 6 included, for up to `--shutdown-cache-flush-wait` (`30s`).
 
-Step 2 is bounded by `--shutdown-abort-wait` (`30s`), and steps 3 to 5 by `--shutdown-timeout` (`60s`). The total shutdown time is at most the sum of the two bounds (`90s` with the defaults) plus the stop of the backends, which runs one backend after the other: up to 5 seconds of `Free()` for each, plus the time its process takes to exit. Step 2 takes seconds in practice: a killed process group exits at once.
+Step 2 is bounded by `--shutdown-abort-wait` (`30s`), and steps 3 to 5 by `--shutdown-timeout` (`60s`). The total shutdown time is at most the sum of the two bounds (`90s` with the defaults) plus the stop of the backends, which runs one backend after the other: up to 5 seconds of `Free()` for each, plus the time its process takes to exit. With the cluster copy on, add up to `30s` for step 7. Step 2 takes seconds in practice: a killed process group exits at once.
 
 ### Kubernetes
 
 LocalAI ships no manifests for the workers; these are the settings that fit the shutdown above.
 
-- **`terminationGracePeriodSeconds`**: cover the abort wait, the shutdown timeout and the stop of the backends. With the defaults (`30s` + `60s`), use at least `120`; with several large backends per worker, `150`. A pod killed before the end loses the acknowledgement of its loads, and the frontend then holds those models for the stop window.
+- **`terminationGracePeriodSeconds`**: cover the abort wait, the shutdown timeout and the stop of the backends. With the defaults (`30s` + `60s`), use at least `120`; with several large backends per worker, `150`. With the cluster copy on, add the flush wait (`30s`). A pod killed before the end loses the acknowledgement of its loads, and the frontend then holds those models for the stop window.
 - **`preStop`**: not needed. The worker handles `SIGTERM` itself (steps 1 to 6). Use a `preStop` hook that calls `POST /api/nodes/<node id>/drain` with an admin key only if you want the drain to start before the pod receives `SIGTERM`, for example to give replacements more time than `--shutdown-request-wait`. The hook time counts against `terminationGracePeriodSeconds`.
 - **Rolling updates** of GPU workers: `maxUnavailable: 1` and `maxSurge: 0`. A surge pod usually cannot get a GPU, and taking down more than one worker at a time can remove every replica of a model.
 - **PodDisruptionBudget**: `maxUnavailable: 1` on the worker pods, so a node drain of the cluster does not take several workers down at once.
@@ -1794,6 +1826,7 @@ A node is healthy while one of its `nats` or `tunnel` routes is live:
 - A node whose heartbeat is stale while a frontend still holds its tunnel stays `healthy`. The heartbeat is shown as `down`.
 - A node that heartbeats and has no live route is marked `unhealthy` once it has been so for the reconnect grace (one minute). A tunnel that has been gone for longer than the grace already counts, so a tunnel-only node is marked at once. A route that comes back inside the grace changes nothing, so a reconnect does not make the node flap. The node is not probed while it is `unhealthy`, and nothing of it is deleted.
 - A node with a stale heartbeat and no live route follows the stale rules: it is marked `offline` (or `unhealthy` with auto-offline off), as described below.
+- A node that is `unhealthy` or `offline` becomes `healthy` again when one of these routes works. A tunnel that is `reconnecting` is not enough, because a worker that was killed looks the same for that minute.
 - A node that has not sent its first route report is judged by its heartbeat alone.
 
 A worker sends no heartbeat while it holds no route, so a worker that loses its only route goes stale and is marked `offline` after `--stale-node-threshold`. Each frontend that runs the health checks counts the grace on its own. A frontend that has not checked the node for three check intervals starts the grace again, which delays the mark.
@@ -1998,6 +2031,8 @@ MCP servers configured in model configs work in distributed mode. The frontend r
 
 - **MCP discovery** (`GET /v1/mcp/servers/:model`): routed to agent workers which create sessions and return server info
 - **MCP tool execution** (during `/v1/chat/completions`): tool calls are routed to agent workers by request and reply
+
+The servers that a request or a saved agent selects also apply on the agent worker. When two servers of a model offer a tool of the same name, the call goes to the selected one. Update the agent workers together with the frontends: with an agent worker of an older version, a tool that a server outside the selection also offers can be missing from the chat.
 
 ## vLLM Multi-Node (Data-Parallel)
 

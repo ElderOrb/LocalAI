@@ -55,6 +55,10 @@
     "confirm": "Bestätigen",
     "cancel": "Abbrechen",
     "close": "Schließen",
+    "done": {
+      "applied": "Erledigt. Die Änderung wurde angewendet.",
+      "cancelled": "Die Änderung wurde abgebrochen."
+    },
     "states": {
       "pending": "Wartet auf deine Entscheidung",
       "applied": "Angewendet",
@@ -198,7 +202,7 @@
     "busy": "Der Add-on-Server ist beschäftigt und hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
     "needsNewerHost": "Dieses Add-on braucht ein neueres LocalAI. Aktualisiere LocalAI und versuche es erneut. Es wurde nichts installiert.",
     "requiredByDeployment": "Dieser Server benötigt dieses Add-on. Es wurde nichts geändert.",
-    "identityChanged": "Diese Datei stammt aus einer anderen Bibliothek, einem anderen Kanal oder von einem anderen Unterzeichner als das Add-on, das auf diesem Server installiert ist oder Daten hat. Deinstallieren Sie es und löschen Sie zuerst seine Daten.",
+    "identityChanged": "Dieser Build stammt aus einer anderen Bibliothek, einem anderen Kanal oder von einem anderen Unterzeichner als das Add-on, das auf diesem Server installiert ist oder Daten hat. Deinstallieren Sie das Add-on und löschen Sie dann seine Daten auf der Seite Add-ons unter „Deinstallierte Add-ons mit Daten“.",
     "incompatibleData": "Diese Version kann die Daten nicht lesen, die das Add-on auf diesem Server hat."
   },
   "installed": {
@@ -595,6 +599,16 @@
     "stopped": "Ich habe die Listener auf dem Quellsystem gestoppt",
     "resume": "Konnektoren fortsetzen"
   },
+  "retained": {
+    "title": "Deinstallierte Add-ons mit Daten",
+    "lead": "Beim Entfernen eines Add-ons bleiben seine Daten erhalten und werden bei erneuter Installation übernommen. Solange die Daten hier sind, kann kein Build aus einer anderen Bibliothek, einem anderen Kanal oder von einem anderen Unterzeichner installiert werden.",
+    "data": "Daten: {{size}}",
+    "backups": "Sicherungen: {{count}} ({{size}})",
+    "copies": "Beiseitegelegte Kopien: {{count}}",
+    "noData": "Die Daten sind gelöscht, daher kann jeder Build dieses Add-ons installiert werden. Was hier aufgeführt ist, wird noch aufbewahrt.",
+    "delete": "Daten löschen…",
+    "deleteNamed": "Daten von {{name}} löschen…"
+  },
   "recovery": {
     "title": "Datenwiederherstellung",
     "loading": "Wiederherstellungsstatus wird gelesen",
@@ -825,11 +839,11 @@
     },
     "waitingService": "Der Add-on-Dienst startet. LocalAI fragt in {{seconds}} s erneut nach der Aktualisierung.",
     "checkAgain": "Jetzt prüfen",
-    "open": "Aktualisierungen öffnen",
+    "open": "Änderungen öffnen",
     "cancelledNote": "Das Update von {{name}} wurde abgebrochen. Version {{version}} läuft weiter.",
     "cancelling": "Wird abgebrochen…",
-    "openCount_one": "Aktualisierungen öffnen, {{count}} verfügbar",
-    "openCount_other": "Aktualisierungen öffnen, {{count}} verfügbar",
+    "openCount_one": "Änderungen öffnen, {{count}} Updates verfügbar",
+    "openCount_other": "Änderungen öffnen, {{count}} Updates verfügbar",
     "checkNowShort": "Jetzt prüfen"
   },
   "install": {
@@ -927,9 +941,10 @@
   "attention": {
     "label": "Braucht Aufmerksamkeit",
     "failedTitle": "{{name}} wurde angehalten.",
-    "failedRestarts_one": "Der Start ist {{count}}-mal in Folge fehlgeschlagen.",
-    "failedRestarts_other": "Der Start ist {{count}}-mal in Folge fehlgeschlagen.",
-    "failedOnce": "Es ist nicht gestartet.",
+    "failedRestarts_one": "Es wurde {{count}}-mal in Folge beendet oder konnte nicht starten. LocalAI versucht weiter, es zu starten.",
+    "failedRestarts_other": "Es wurde {{count}}-mal in Folge beendet oder konnte nicht starten. LocalAI versucht weiter, es zu starten.",
+    "failedOnce": "Es wurde beendet oder ist nicht gestartet.",
+    "retry": "Erneut versuchen",
     "toolsOff_one": "Sein {{count}} Chat-Werkzeug ist aus, bis es wieder läuft.",
     "toolsOff_other": "Seine {{count}} Chat-Werkzeuge sind aus, bis es wieder läuft.",
     "pageOff": "Seine Seite ist nicht verfügbar, bis es wieder läuft.",
@@ -943,7 +958,7 @@
     "count_other": "{{count}} brauchen deine Aufmerksamkeit",
     "reviewAll": "Alle ansehen",
     "hide": "Liste ausblenden",
-    "sumFailed": "{{name}} ließ sich nicht starten",
+    "sumFailed": "{{name}} läuft nicht",
     "sumSetup": "{{name}} braucht Einrichtung"
   },
   "meta": {
@@ -1235,6 +1250,8 @@
     "unsignedTitle": "Lokale Datei, nicht signiert",
     "unsignedNotice": "Niemand signiert diese Datei, deshalb kann LocalAI nicht erkennen, wer sie erstellt hat. Installiere sie nur, wenn du ihrer Herkunft vertraust.",
     "unsignedControlAck": "Ich vertraue dieser Datei und möchte ihr diese Kontrolle geben.",
+    "unsignedThemeAck": "Ich vertraue dieser Datei und möchte dieses Theme hinzufügen.",
+    "unsignedThemeNotice": "Diese Datei ist nicht signiert, daher kann LocalAI nicht erkennen, wer sie erstellt hat. Sie ist ein Theme: Sie führt keinen Code aus, ändert aber die Farben der Oberfläche für alle, die sie wählen.",
     "unsignedControlNotice": "Diese Datei ist nicht signiert, daher kann LocalAI nicht erkennen, wer sie erstellt hat. Sie verlangt die Kontrolle über diese Instanz, einschließlich ihrer Zugangsdaten für Downloads.",
     "unsignedShort": "Lokale Datei, nicht signiert",
     "badge": "Lokale Datei, nicht signiert",

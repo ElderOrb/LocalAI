@@ -9,6 +9,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/pkg/enginesettings"
 	"github.com/mudler/LocalAI/pkg/vram"
 )
@@ -41,6 +42,9 @@ type LocalAIClient interface {
 	ListGalleries(ctx context.Context) ([]config.Gallery, error)
 	GetJobStatus(ctx context.Context, jobID string) (*JobStatus, error)
 	GetModelConfig(ctx context.Context, name string) (*ModelConfigView, error)
+	// ListModelFiles returns the files under the models directory. It tells
+	// which weights and adapters are installed, which no config shows.
+	ListModelFiles(ctx context.Context, req ListModelFilesRequest) (*ListModelFilesResponse, error)
 
 	// ---- Models / gallery (write) ----
 	InstallModel(ctx context.Context, req InstallModelRequest) (jobID string, err error)
@@ -55,6 +59,10 @@ type LocalAIClient interface {
 	// that load-status reports. It never cancels a replacement attempt.
 	CancelModelLoad(ctx context.Context, model, jobID string) (LoadCancelResult, error)
 	ImportModelURI(ctx context.Context, req ImportModelURIRequest) (*ImportModelURIResponse, error)
+	// InstallModelFile fetches one weight file (for example a LoRA adapter)
+	// from an https URL into a relative path under the models directory. It
+	// runs to completion before it returns.
+	InstallModelFile(ctx context.Context, req InstallModelFileRequest) (*InstallModelFileResponse, error)
 
 	// ---- Model aliases ----
 	// SetAlias creates the alias `name` pointing at `target`, or swaps an
@@ -121,6 +129,18 @@ type LocalAIClient interface {
 	// earlier release (state unknown, reason legacy). galleryName and entry
 	// are optional; a refusal lists the candidates.
 	AdoptModel(ctx context.Context, name, galleryName, entry string) (*ModelAdoptResult, error)
+
+	// ---- Previous versions ----
+	// ListPreviousVersions lists the previous version kept of each backend
+	// and model, and whether the server can go back to it.
+	ListPreviousVersions(ctx context.Context) (*previousversions.List, error)
+	// RollBack queues the roll back of a backend or a model (kind).
+	RollBack(ctx context.Context, kind, name string) (jobID string, err error)
+	// DeletePreviousVersion deletes the kept version of a backend or a model.
+	DeletePreviousVersion(ctx context.Context, kind, name string) error
+	// ReleaseBackendHold lets the automatic updates move a rolled-back
+	// backend again. SetModelHold does it for a model.
+	ReleaseBackendHold(ctx context.Context, name string) error
 
 	// ---- System ----
 	SystemInfo(ctx context.Context) (*SystemInfo, error)

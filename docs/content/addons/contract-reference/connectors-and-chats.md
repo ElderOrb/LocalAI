@@ -111,7 +111,13 @@ the bot) and, for a kind that declares `drafts`, `draft` (`chat`, `thread`, `dra
   `mediaNames` at most 8 names; the bytes of a file are never part of a history.
   `truncated` says that older messages exist. The text is what people wrote: the host
   treats it as untrusted, flattens it, bounds it (30 messages and 8 KiB by default),
-  and gives it to the first turn only. A failure or a `rate_limited` answer is
+  and gives it to the first turn only. A kind may let the owner of a binding change both
+  bounds with two options the host knows by ID: `threadMessages` (values `m<count>`, 1 to
+  200, or `unlimited`) and `threadBytes` (values `k<KiB>`, 1 to 256, or `unlimited`). A
+  binding that chose nothing keeps `maxMessages` and 8 KiB, so the manifest value is the
+  fallback. A choice replaces `maxMessages`. With `threadMessages` set to `unlimited` the
+  host sends `limit: -1`: return every message the platform gives, newest last. A kind
+  that declares neither option never gets `-1`. A failure or a `rate_limited` answer is
   logged and the turn goes on without the context; an add-on does not wait out a rate
   limit in this op. The add-on should read only the thread it is asked for. Core knows no
   platform: Slack's `conversations.replies` is the add-on's own business. The shared route
@@ -391,6 +397,16 @@ The other three kinds follow the same flow:
   must stay inside the page folder, at most 32 files, all text, `page.json`
   checked like the Pages screen reads it, 256 KiB in total. The owner's
   confirmation writes `pages/<name>/` as one change set, so one undo removes it.
+- `page_grant`: lets the viewers of a page call one model or saved agent as
+  the owner. The target is the page name, the scope is `user`, and the content
+  is JSON `{"kind": "model" or "agent", "id", "limits": {"rate_per_minute",
+  "daily_tokens"}}`. The page must declare the same grant with `"mode":
+  "author"` in its `page.json` first. Without `limits` it takes the ones the
+  page declares. The proposal is bound to the page (its node ID) and the
+  version it was made for: if the page changes before the owner confirms, the
+  proposal is stale and nothing is published. Confirming publishes the grant
+  and one undo takes it back, also after the page was renamed. It is never confirmed from a chat that is not
+  Studio. See [Models and agents]({{% relref "/features/pages-and-home/pages-reference#models-and-agents" %}}).
 - `dashboard`: the content is the full `LocalAI/home.json`, validated against the
   same schema as the Home settings. A file that breaks the schema is refused
   when proposed and when edited at confirmation.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
@@ -42,6 +43,15 @@ func TTSEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig 
 			return echo.ErrBadRequest
 		}
 
+		// The backends refuse an empty text ("Text is empty"), which came
+		// back as a 500 after the model was loaded.
+		if strings.TrimSpace(input.Input) == "" {
+			return echo.NewHTTPError(http.StatusBadRequest, "input is required")
+		}
+
+		if err := backend.CheckRequestParams(input.Params); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+		}
 		if err := applyTTSSpeed(input); err != nil {
 			return err
 		}
@@ -49,7 +59,7 @@ func TTSEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig 
 		xlog.Debug("LocalAI TTS Request received", "model", input.Model)
 
 		if cfg.Backend == "" && input.Backend != "" {
-			cfg.Backend = model.ResolveBrandName(input.Backend)
+			cfg.Backend = model.ResolveModelBackend(input.Backend)
 		}
 
 		if input.Language != "" {

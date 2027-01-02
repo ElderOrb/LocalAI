@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/middleware"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/schema"
 
 	"github.com/mudler/LocalAI/core/backend"
@@ -269,6 +272,39 @@ func validateVideoRequestNumbers(input *schema.VideoRequest) error {
 	return nil
 }
 
+const (
+	// maxVideoSeconds bounds seconds as the generate_video client tool does.
+	maxVideoSeconds = 30
+	// defaultVideoFPS gives seconds a frame rate when the request has none.
+	defaultVideoFPS = 24
+)
+
+// applyVideoSeconds turns seconds into the number of frames the backends read.
+// A request that sets num_frames keeps it, and a request without fps gets
+// defaultVideoFPS, because a length needs a frame rate to mean anything.
+func applyVideoSeconds(input *schema.VideoRequest) error {
+	s := strings.TrimSpace(input.Seconds)
+	if s == "" {
+		return nil
+	}
+	seconds, err := strconv.ParseFloat(s, 64)
+	if err != nil || !(seconds > 0 && seconds <= maxVideoSeconds) {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("invalid value for 'seconds': it must be a number above 0, at most %d", maxVideoSeconds))
+	}
+	if input.NumFrames > 0 {
+		return nil
+	}
+	if input.FPS == 0 {
+		input.FPS = defaultVideoFPS
+	}
+	frames := math.Round(seconds * float64(input.FPS))
+	if frames > math.MaxInt32 {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'fps'")
+	}
+	input.NumFrames = int32(max(1, frames))
+	return nil
+}
+
 // VideoEndpoint
 // @Summary Creates a video from a prompt and optional image or audio conditioning.
 // @Tags video
@@ -290,6 +326,21 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		}
 		if err := validateVideoRequestNumbers(input); err != nil {
 			return err
+		}
+		if err := applyVideoSeconds(input); err != nil {
+			return err
+		}
+
+		if err := backend.CheckRequestParams(input.Params); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+		}
+
+		// seed is optional: without it the model uses the seed its config sets
+		// (-1, a random seed, unless the YAML sets one), as on
+		// /v1/images/generations. stablediffusion-ggml takes 0 as a fixed
+		// seed, so every request without a seed rendered the same video.
+		if input.Seed == 0 && config.Seed != nil && int(int32(*config.Seed)) == *config.Seed {
+			input.Seed = int32(*config.Seed)
 		}
 
 		stageInput := func(name, ref string) (string, error) {
@@ -333,6 +384,13 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		}
 		defer refs.cleanup()
 
+		// cfg_scale is optional: without it the model uses the cfg_scale its
+		// config sets, as /3d/generations does. Only stablediffusion-ggml read
+		// the load-time value back; diffusers fell back to a fixed 4.0.
+		if input.CFGScale == 0 && config.CFGScale > 0 {
+			input.CFGScale = config.CFGScale
+		}
+
 		xlog.Debug("Parameter Config", "config", config)
 
 		switch config.Backend {
@@ -350,6 +408,13 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		// never trained at, and there is no size that is right for all of them.
 		width := input.Width
 		height := input.Height
+
+		// step is optional: without it the model uses the step its config
+		// sets, as on /v1/images/generations.
+		step := input.Step
+		if step == 0 && config.Step > 0 && config.Step <= math.MaxInt32 {
+			step = int32(config.Step)
+		}
 
 		b64JSON := input.ResponseFormat == "b64_json"
 
@@ -392,7 +457,7 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			"num_frames", input.NumFrames,
 			"fps", input.FPS,
 			"cfg_scale", input.CFGScale,
-			"step", input.Step,
+			"step", step,
 			"seed", input.Seed,
 			"width", width,
 			"height", height,
@@ -400,6 +465,7 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 
 		fn, err := backend.VideoGeneration(
 			backend.VideoGenerationOptions{
+				Privacy:        privacy.FromContext(c.Request().Context()),
 				Height:         height,
 				Width:          width,
 				Prompt:         input.Prompt,
@@ -415,7 +481,7 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 				FPS:            input.FPS,
 				Seed:           input.Seed,
 				CFGScale:       input.CFGScale,
-				Step:           input.Step,
+				Step:           step,
 				Params:         input.Params,
 			},
 			ml,

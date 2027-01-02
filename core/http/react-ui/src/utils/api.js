@@ -10,6 +10,7 @@ import { createFolderSharesApi } from './folderSharesApi'
 import { createPageSharesApi } from './pageSharesApi'
 import { reportUnauthorized } from './sessionEvents'
 import { INCOGNITO_HEADER, forgetIncognitoChat, incognitoChatLevel, incognitoHeaders } from './incognito'
+import { languageHeaders } from './requestLanguage'
 
 const enc = encodeURIComponent
 // The mark of words a person typed (TypedHeader of the chat routes).
@@ -45,6 +46,21 @@ async function handleResponse(response) {
   return response
 }
 
+// A POST whose answer is read as a stream (the AI calls of a page). The same
+// headers and the same 401 handling as fetchJSON; the Response is returned as
+// it is, so the caller reads the body and decides on a refusal.
+async function postStream(endpoint, body, { headers, signal } = {}) {
+  const init = {
+    method: 'POST',
+    headers: languageHeaders(incognitoHeaders({ 'Content-Type': 'application/json', Accept: 'text/event-stream', ...headers })),
+    body: JSON.stringify(body),
+    signal,
+  }
+  const response = await fetch(apiUrl(endpoint), init)
+  if (response.status === 401) reportUnauthorized(response.url)
+  return response
+}
+
 function buildUrl(endpoint, params) {
   const url = new URL(apiUrl(endpoint), window.location.origin)
   if (params) {
@@ -63,7 +79,7 @@ async function fetchJSON(endpoint, options = {}) {
     ...options,
   }
   // While an incognito chat is open, every request carries its level.
-  init.headers = incognitoHeaders(init.headers)
+  init.headers = languageHeaders(incognitoHeaders(init.headers))
   const response = await fetch(apiUrl(endpoint), init)
   return handleResponse(response)
 }
@@ -186,7 +202,7 @@ export const modelsApi = {
     body: JSON.stringify(patch),
   }),
   backendUsecases: () => fetchJSON('/api/backends/usecases'),
-  // The model read model of the Updates page. checkUpdatesNow reads the
+  // The model read model of the Changes page. checkUpdatesNow reads the
   // galleries again and waits for the check (at most 60 s).
   updates: () => fetchJSON(API_CONFIG.endpoints.modelUpdates),
   checkUpdatesNow: () => postJSON(API_CONFIG.endpoints.modelUpdatesCheck, {}),
@@ -233,7 +249,7 @@ export const backendsApi = {
   getJob: (uid) => fetchJSON(API_CONFIG.endpoints.backendJob(uid)),
   deleteInstalled: (name) => postJSON(API_CONFIG.endpoints.deleteInstalledBackend(name), {}),
   upgrade: (name) => postJSON(API_CONFIG.endpoints.upgradeBackend(name), {}),
-  // The read model of the Updates page. checkUpdates answers from the cache;
+  // The read model of the Changes page. checkUpdates answers from the cache;
   // checkUpdatesNow runs a real check and waits for it (at most 45 s).
   updates: () => fetchJSON(API_CONFIG.endpoints.backendUpdates),
   checkUpdatesNow: () => postJSON(API_CONFIG.endpoints.backendUpdatesCheck, {}),
@@ -246,8 +262,9 @@ export const updateRunsApi = {
   // A start and a retry carry the confirmation of the administrator's browser.
   start: (items) => fetchJSON(API_CONFIG.endpoints.updateRuns, confirmedPost({ items, source: 'manual' })),
   active: () => fetchJSON(buildUrl(API_CONFIG.endpoints.updateRuns, { active: 1 })),
-  // The newest runs that are not dismissed, the running one first.
-  list: (limit = 1) => fetchJSON(buildUrl(API_CONFIG.endpoints.updateRuns, { limit })),
+  // The newest runs, the running one first. A dismissed run is listed only when
+  // it is asked for: the history shows it, "Needs you" does not.
+  list: (limit = 1, { dismissed = false } = {}) => fetchJSON(buildUrl(API_CONFIG.endpoints.updateRuns, { limit, ...(dismissed ? { dismissed: 1 } : {}) })),
   get: (id) => fetchJSON(API_CONFIG.endpoints.updateRun(id)),
   cancel: (id) => postJSON(API_CONFIG.endpoints.updateRunCancel(id), {}),
   cancelItem: (id, key) => postJSON(API_CONFIG.endpoints.updateRunItemCancel(id, key), {}),
@@ -264,13 +281,14 @@ export const chatsApi = {
   // switches are the drafted switches of a new chat (useChatSwitches): the
   // chat is stored with them.
   // picks are the sandbox profile and the network preset of a new chat,
-  // { sandboxProfile, network }, each empty to keep what a new chat has.
+  // { sandboxProfile, network, hostCommands }, each empty to keep what a new chat has.
   create: (model, title, agentId, assistant, switches, projectId, picks) => postJSON(API_CONFIG.endpoints.chats, {
     ...(model ? { model } : {}), ...(title ? { title } : {}), ...(agentId ? { agent_id: agentId } : {}),
     ...(assistant ? { assistant: true } : {}), ...(switches ? { switches } : {}),
     ...(projectId ? { project_id: projectId } : {}),
     ...(picks?.sandboxProfile ? { sandbox_profile: picks.sandboxProfile } : {}),
     ...(picks?.network ? { network: picks.network } : {}),
+    ...(picks?.hostCommands ? { host_commands: true } : {}),
   }),
   get: (id) => fetchJSON(API_CONFIG.endpoints.chat(id)),
   delete: (id) => fetchJSON(API_CONFIG.endpoints.chat(id), { method: 'DELETE' }),
@@ -337,12 +355,17 @@ export const chatsApi = {
     form.append('text', text)
     Object.entries(cmd).forEach(([k, v]) => form.append(k, v))
     files.forEach(f => form.append('files', f, f.name))
-    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: incognitoHeaders(mark) })
+    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: languageHeaders(incognitoHeaders(mark)) })
     return handleResponse(res)
   },
   // A waiting message is edited in a text field, so the words are typed.
-  editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }), headers: { 'Content-Type': 'application/json', ...TYPED } }),
+  // hold: the hold of the editor (holdPending), which the change ends.
+  editPending: (id, pid, text, hold) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text, hold: hold || undefined }), headers: { 'Content-Type': 'application/json', ...TYPED } }),
   cancelPending: (id, pid) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'DELETE' }),
+  // Keeps a waiting message from the model while it is edited. Answers
+  // { hold, expires_in, message }; the same hold again renews it.
+  holdPending: (id, pid, hold) => postJSON(API_CONFIG.endpoints.chatPendingHold(id, pid), { hold: hold || undefined }, { headers: { 'Content-Type': 'application/json', ...TYPED } }),
+  releasePending: (id, pid, hold, { keepalive = false } = {}) => fetchJSON(API_CONFIG.endpoints.chatPendingHold(id, pid) + q({ hold }), { method: 'DELETE', keepalive }),
   sendNow: (id) => postJSON(API_CONFIG.endpoints.chatSendNow(id), {}),
   // Takes a chat out of the line of its agent, which has no free place.
   stopWaiting: (id) => postJSON(API_CONFIG.endpoints.chatStopWaiting(id), {}),
@@ -476,6 +499,10 @@ export const pagesApi = {
     method: 'PUT', body: JSON.stringify({ path, content, ...(base ? { base } : {}) }),
   }),
   files: (name, dir) => fetchJSON(`${pageUrl(name)}/files${q({ dir })}`),
+  // page.json of one of your pages, written as a file of your home: the page's
+  // own file route refuses it, since it is code of the page. base is the
+  // version read before; 0 creates the file.
+  writeMeta: (name, content, base) => filesApi.upload(`/pages/${name}/page.json`, new Blob([content], { type: 'application/json' }), { base: base || undefined }),
   // A page that others may edit runs only after its owner allowed the version
   // (the trust sheet): allow records it, stopAllowing takes it back.
   allow: (name, hash, once = false) => fetchJSON(`${pageUrl(name)}/consent`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': name }, body: JSON.stringify({ hash, ...(once ? { once: true } : {}) }) }),
@@ -496,6 +523,24 @@ export const pagesApi = {
   send: (name, text, chatId, model) => postJSON(`${pageUrl(name)}/chat`, {
     text, ...(chatId ? { chat_id: chatId } : {}), ...(model ? { model } : {}),
   }),
+  // The AI calls of a page and the grants the owner publishes for it (author
+  // mode). grants answers {hash, declared, published}; publishGrant binds the grant
+  // to the version named by its hash (409 when the page changed); revokeGrant takes effect on the next call.
+  // The grant routes take only the owner's own browser session, which sends
+  // X-LocalAI-Confirm with the page name. A grant without an id (chat) has the
+  // revoke route without it.
+  grants: (name) => fetchJSON(`${pageUrl(name)}/grants`, { headers: { 'X-LocalAI-Confirm': name } }),
+  publishGrant: (name, grant) => fetchJSON(`${pageUrl(name)}/grants/published`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': name }, body: JSON.stringify(grant),
+  }),
+  revokeGrant: (name, kind, id) => fetchJSON(
+    `${pageUrl(name)}/grants/published/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: { 'X-LocalAI-Confirm': name } },
+  ),
+  // body is {kind, id, request}; frame is {hash, token} as for the bridge calls.
+  // Every AI call of a page goes here, a viewer-mode model too: the server
+  // keeps only what a page may set and runs the call as the viewer.
+  aiCall: (name, frame, body, signal) => postStream(`${pageUrl(name)}/ai`, body, { headers: frameHeaders(frame), signal }),
   // An error that the page's script threw, for the assistant to read later.
   reportError: (name, error) => postJSON(`${pageUrl(name)}/errors`, error),
   starters: () => fetchJSON('/api/chats/page-starters'),
@@ -530,6 +575,7 @@ export const sharedPagesApi = {
     method: 'PUT', headers: frameHeaders(frame), body: JSON.stringify({ path, content, ...(base ? { base } : {}) }),
   }),
   files: (folder, name, frame, dir) => fetchJSON(`${sharedUrl(folder, name)}/files${q({ dir })}`, { headers: frameHeaders(frame) }),
+  aiCall: (folder, name, frame, body, signal) => postStream(`${sharedUrl(folder, name)}/ai`, body, { headers: frameHeaders(frame), signal }),
   send: (folder, name, frame, text, chatId, model) => fetchJSON(`${sharedUrl(folder, name)}/chat`, {
     method: 'POST', headers: frameHeaders(frame), body: JSON.stringify({ text, ...(chatId ? { chat_id: chatId } : {}), ...(model ? { model } : {}) }),
   }),
@@ -647,6 +693,16 @@ export const chatSandboxProfileApi = {
   list: () => fetchJSON('/api/chats/sandbox-profiles'),
   admin: () => fetchJSON('/api/chats/admin/sandbox-profiles'),
   prepare: (id) => fetchJSON(`/api/chats/admin/sandbox-profiles/${enc(id)}/prepare`, { method: 'POST' }),
+}
+
+// Where the commands of a chat run: in the add-on that isolates them, or, for
+// an administrator who chose so for this chat only, on this machine. get/set
+// are the chat's own choice; draft is what a chat that does not exist yet may
+// choose.
+export const chatHostCommandsApi = {
+  get: (chat) => fetchJSON(`/api/chats/${enc2(chat)}/host-commands`),
+  set: (chat, enabled) => fetchJSON(`/api/chats/${enc2(chat)}/host-commands`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  draft: () => fetchJSON('/api/chats/host-commands'),
 }
 
 // The built-in chat tools an add-on may replace (Settings > Tools) and the
@@ -1000,11 +1056,22 @@ export const operationsApi = {
   list: () => fetchJSON(API_CONFIG.endpoints.operations),
   cancel: (jobID) => postJSON(API_CONFIG.endpoints.cancelOperation(jobID), {}),
   pause: (jobID) => postJSON(API_CONFIG.endpoints.pauseOperation(jobID), {}),
+  resume: (jobID) => postJSON(API_CONFIG.endpoints.resumeOperation(jobID), {}),
   dismiss: (jobID) => postJSON(API_CONFIG.endpoints.dismissOperation(jobID), {}),
   // Replays the request stored with a failed model install; 404 when none is.
   retry: (jobID) => postJSON(API_CONFIG.endpoints.retryOperation(jobID), {}),
   history: () => fetchJSON(API_CONFIG.endpoints.operationsHistory),
-  clearHistory: () => fetchJSON(API_CONFIG.endpoints.operationsHistory, { method: 'DELETE' }),
+}
+
+// The one previous version the server keeps of each backend and model (admin),
+// and the roll back to it. rollBack answers { jobID, kind, name }; a 409 says
+// in err.body.code why it cannot work now.
+export const previousVersionsApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.previousVersions),
+  rollBack: (kind, name) => postJSON(API_CONFIG.endpoints.rollBack(kind, name), {}),
+  remove: (kind, name) => fetchJSON(API_CONFIG.endpoints.previousVersion(kind, name), { method: 'DELETE' }),
+  removeAll: () => fetchJSON(API_CONFIG.endpoints.previousVersions, { method: 'DELETE' }),
+  releaseBackendHold: (name) => postJSON(API_CONFIG.endpoints.releaseBackendHold(name), {}),
 }
 
 // Settings API
@@ -1072,10 +1139,19 @@ export const brandingApi = {
 }
 
 // Backend Logs API
+const withRun = (path, run) => (run ? `${path}?run=${encodeURIComponent(run)}` : path)
 export const backendLogsApi = {
   listModels: () => fetchJSON(API_CONFIG.endpoints.backendLogs),
-  getLines: (modelId) => fetchJSON(API_CONFIG.endpoints.backendLogsModel(modelId)),
+  // `run` is the ID of one process (backendRunsApi): only its lines.
+  getLines: (modelId, run) => fetchJSON(withRun(API_CONFIG.endpoints.backendLogsModel(modelId), run)),
   clear: (modelId) => postJSON(API_CONFIG.endpoints.clearBackendLogs(modelId), {}),
+}
+
+// The processes of the backends and how they ended:
+//   { runs, workers, storage }
+export const backendRunsApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.backendRuns),
+  dismiss: ({ id, node_id }) => postJSON(API_CONFIG.endpoints.dismissBackendRun, { id, node_id: node_id || '' }),
 }
 
 // How the last load of each model ended. `endedAt` must be the ended_at of the
@@ -1561,6 +1637,22 @@ export const clusterApi = {
   revokeJoinToken: (id) => fetchJSON(API_CONFIG.endpoints.clusterJoinToken(id), { method: 'DELETE' }),
 }
 
+// This instance joining another one as a worker through a share link. Admin
+// only. The link is a credential: it travels in the body of a request and
+// nowhere else.
+//   status()          -> { state, url?, name?, node_name?, offer?, last_error?, since }; 503: cannot join
+//   preview(link)     -> { host, machine, offer }
+//   join(body)        -> status; body: { link, node_name, offer }
+//   saveOffer(offer)  -> status; 404 when not joined
+//   leave()           -> status ("left"); 404 when not joined
+export const instanceJoinApi = {
+  status: () => fetchJSON(API_CONFIG.endpoints.instanceJoin),
+  preview: (link) => postJSON(API_CONFIG.endpoints.instanceJoinPreview, { link }),
+  join: (body) => postJSON(API_CONFIG.endpoints.instanceJoin, body),
+  saveOffer: (offer) => fetchJSON(API_CONFIG.endpoints.instanceJoinOffer, { method: 'PUT', body: JSON.stringify(offer) }),
+  leave: () => fetchJSON(API_CONFIG.endpoints.instanceJoin, { method: 'DELETE' }),
+}
+
 export const nodesApi = {
   // The storage reclaim of one worker. A field set to null removes its
   // override; dry_run false deletes.
@@ -1603,7 +1695,10 @@ export const nodesApi = {
   upgradeBackend: (id, backend) => postJSON(API_CONFIG.endpoints.nodeBackendsUpgrade(id), { backend }),
   deleteBackend: (id, backend) => postJSON(API_CONFIG.endpoints.nodeBackendsDelete(id), { backend }),
   getBackendLogs: (id) => fetchJSON(API_CONFIG.endpoints.nodeBackendLogs(id)),
-  getBackendLogLines: (id, modelId) => fetchJSON(API_CONFIG.endpoints.nodeBackendLogsModel(id, modelId)),
+  getBackendLogLines: (id, modelId, run) => fetchJSON(withRun(API_CONFIG.endpoints.nodeBackendLogsModel(id, modelId), run)),
+  // What this frontend last read of the log, for a worker that does not answer.
+  // 404 when it read nothing.
+  getLastBackendLog: (id, modelId) => fetchJSON(`${API_CONFIG.endpoints.nodeBackendLogsModel(id, modelId)}/last-known`),
   unloadModel: (id, modelName) => postJSON(API_CONFIG.endpoints.nodeModelsUnload(id), { model_name: modelName }),
   getLabels: (id) => fetchJSON(API_CONFIG.endpoints.nodeLabels(id)),
   mergeLabels: (id, labels) => fetchJSON(API_CONFIG.endpoints.nodeLabels(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(labels) }),

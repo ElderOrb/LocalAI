@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/studio/provider"
 	"io/fs"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/http/auth"
+	mcpTools "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/messaging"
@@ -49,6 +51,9 @@ import (
 
 func New(opts ...config.AppOption) (*Application, error) {
 	options := config.NewApplicationConfig(opts...)
+	// A stdio MCP server runs a command here: ask mcp_stdio before each start,
+	// at the value it has at that moment.
+	mcpTools.SetStdioPolicy(options.MCPStdioError)
 	ctx, cleanupWorkspace := workspaceStartupCleanup(options.Context, options)
 	options.Context = ctx
 
@@ -113,7 +118,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 		if err := ensureAuthDBDirs(options); err != nil {
 			return nil, err
 		}
-		authDB, err := auth.InitDB(options.Auth.DatabaseURL)
+		authDB, err := auth.InitDB(options.Auth.DatabaseURL, auth.WithMaxConns(options.Auth.DatabaseMaxConns))
 		if err != nil {
 			return nil, fmt.Errorf("failed to initialize auth database: %w", err)
 		}
@@ -124,6 +129,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 
 	if err := application.start(); err != nil {
 		if application.authDB != nil {
+			_ = advisorylock.CloseLockPool(application.authDB)
 			if sqlDB, e := application.authDB.DB(); e == nil {
 				_ = sqlDB.Close()
 			}
@@ -499,19 +505,20 @@ func New(opts ...config.AppOption) (*Application, error) {
 	}
 
 	// The worker pool of a single-machine instance (--accept-workers). Nil by
-	// default, and never built in distributed mode.
+	// default, built at start with true, built at the first call that needs it
+	// with auto, and never built in distributed mode.
 	if distSvc == nil {
-		pool, err := initWorkerPool(options, application.ModelConfigLoader(),
-			&failoverPinnedResolver{base: application.ModelConfigLoader(), fm: application.failoverManager})
-		if err != nil {
+		if err := application.startWorkerPool(); err != nil {
 			return nil, fmt.Errorf("worker pool initialization failed: %w", err)
 		}
-		if pool != nil {
-			application.workers = pool
-			application.attachWorkerPool(pool)
-			pool.Start(options.Context)
-		}
 	}
+
+	// The join of this instance to another one as a worker, after the pool:
+	// its loop check reads the workers of the pool.
+	application.startInstanceJoin()
+
+	// Before anything installs or deletes.
+	application.startChangeLog()
 
 	// Storage reclaim deletes through the gallery service, whose model manager
 	// the distributed wiring above may have replaced.
@@ -520,6 +527,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 	// The notification center needs the cluster message bus for its fan-out, so
 	// it starts after distributed wiring. It does not depend on the chats.
 	application.initNotifications()
+	// Before the first load, so every process gets a stored record.
+	application.configureBackendLogs()
 	// Before the first load, and after the router and the message bus exist.
 	if err := application.recordLoadOutcomes(options.Context); err != nil {
 		return nil, fmt.Errorf("load outcomes initialization failed: %w", err)
@@ -585,6 +594,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 		})
 		uc.SetLibraryRefresh(application.refreshBackendLibraries)
 		uc.SetLoadedModels(application.loadedModels)
+		uc.SetAutoLocked(application.backendSwitchLocked)
 		// A request that proves a backend is older than the server marks it
 		// stale; refresh the upgrade cache so /backends/upgrades shows it.
 		gallery.SetStaleBackendNotifier(uc.TriggerCheck)
@@ -644,6 +654,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 			xlog.Warn("Failed to resync model config revisions", "error", err)
 		}
 	}
+
+	application.resyncPoolRevisions(options.Context, application.Workers())
 
 	// Catch up on model config changes whose invalidation this frontend
 	// missed. NATS keeps no history, so a change published while this
@@ -1025,6 +1037,7 @@ func workspaceStartupCleanup(ctx context.Context, options *config.ApplicationCon
 			// path, opened before the later steps that can still fail. Left
 			// open, Windows cannot remove it.
 			a.stopUpgradeRuns()
+			a.stopChangeLog()
 			a.stopWorkerHistory()
 		}
 	}
@@ -1033,6 +1046,7 @@ func workspaceStartupCleanup(ctx context.Context, options *config.ApplicationCon
 		cancel() // stop background work before shutting down its dependencies
 		_ = a.Shutdown()
 		if a.authDB != nil {
+			_ = advisorylock.CloseLockPool(a.authDB)
 			if db, err := a.authDB.DB(); err == nil {
 				_ = db.Close()
 			}

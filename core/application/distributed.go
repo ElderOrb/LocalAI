@@ -395,6 +395,7 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		Registry:       registry,
 		InstallTimeout: cfg.Distributed.BackendInstallTimeoutOrDefault(),
 		UpgradeTimeout: cfg.Distributed.BackendUpgradeTimeoutOrDefault(),
+		KeepPrevious:   func() bool { return cfg.KeepPreviousVersions },
 		Token:          cfg.Distributed.WorkerAuthToken(),
 		S3Staging:      cfg.Distributed.StorageURL != "",
 		FileManager:    fileMgr,
@@ -614,11 +615,16 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 	if pinned != nil {
 		pinnedResolver = pinned
 	}
+	var modelsPath string
+	if cfg.SystemState != nil {
+		modelsPath = cfg.SystemState.Model.ModelsPath
+	}
 	modelCleanup := nodes.NewModelCleanupService(registry, remoteUnloader)
 	router := nodes.NewSmartRouter(registry, nodes.SmartRouterOptions{
 		Unloader:         remoteUnloader,
 		ModelCleanup:     modelCleanup,
 		FileStager:       fileStager,
+		InputRoots:       stagedInputRoots(cfg),
 		ClientFactory:    clientFactory,
 		GalleriesJSON:    routerGalleriesJSON,
 		AuthToken:        routerAuthToken,
@@ -626,10 +632,12 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		ConflictResolver: conflictResolver,
 		PinnedResolver:   pinnedResolver,
 		ModelFiles:       modelFiles,
+		OutputHider:      nodes.NewOutputHider(workerHTTPDial, routerAuthToken),
 		PrefixProvider:   prefixProvider,
 		PrefixConfig:     prefixCfg,
 		Pressure:         pressure,
 		SharedModels:     cfg.Distributed.SharedModels,
+		ModelsPath:       modelsPath,
 		// Object storage means a worker reads the model files from it, so staging
 		// sends no file bytes over the route to the worker.
 		StagingThroughStore: cfg.Distributed.StorageURL != "",

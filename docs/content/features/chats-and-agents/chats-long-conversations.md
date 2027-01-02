@@ -16,6 +16,12 @@ compacted so the model can go on. The transcript keeps every message; only what
 the model sees shrinks. A `compacted` event reports the size before and after.
 The window comes from `context_size` in the model's configuration.
 
+The model gets a summary of the older part, and can still look up the original
+text. After the first compaction it has two more tools: `read_artifact` reads
+the text page by page, and `search_artifacts` searches it. They read only what
+was compacted in the same chat, so they have no switch and ask for no approval.
+A model with a context window below 8192 tokens does not get them.
+
 ### Reasoning of earlier turns
 
 A chat asks the model's chat template to keep the reasoning of earlier turns
@@ -44,7 +50,11 @@ conversation on every turn.
 | Regular user | 16384 | 32768 |
 | Administrator (the chat has the LocalAI management tools) | 24576 | 32768 |
 
-You do not have to do anything for a model that sets no `context_size`. When
+A proxy model (`cloud-proxy`, `localai-proxy`) without `context_size` has no
+known window, so this check and the tool limit do not apply to it. See
+[Context window]({{% relref "/administration/cloud-proxy#context-window" %}}).
+
+You do not have to do anything for a local model that sets no `context_size`. When
 the model can serve chats, LocalAI aims at 32768 tokens, capped by the
 window the model was trained for, and steps down through 24576 and 16384 (and
 only then 8192, 6144 and 4096) when the next window does not fit the memory of

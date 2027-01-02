@@ -21,7 +21,11 @@ patch credits the idea and this file has no entry.
   `src/ops/common`. The header of the `.cu` file lists every change: one merged file, FP32
   inputs and outputs with ggml strides, the head order remap, a sequence index in the grid,
   a producer that converts the value tile from FP32 to BF16, and the removal of the ragged,
-  BF16-state and normalising variants.
+  BF16-state and normalising variants. LocalAI also added a chain kernel for the ggml extension
+  operation `localai.gdn` (the convolution, the norm of q and k and the prepare packets in one
+  kernel, our own code around the shared prepare part) and a BF16 value input of the recurrence,
+  then (patch `0395-cuda-gdn-ninfer-gdp.patch`) a prepare kernel and a form of the recurrence for
+  the GDP layers of the operation `localai.gdp`; the header lists these changes too.
 
 A second set of files is derived from a later commit of the same project:
 
@@ -66,6 +70,40 @@ A second set of files is derived from a later commit of the same project:
   as a source of the idea only (release v0.11.0, its fused hyper-connection path): one quantised image
   of the input for every projection that reads it, and the gate and the stream mix in the epilogue of
   the gate product. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.gdn` (`LLAMA_LOCALAI_EXT_GDN`, `ggml-ext/`), as a
+  source of the idea only (release v0.11.0, its prompt kernels for GDN layers): the convolution, the norm
+  of q and k and the prepare packets of a gated delta net layer in one kernel, with no F32 rows between
+  them. No Basalt code is copied.
+- Also used by: the linked stream update of the ggml extension (`LLAMA_LOCALAI_EXT_HC_LINK`, `ggml-ext/`),
+  as a source of the idea only (release v0.11.0): the input of the next hyper-connection mix written in
+  the epilogue of the step that updates the streams. No Basalt code is copied.
+- Also used by: the ggml extension operations `localai.qsa.pick` and `localai.qsa.mask` (`LLAMA_LOCALAI_EXT_QSA_PICK`,
+  `ggml-ext/`), as a source of the idea only (release v0.11.0, its per-partition select and union kernels): each
+  row of block scores read once and selected in shared memory, and the kept blocks emitted in block order through a
+  mark per block. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.qsa.score` (`LLAMA_LOCALAI_EXT_QSA_SCORE`, `ggml-ext/`), as a
+  source of the idea only (release v0.11.0, its windowed block scores): the scores that the causal mask hides are not
+  computed. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.head.screen` (`LLAMA_LOCALAI_EXT_HEAD_SCREEN` and `LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS`, `ggml-ext/`), as a
+  source of the idea only (release v0.11.0, its int8 head screen): a pass over a smaller copy of the output head bounds
+  every logit, and only the rows that can hold the largest value are computed exactly. The planes, the bounds and the
+  exact pass are our own. No Basalt code is copied.
+- Also used by: patch `0392-cuda-int8-dense-tma.patch` (`LLAMA_LOCALAI_INT8_DENSE_TMA`), as a source of the
+  design only (its int8 prefill GEMM, itself after NInfer, Apache-2.0): one producer warp loads the tiles with the
+  Tensor Memory Accelerator into a ring of stages with mbarriers, and consumer warps run the int8 sums. The kernel
+  is written for this patch. No Basalt or NInfer code is copied.
+
+## gufo
+
+- Project: gufo, https://github.com/gufo-org/gufo (read at commit 576680e)
+- Licence: MIT.
+- Used by: the sketch of the ggml extension operation `localai.head.screen` (`LLAMA_LOCALAI_EXT_HEAD_SKETCH`,
+  `ggml-ext/cuda/localai-ext-head-screen.cu`), as a source of the idea only (its head sketch, a RaBitQ-style code of the
+  output head after a random rotation): the head rows lose their mean, get a fixed random rotation and a code of a few
+  bits per value, and a step bounds every logit from the code with a probabilistic bound before the exact pass. The
+  rotation for 3072 values, the 2-bit level code, the layout, the bounds and the load check are our own. No gufo code
+  is copied. The screen of the output head with the 5-bit planes (`LLAMA_LOCALAI_EXT_HEAD_SCREEN`) also credits the
+  head screen of gufo for its idea.
 
 ## PrismML llama.cpp fork
 
@@ -124,6 +162,73 @@ SOFTWARE.
 MIT License
 
 Copyright (c) 2026 GumbiiDigital
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## ds4
+
+- Project: ds4, https://github.com/antirez/ds4
+- Commit: `d8d7f5e12b2577042f584db5a46c390a43c2b366`
+- Licence: MIT. The text is below.
+- Used by: patch `0348-ds4-gguf.patch`.
+- Derived files: `ds4_engram_row_test.cpp`, whose reference functions follow `e4m3()` and `init_engram_bf16()` of
+  `ds4_engram.c`. `ds4_engram_row.h` and `ds4_gguf.h` read the same file format; their code is our own.
+
+```
+MIT License
+
+Copyright (c) 2026 The ds4.c authors
+Copyright (c) 2023-2026 The ggml authors
+Copyright (c) 2023 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## DeepSeek V4.1 Flash chat template
+
+- Project: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Revision: `8108c1f477ea07125394e8be834696f6f9b13cfe`
+- Licence: MIT. The text is below.
+- Used by: patch `0348-ds4-gguf.patch`.
+- Copied file: `ds4_chat_template.h` holds `chat_template.jinja` without changes.
+
+```
+MIT License
+
+Copyright (c) 2023 DeepSeek
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

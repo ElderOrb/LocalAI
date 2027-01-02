@@ -241,6 +241,62 @@ var _ = Describe("httpapi.Client against the LocalAI admin REST surface", func()
 		})
 	})
 
+	Describe("InstallModelFile", func() {
+		It("posts the request to /api/models/files and decodes the result", func() {
+			var got map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				Expect(r.Method).To(Equal(http.MethodPost))
+				Expect(r.URL.Path).To(Equal("/api/models/files"))
+				Expect(json.NewDecoder(r.Body).Decode(&got)).To(Succeed())
+				_, _ = w.Write([]byte(`{"path":"loras/a.safetensors","bytes":42,"sha256":"ff"}`))
+			}))
+			defer srv.Close()
+			out, err := New(srv.URL, "").InstallModelFile(ctx, localaitools.InstallModelFileRequest{
+				URI: "https://huggingface.co/o/r/resolve/main/a.safetensors", Path: "loras/a.safetensors", Overwrite: true,
+			})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got["uri"]).To(Equal("https://huggingface.co/o/r/resolve/main/a.safetensors"))
+			Expect(got["path"]).To(Equal("loras/a.safetensors"))
+			Expect(got["overwrite"]).To(BeTrue())
+			Expect(out.Bytes).To(Equal(int64(42)))
+			Expect(out.Path).To(Equal("loras/a.safetensors"))
+		})
+
+		It("returns the server error", func() {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				http.Error(w, `{"error":{"message":"model file already exists"}}`, http.StatusConflict)
+			}))
+			defer srv.Close()
+			_, err := New(srv.URL, "").InstallModelFile(ctx, localaitools.InstallModelFileRequest{URI: "https://x/a.safetensors", Path: "a.safetensors"})
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("already exists"))
+		})
+	})
+
+	Describe("ListModelFiles", func() {
+		It("gets /api/models/files with the folder and limit", func() {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				Expect(r.Method).To(Equal(http.MethodGet))
+				Expect(r.URL.Path).To(Equal("/api/models/files"))
+				Expect(r.URL.Query().Get("folder")).To(Equal("my loras"))
+				Expect(r.URL.Query().Get("limit")).To(Equal("5"))
+				Expect(r.URL.Query().Get("offset")).To(Equal("10"))
+				Expect(r.URL.Query().Get("extension")).To(Equal("safetensors"))
+				Expect(r.URL.Query().Get("name")).To(Equal("a&b"))
+				Expect(r.URL.Query().Get("lora")).To(Equal("yes"))
+				_, _ = w.Write([]byte(`{"folder":"my loras","files":[{"path":"my loras/a.safetensors","bytes":42,"lora":"yes"}],"truncated":true,"next_offset":15}`))
+			}))
+			defer srv.Close()
+			out, err := New(srv.URL, "").ListModelFiles(ctx, localaitools.ListModelFilesRequest{
+				Folder: "my loras", Limit: 5, Offset: 10, Extension: "safetensors", Name: "a&b", LoRA: "yes",
+			})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(out.Files).To(Equal([]localaitools.ModelFile{{Path: "my loras/a.safetensors", Bytes: 42, LoRA: "yes"}}))
+			Expect(out.NextOffset).To(Equal(15))
+			Expect(out.Truncated).To(BeTrue())
+		})
+	})
+
 	Describe("SearchModels", func() {
 		It("sends the query and parses the response", func() {
 			var got url.Values
@@ -1302,6 +1358,31 @@ var _ = Describe("Model updates", func() {
 		Expect(bodies[6]).To(Equal(map[string]any{"gallery": "localai"}))
 		Expect(bodies[2]).To(Equal(map[string]any{"config_only": true, "choices": map[string]any{"context_size": "gallery"}}))
 		Expect(bodies[5]).To(Equal(map[string]any{"hold": true}))
+	})
+
+	It("reaches the previous versions through their routes", func() {
+		var seen []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			seen = append(seen, r.Method+" "+r.URL.EscapedPath())
+			_ = json.NewEncoder(w).Encode(map[string]any{"jobID": "op-1", "total_size": 7, "items": []any{map[string]any{"kind": "model", "name": "tiny", "available": true}}})
+		}))
+		DeferCleanup(srv.Close)
+		ctx := context.Background()
+		c := New(srv.URL, "")
+		list, err := c.ListPreviousVersions(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(list.TotalSize).To(BeEquivalentTo(7))
+		Expect(list.Items).To(HaveLen(1))
+		Expect(list.Items[0].Available).To(BeTrue())
+		job, err := c.RollBack(ctx, "model", "a/b")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(job).To(Equal("op-1"))
+		Expect(c.DeletePreviousVersion(ctx, "backend", "tiny")).To(Succeed())
+		Expect(c.ReleaseBackendHold(ctx, "tiny")).To(Succeed())
+		Expect(seen).To(Equal([]string{
+			"GET /api/previous-versions", "POST /api/previous-versions/model/a%2Fb/rollback",
+			"DELETE /api/previous-versions/backend/tiny", "POST /api/backends/release-hold/tiny",
+		}))
 	})
 
 	It("surfaces the edited keys of a refused upgrade", func() {

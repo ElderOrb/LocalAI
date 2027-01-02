@@ -108,7 +108,7 @@ download_files:
 
 #### Direct URLs and single-file backends
 
-Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
+Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
 
 ```yaml
 # Refused: backend llama-cpp loads a local file
@@ -176,7 +176,7 @@ Configurations without `artifacts` keep the existing lazy repository-ID
 behavior.
 
 The initially migrated backend families are `transformers` and its aliases,
-`diffusers`, `qwen-asr`, `fish-speech`, `nemo`, `voxcpm`,
+`diffusers`, `qwen-asr`, `fish-speech`, `voxcpm`,
 `vllm`, `vllm-omni`, and `sglang`. Automatic imports add
 artifact declarations only for this set. Compatible external backends may opt
 in by declaring the artifact explicitly.
@@ -622,7 +622,7 @@ These are set via the `options:` array in the model configuration (format: `key:
 | `spec_n_min` / `draft_min` | int | 0 | Minimum draft tokens required to use speculation |
 | `spec_p_min` / `draft_p_min` | float | 0 | Minimum probability threshold for greedy acceptance |
 | `spec_p_split` | float | 0.1 | Split probability for tree-based branching |
-| `spec_vocab_trim` | `auto`, `off`, number or file | `auto` | For an MTP head: how many token ids it scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which is the largest weight a drafting step reads on a model with a vocabulary of about 250,000 tokens. `auto` scores a shortlist of the common ids (an eighth of the vocabulary) and keeps whichever of the shortlist and the full head is faster on the running server, so text the shortlist does not cover (another language) goes back to the full vocabulary. `off` scores every id. A number is the size of the shortlist, and a file name is a list of token ids (a JSON array, or one id per line). The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. |
+| `spec_vocab_trim` | `auto`, `off`, number or file | `auto` | For an MTP head: how many token ids it scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which is the largest weight a drafting step reads on a model with a vocabulary of about 250,000 tokens. `auto` scores a shortlist of the common ids (an eighth of the vocabulary) and keeps whichever of the shortlist and the full head is faster on the running server, so text the shortlist does not cover (another language) goes back to the full vocabulary. `off` scores every id. A number is the size of the shortlist, and a file name is a list of token ids (a JSON array, or one id per line). The model still checks every drafted token over the whole vocabulary, so mainly how many drafts are accepted changes. The text is the same as without the shortlist, apart from small numeric differences between batched and single-row steps, which can change a few tokens where two tokens are almost equally likely. It is exactly the same only with localai_exact_verify on, which makes decoding slower. |
 | `spec_mode` | `auto`, `adaptive`, `fixed` or `off` | `auto` | How LocalAI uses the drafter. `auto`: it chooses among plain decoding, drafts of the limit and drafts of half the limit, whichever is fastest for the current load, from step times and acceptance measured while serving. With MTP, EAGLE3 or a DFlash drafter, a request that arrives alone starts with drafts, so it is judged on its own text. If the model does not set `spec_n_max`, the backend picks that limit (draft model 16, MTP 6 with `spec_p_min` 0.75, DFlash family 16 but at most the block size minus 1; n-gram keeps its own limits). `adaptive`: always draft, and pick each draft length up to `spec_n_max`. `fixed`: always draft `spec_n_max` tokens, as upstream llama.cpp does. `off`: do not draft, even with a drafter set. On NVIDIA Jetson Thor the default for a draft model (not EAGLE3) is `fixed`, which was faster there. |
 | `spec_max_streams` | int | see notes | Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. `0` never pauses. With `spec_mode` `auto` (the default): `0` for every drafter, which Automatic already switches per number of requests. The one exception is the text drafter that LocalAI adds on its own to a mixture-of-experts model (no `spec_type`, no draft model, no MTP): its default is `1`. That text drafter also resumes as soon as the count is back at the limit. With `adaptive` or `fixed`: `4`. Read only by builds with paged serving. |
 | `spec_adaptive` | bool | unset | Older form of `spec_mode`: `true` is `adaptive` and `false` is `fixed`. `spec_mode` wins when both are set. |
@@ -907,6 +907,7 @@ and arrays are ignored). If a key appears in both, `metadata` wins:
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `mmproj_use_gpu` / `mmproj_offload` | bool | `true` | Set `false` to keep the multimodal projector on CPU (saves VRAM at cost of speed). |
+| `inline_media` | bool | `false` | Put each image in the message it belongs to, also in a tool result, instead of all of them in the last user message. See [Several images in a conversation]({{%relref "/models/capabilities/vision/gpt-vision#several-images-in-a-conversation" %}}). |
 | `image_min_tokens` | int | `-1` | Minimum vision tokens per image. `-1` keeps the model default. |
 | `image_max_tokens` | int | `-1` | Maximum vision tokens per image. `-1` keeps the model default. |
 
@@ -1260,7 +1261,77 @@ Configure how the model handles function/tool calls:
 | `function.replace_function_results` | array | | Replace function call results with patterns |
 | `function.replace_llm_results` | array | | Replace LLM results with patterns |
 | `function.capture_llm_results` | array | | Capture LLM results as text (e.g., for "thinking" blocks) |
-| `function.xml_format_preset` | string | | Force an XML tool-call format: `qwen3-coder`, `qwen3.5`, `lfm3`, `glm-4.5`, `minimax-m2`, `kimi-k2` and others. Empty tries all of them |
+| `function.xml_format_preset` | string | | Force an XML tool-call format: `qwen3-coder`, `qwen3.5`, `lfm3`, `glm-4.5`, `minimax-m2`, `kimi-k2` and others. Empty tries all of them. `tagged-xml` is the format of MiniCPM-o 5.5 and Qwen3-Coder with its own parser: see [Tagged XML tool calls](#tagged-xml-tool-calls) |
+
+### Tagged XML tool calls
+
+MiniCPM-o 5.5 and the Qwen3-Coder family write a tool call as plain text:
+
+```
+<tool_call>
+<function=get_weather>
+<parameter=city>
+Rome
+</parameter>
+</function>
+</tool_call>
+```
+
+The tools are declared in the system turn, inside `<tools>`, and the result of a call goes back as a user turn that holds one `<tool_response>` block per result. Set `function.xml_format_preset: tagged-xml` to read this format:
+
+- Several calls in one answer, and text before and after them, are kept (the text is the `content` of the message).
+- A value is the text between the tags, so it can span lines or be a JSON object or array. LocalAI fits each value to the JSON schema of the tool: `42` stays a string when the parameter is a `string`, and `"3"` becomes `3` when it is an `integer`.
+- A call is returned only when its `</function>` tag arrived. An answer cut off inside a call returns no call.
+- LocalAI sends no JSON grammar for the tools with this format, since the grammar would force JSON.
+- A streamed answer never shows a half tag: text that may start a call is held back until the next token decides.
+
+A backend selects the same parser by reporting `tool_format.format_type: "tagged-xml"` in its `ModelMetadataResponse`.
+
+This is the format of the official chat template, for a backend where LocalAI reads the tool calls from the text. The `llama-cpp-omni` backend is different: it prompts the model with the `<function name="...">` markup of its server and returns the calls already parsed, so its models need no preset. See [llama-cpp-omni]({{% relref "/models/engines/llama-cpp-omni" %}}).
+
+When LocalAI builds the prompt itself (no `use_tokenizer_template`), these templates reproduce the official chat template. `chat_message` runs once per message; `PrevRole` and `NextRole` let it open and close one user turn around a run of `tool` messages, as the parallel results need:
+
+```yaml
+function:
+  xml_format_preset: tagged-xml
+template:
+  chat_message: |
+    {{- if eq .RoleName "tool" -}}
+    {{- if ne .PrevRole "tool" }}<|im_start|>user
+    {{ end -}}
+    <tool_response>
+    {{ trim .Content }}
+    </tool_response>
+    {{- if ne .NextRole "tool" }}<|im_end|>{{ end -}}
+    {{- else if eq .RoleName "assistant" -}}
+    <|im_start|>assistant
+    <think>
+
+    </think>
+
+    {{ trim .Content }}
+    {{- range $i, $tc := .FunctionCall -}}
+    {{- if eq $i 0 }}{{ if trim $.Content }}
+
+    {{ end }}{{ else }}
+    {{ end -}}
+    <tool_call>
+    <function={{ $tc.FunctionCall.Name }}>
+    {{ range $k, $v := fromJson $tc.FunctionCall.Arguments -}}
+    <parameter={{ $k }}>
+    {{ if kindIs "string" $v }}{{ $v }}{{ else if kindIs "bool" $v }}{{ if $v }}True{{ else }}False{{ end }}{{ else }}{{ toJson $v }}{{ end }}
+    </parameter>
+    {{ end -}}
+    </function>
+    </tool_call>
+    {{- end }}<|im_end|>
+    {{- else -}}
+    <|im_start|>{{ .RoleName }}
+    {{ trim .Content }}<|im_end|>
+    {{- end -}}
+```
+
+The `template.function` template writes the system turn with the tools; the complete text is the test fixture `minicpmFunctions` in `core/templates/minicpm_tools_test.go`. Known differences from the Jinja template: a system message of the request becomes its own system turn instead of being appended to the tools turn, and the Go template writes the tool JSON without spaces and escapes `<`, `>` and `&` in it.
 
 ### Grammar Configuration
 
@@ -1585,6 +1656,8 @@ known_output_modalities:
 ```
 
 Valid modality values are `text`, `image`, `audio`, and `video`. Explicit values are combined with modalities LocalAI can infer from the model use cases and configuration. The resulting canonical, de-duplicated lists are exposed by `GET /v1/models/capabilities`.
+
+A chat model that declares `audio` in `known_output_modalities` can return speech from `/v1/chat/completions`; see [Chat audio output]({{% relref "/api/openai-chat-audio" %}}).
 
 ## PII filtering
 

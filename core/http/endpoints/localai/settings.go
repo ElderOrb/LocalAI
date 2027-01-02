@@ -284,6 +284,12 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 				Error:   "Invalid chats_host_exec: use off, ask or on",
 			})
 		}
+		if settings.MCPStdio != nil && !config.ValidMCPStdio(*settings.MCPStdio) {
+			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{
+				Success: false,
+				Error:   "Invalid mcp_stdio: use off, admin or on",
+			})
+		}
 		if v := settings.ChatsToolBudgetPercent; v != nil && !config.ValidToolBudgetPercent(*v) {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{
 				Success: false,
@@ -373,6 +379,9 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 				if settingsExpected, err = settingsRevision(body); err != nil {
 					return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: "Invalid settings_revision: " + err.Error()})
 				}
+			}
+			if err := app.CheckPromptCacheCluster(c.Request().Context(), memory); err != nil {
+				return c.JSON(http.StatusConflict, schema.SettingsResponse{Success: false, Error: err.Error()})
 			}
 			if !memory.IsEmpty() || !cluster.IsEmpty() {
 				// Both documents in one save: a stale revision refuses the
@@ -553,6 +562,12 @@ func validateEgressSettings(s config.RuntimeSettings, body []byte, privateOn boo
 		if v != nil && (*v < 1 || *v > config.MaxWorkerHistoryDays) {
 			return fmt.Sprintf("Invalid %s: use 1 to %d", name, config.MaxWorkerHistoryDays)
 		}
+	}
+	if v := s.BackendLogsMaxSizeMB; v != nil && (*v < 1 || *v > config.MaxBackendLogsSizeMB) {
+		return fmt.Sprintf("Invalid backend_logs_max_size_mb: use 1 to %d", config.MaxBackendLogsSizeMB)
+	}
+	if v := s.BackendLogsRetentionDays; v != nil && (*v < 1 || *v > config.MaxBackendLogsRetentionDays) {
+		return fmt.Sprintf("Invalid backend_logs_retention_days: use 1 to %d", config.MaxBackendLogsRetentionDays)
 	}
 	if s.ChatsIndexMaxTextBytes != nil && (*s.ChatsIndexMaxTextBytes < config.MinChatsIndexMaxTextBytes || *s.ChatsIndexMaxTextBytes > config.MaxChatsIndexMaxTextBytes) {
 		return fmt.Sprintf("Invalid chats_index_max_text_bytes: use %d to %d", config.MinChatsIndexMaxTextBytes, config.MaxChatsIndexMaxTextBytes)

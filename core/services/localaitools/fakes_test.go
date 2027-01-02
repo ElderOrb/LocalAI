@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/pkg/vram"
 )
 
@@ -133,6 +134,11 @@ func (f *fakeClient) ListInstalledModels(_ context.Context, capability Capabilit
 	return nil, nil
 }
 
+func (f *fakeClient) ListModelFiles(_ context.Context, req ListModelFilesRequest) (*ListModelFilesResponse, error) {
+	f.record("ListModelFiles", req)
+	return &ListModelFilesResponse{Folder: req.Folder, Files: []ModelFile{{Path: "loras/l.safetensors", Bytes: 10}}}, nil
+}
+
 func (f *fakeClient) ListGalleries(_ context.Context) ([]config.Gallery, error) {
 	f.record("ListGalleries", nil)
 	if f.listGalleries != nil {
@@ -179,6 +185,11 @@ func (f *fakeClient) ImportModelURI(_ context.Context, req ImportModelURIRequest
 		return f.importModelURI(req)
 	}
 	return &ImportModelURIResponse{JobID: "fake-import-job"}, nil
+}
+
+func (f *fakeClient) InstallModelFile(_ context.Context, req InstallModelFileRequest) (*InstallModelFileResponse, error) {
+	f.record("InstallModelFile", req)
+	return &InstallModelFileResponse{Path: req.Path, Bytes: 10, SHA256: "abc"}, nil
 }
 
 func (f *fakeClient) EditModelConfig(_ context.Context, name string, patch map[string]any) error {
@@ -314,6 +325,26 @@ func (f *fakeClient) RetryModelUpgrade(_ context.Context, name string) (string, 
 func (f *fakeClient) RemoveOldModelVersion(_ context.Context, name string) (*ModelRemoveOldResult, error) {
 	f.record("RemoveOldModelVersion", name)
 	return &ModelRemoveOldResult{Name: name, Removed: []string{}}, nil
+}
+
+func (f *fakeClient) ListPreviousVersions(context.Context) (*previousversions.List, error) {
+	f.record("ListPreviousVersions", nil)
+	return &previousversions.List{}, nil
+}
+
+func (f *fakeClient) RollBack(_ context.Context, kind, name string) (string, error) {
+	f.record("RollBack", kind+"/"+name)
+	return "job", nil
+}
+
+func (f *fakeClient) DeletePreviousVersion(_ context.Context, kind, name string) error {
+	f.record("DeletePreviousVersion", kind+"/"+name)
+	return nil
+}
+
+func (f *fakeClient) ReleaseBackendHold(_ context.Context, name string) error {
+	f.record("ReleaseBackendHold", name)
+	return nil
 }
 
 func (f *fakeClient) SetModelHold(_ context.Context, name string, hold bool) (*ModelHoldResult, error) {

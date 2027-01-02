@@ -148,6 +148,18 @@ pii:
 Anthropic clients hit `http://localhost:8080/v1/messages` with
 `"model": "claude-sonnet-proxy"`.
 
+Fields LocalAI does not know, such as `output_config` or `cache_control` on
+system blocks and tools, reach the upstream unchanged, and so do the
+`anthropic-version` and `anthropic-beta` headers. When the PII filter redacts
+a message, only the fields LocalAI knows are forwarded, because an unknown
+field could repeat the redacted text.
+
+`POST /v1/messages/count_tokens` is forwarded in the same way when
+`upstream_url` ends in `/v1/messages`, to the `count_tokens` path below it.
+The count is not recorded as usage. For every other model LocalAI answers
+`404`. Update the cloud-proxy backend together with LocalAI: an older backend
+sends the request to `/v1/messages` instead.
+
 ### OrcaRouter passthrough
 
 [OrcaRouter](https://www.orcarouter.ai) is a hosted OpenAI-compatible gateway
@@ -368,6 +380,31 @@ it sends a load of the model. The key is bound to the address of the remote:
 if `upstream_url` is not below that address, the model fails to load and gets
 no key. You cannot combine it with `api_key`, `api_key_env` or
 `api_key_file`: LocalAI refuses a config that sets both.
+
+## Context window
+
+LocalAI does not know the context window of a model that runs on another
+server. This applies to `cloud-proxy` and `localai-proxy` models. Set
+`context_size` to the window of the upstream model:
+
+```yaml
+name: claude-proxy
+backend: cloud-proxy
+context_size: 200000
+```
+
+When `context_size` is set, chats and clients use it as the window. When it is
+not set, the window is unknown:
+
+- Chats do not check the minimum window or the share of the window that tool
+  definitions take, and the context meter shows no limit. The upstream server
+  rejects a request that is too large.
+- `/v1/models/capabilities` reports no `context_size`.
+- [Context compression]({{% relref "/features/chats-and-agents/context-compression" %}})
+  does not run.
+
+The `--context-size` flag (`LOCALAI_CONTEXT_SIZE`) also sets `context_size`
+for proxy models that have none.
 
 ## Combining with the intelligent router
 

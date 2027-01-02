@@ -34,8 +34,8 @@ function formatEta(seconds) {
 // `onReview` is the page's answer to an add-on install that stopped because the
 // verified package asked for more host access than the administrator reviewed:
 // the card then says "needs your review" and offers Review instead of Retry.
-export default function OperationCard({ operation, onCancel, onPause, onDismiss, onRetry, onReview, cancelling = false }) {
-  // updates: the queued text is the one the Updates page shows for a queued row.
+export default function OperationCard({ operation, onCancel, onPause, onResume, resuming = false, onDismiss, onRetry, onReview, cancelling = false }) {
+  // updates: the queued text is the one the Changes page shows for a queued row.
   const { t } = useTranslation(['operate', 'updates'])
   const nodes = Array.isArray(operation.nodes) ? operation.nodes : []
   // Holds only what the user chose. The default has to stay a live
@@ -69,7 +69,11 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
     if (operation.isDeletion) verb = t('activity.verb.failedRemoval', { kind })
     else if (operation.taskType === 'staging') verb = t('activity.verb.failedStaging')
     else if (operation.taskType === 'upgrade') verb = t('activity.verb.failedUpgrade', { kind })
+    else if (operation.taskType === 'rollback') verb = t('activity.verb.failedRollback', { kind })
     else verb = t('activity.verb.failed', { kind })
+  } else if (operation.paused) {
+    icon = <Icon name="pause" className="operation-card__icon" />
+    verb = t('activity.verb.paused')
   } else if (operation.isQueued) {
     icon = <Icon name="clock" className="operation-card__icon" />
     verb = t('row.queued', { ns: 'updates' })
@@ -79,6 +83,9 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
   } else if (operation.taskType === 'upgrade') {
     icon = <span className="operation-card__spinner" aria-hidden="true" />
     verb = t('activity.verb.upgrading', { kind })
+  } else if (operation.taskType === 'rollback') {
+    icon = <span className="operation-card__spinner" aria-hidden="true" />
+    verb = t('activity.verb.rollingBack', { kind })
   } else if (operation.isDeletion) {
     icon = <Icon name="trash" className="operation-card__icon operation-card__icon--removing" />
     verb = t('activity.verb.removing', { kind })
@@ -103,14 +110,15 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
   // stopped where it broke and a queued one has not moved, so neither has a
   // bar worth drawing.
   const showProgress = !failed && !operation.isQueued && operation.progress > 0
-  // A queued one draws an empty bar, as the Updates page does: it is in line,
+  // A queued one draws an empty bar, as the Changes page does: it is in line,
   // and only a running operation shows progress.
   const queued = !failed && Boolean(operation.isQueued)
   // A cancel waiting in its undo window takes the buttons away: pressing Cancel
   // twice would only end the window early.
   const canCancel = operation.cancellable && !failed && !cancelling
-  // Pausing keeps a partial download; an add-on upgrade downloads nothing here.
-  const canPause = canCancel && !operation.isAddon
+  // Only the server knows which operation can go on after a pause.
+  const canPause = canCancel && Boolean(operation.pausable) && typeof onPause === 'function'
+  const canResume = Boolean(operation.paused) && !cancelling && typeof onResume === 'function'
   // Retrying means reconstructing an install call out of the operation, which
   // is page knowledge. The card offers the button only when the page handed it
   // a handler, so the control can never be present with nothing behind it.
@@ -128,7 +136,7 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
       className={`operation-card${failed && !review ? ' operation-card--error' : ''}${review ? ' operation-card--review' : ''}${cancelling ? ' operation-card--cancelling' : ''}`}
       data-testid="operation-card"
       data-job={operation.jobID}
-      data-state={review ? 'review' : failed ? 'failed' : operation.isQueued ? 'queued' : 'running'}
+      data-state={review ? 'review' : failed ? 'failed' : operation.paused ? 'paused' : operation.isQueued ? 'queued' : 'running'}
     >
       <div className="operation-card__main">
         {icon}
@@ -192,11 +200,16 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
             <button
               type="button"
               className="dk-btn dk-btn--ghost dk-btn--sm operation-card__pause"
-              onClick={() => onPause?.(operation.jobID)}
+              onClick={() => onPause(operation.jobID)}
               aria-label={t('activity.pauseLabel', { name })}
             >
               {t('activity.pause')}
             </button>
+          )}
+          {canResume && (
+            <Button size="sm" variant="secondary" icon="play" busy={resuming} disabled={resuming} onClick={() => onResume(operation.jobID)} aria-label={t('activity.resumeLabel', { name })} data-testid="operation-resume">
+              {t('activity.resume')}
+            </Button>
           )}
           {canCancel && (
             // A page of cards would otherwise hand a screen reader a list of

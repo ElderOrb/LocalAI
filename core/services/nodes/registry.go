@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/hosthistory"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/LocalAI/pkg/vrambudget"
@@ -282,6 +283,9 @@ type NodeModel struct {
 	InFlight     int    `json:"in_flight"`                         // number of active requests on this replica
 	// Live covers all replicas of the same model on this node.
 	Live *hosttelemetry.LivePoint `gorm:"-" json:"live,omitempty"`
+	// UnloadReason tells the worker why UnloadReplica unloads this row. It is
+	// not stored.
+	UnloadReason model.StopReason `gorm:"-" json:"-"`
 	// TokensPerSecond is the generation rate of the model on this node over
 	// the last 10 s. It is not stored. Absent when the model did not generate.
 	TokensPerSecond *float64 `gorm:"-" json:"tokens_per_second,omitempty"`
@@ -668,6 +672,9 @@ type NodeRegistry struct {
 	// (append) and request / reconcile handling (fire) are race-free.
 	replicaRemovedHooks atomic.Pointer[[]func(modelName, nodeID string, replicaIndex int)]
 
+	// newHolderHook is set at startup, see SetNewHolderHook.
+	newHolderHook atomic.Pointer[func(ctx context.Context, nodeID string) error]
+
 	// aliasResolver maps a scheduling rule's model name onto the model it
 	// governs, so a rule can be keyed by an alias. Installed once at startup
 	// (see SetAliasResolver); nil means every rule governs its own name.
@@ -687,6 +694,7 @@ type NodeRegistry struct {
 
 	// loadHist feeds NodeWithExtras.LoadHistory.
 	loadHist loadHistory
+	lastLogs LastLogs
 
 	// telemetry keeps the throughput, latency and GPU readings of each node
 	// and their short history, in memory. See Telemetry. telemetrySync shares
@@ -694,6 +702,8 @@ type NodeRegistry struct {
 	// StartTelemetrySync.
 	telemetryOnce sync.Once
 	telemetryHub  *hosttelemetry.Hub
+	// thisMachine is set on a worker pool only, see CountThisMachine.
+	thisMachine   atomic.Pointer[hosttelemetry.Hub]
 	telemetrySync atomic.Pointer[telemetrySync]
 	// history reads the stored history of the nodes. See History.
 	history atomic.Pointer[hosthistory.Service]
@@ -701,6 +711,13 @@ type NodeRegistry struct {
 	// drainTimeout is the default deadline of a drain that names none. Zero
 	// means DefaultDrainTimeout. See drain.go.
 	drainTimeout atomic.Int64
+}
+
+// SetNewHolderHook registers what must happen before another holder takes the
+// name, and with it the id, of a node: state outside the registry can hold
+// rights of the former one under that id. An error refuses the registration.
+func (r *NodeRegistry) SetNewHolderHook(fn func(ctx context.Context, nodeID string) error) {
+	r.newHolderHook.Store(&fn)
 }
 
 // AddReplicaRemovedHook registers a callback invoked after a replica row for
@@ -805,7 +822,7 @@ func NewNodeRegistry(db *gorm.DB) (*NodeRegistry, error) {
 		if err := prepareLoadJobKeyMigration(db); err != nil {
 			return err
 		}
-		if err := db.AutoMigrate(&BackendNode{}, &NodeModel{}, &NodeLabel{}, &ModelSchedulingConfig{}, &PendingBackendOp{}, &ModelLoadInfo{}, &ModelLoadJob{}, &ModelConfigState{}, &NodeSplitReport{}, &NodeStagedModel{}); err != nil {
+		if err := db.AutoMigrate(&BackendNode{}, &NodeModel{}, &NodeLabel{}, &ModelSchedulingConfig{}, &PendingBackendOp{}, &ModelLoadInfo{}, &ModelLoadJob{}, &ModelConfigState{}, &NodeSplitReport{}, &NodeStagedModel{}, &NodeBackendRuns{}); err != nil {
 			return err
 		}
 		if err := migrateLoadJobKey(db); err != nil {
@@ -973,6 +990,11 @@ func (r *NodeRegistry) register(ctx context.Context, node *BackendNode, autoAppr
 		// worker would take over a node it never was.
 		if existing.PeerID != node.PeerID {
 			return fmt.Errorf("%w: node %s", ErrNodePinned, node.Name)
+		}
+		if hook := r.newHolderHook.Load(); hook != nil && !sameHolder {
+			if err := (*hook)(ctx, existing.ID); err != nil {
+				return fmt.Errorf("node %s has a new holder: %w", node.Name, err)
+			}
 		}
 		// Re-registration (node restart): preserve ID, respect approval history
 		node.ID = existing.ID
@@ -1401,6 +1423,9 @@ func (r *NodeRegistry) Deregister(ctx context.Context, nodeID string) error {
 		if err := tx.Where("node_id = ?", nodeID).Delete(&NodeStagedModel{}).Error; err != nil {
 			return fmt.Errorf("deleting the staged models of node %s: %w", nodeID, err)
 		}
+		if err := tx.Where("node_id = ?", nodeID).Delete(&NodeBackendRuns{}).Error; err != nil {
+			return fmt.Errorf("deleting the backend processes of node %s: %w", nodeID, err)
+		}
 		// Clean up auto-provisioned auth user (cascades to API keys via FK)
 		if node.AuthUserID != "" {
 			if err := tx.Exec("DELETE FROM users WHERE id = ?", node.AuthUserID).Error; err != nil {
@@ -1421,10 +1446,14 @@ func (r *NodeRegistry) Deregister(ctx context.Context, nodeID string) error {
 	// first beat immediately.
 	r.forgetHeartbeatCheckpoint(nodeID)
 	r.loadHist.forget(nodeID)
+	r.lastLogs.Forget(nodeID)
 	r.Telemetry().Forget(nodeID)
 	r.shareTelemetry(messaging.NodeTelemetryItem{NodeID: nodeID, Removed: true}, time.Time{})
 	return nil
 }
+
+// LastLogs returns the ends of the worker logs that this frontend relayed.
+func (r *NodeRegistry) LastLogs() *LastLogs { return &r.lastLogs }
 
 // SetHeartbeatCheckpoint bounds durable heartbeat writes. Zero restores a
 // write per beat.
@@ -1600,6 +1629,11 @@ type HeartbeatUpdate struct {
 	GPUUtilizationPercent *float64 `json:"gpu_utilization_percent,omitempty"`
 	PowerWatts            *float64 `json:"power_watts,omitempty"`
 	GPUTemperatureC       *float64 `json:"gpu_temperature_c,omitempty"`
+
+	// BackendRuns are the records of the backend processes of the worker, the
+	// newest first. A worker sends them when one changed, and again every
+	// BackendRunsResend. nil says nothing: an older worker never sends them.
+	BackendRuns *[]model.BackendRun `json:"backend_runs,omitempty"`
 }
 
 // HasGPUTelemetry reports whether the beat carries any GPU reading.

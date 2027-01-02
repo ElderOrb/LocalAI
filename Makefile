@@ -1,6 +1,5 @@
 # Disable parallel execution for backend builds
-.NOTPARALLEL: backends/diffusers backends/llama-cpp backends/bonsai backends/piper backends/stablediffusion-ggml backends/trellis2cpp backends/trellis2cpp-darwin backends/whisper backends/crispasr backends/parakeet-cpp backends/moss-transcribe-cpp backends/avatarforcing-cpp backends/nemo-speech-cpp backends/faster-whisper backends/silero-vad backends/local-store backends/valkey-store backends/qdrant-store backends/cloud-proxy backends/localai-proxy backends/huggingface backends/rfdetr backends/rfdetr-cpp backends/insightface backends/speaker-recognition backends/kitten-tts backends/kokoro backends/chatterbox backends/llama-cpp-darwin build-darwin-python-backend build-darwin-go-backend backends/mlx backends/mlx-video backends/diffuser-darwin backends/mlx-vlm backends/mlx-audio backends/mlx-distributed backends/stablediffusion-ggml-darwin backends/vllm backends/vllm-omni backends/longcat-video backends/sglang backends/moonshine backends/pocket-tts backends/faster-qwen3-tts backends/qwen-asr backends/nemo backends/voxcpm backends/whisperx backends/acestep-cpp backends/fish-speech backends/voxtral backends/opus backends/trl backends/llama-cpp-quantization backends/kokoros backends/sam3-cpp backends/qwen3-tts-cpp backends/moss-tts-cpp backends/magpie-tts-cpp backends/vllm-cpp backends/omnivoice-cpp backends/vibevoice-cpp backends/localvqe backends/tinygrad backends/sherpa-onnx backends/ds4 backends/ds4-darwin backends/supertonic backends/depth-anything-cpp backends/timestral-cpp backends/privacy-filter backends/privacy-filter-darwin backends/audio-cpp backends/audio-cpp-darwin backends/strata backends/colibri
-.NOTPARALLEL: backends/whisper-medusa
+.NOTPARALLEL: backends/diffusers backends/llama-cpp backends/piper backends/stablediffusion-ggml backends/trellis2cpp backends/trellis2cpp-darwin backends/whisper backends/crispasr backends/parakeet-cpp backends/moss-transcribe-cpp backends/avatarforcing-cpp backends/nemo-speech-cpp backends/silero-vad backends/local-store backends/valkey-store backends/qdrant-store backends/cloud-proxy backends/localai-proxy backends/huggingface backends/rfdetr-cpp backends/insightface backends/speaker-recognition backends/kitten-tts backends/kokoro backends/chatterbox backends/llama-cpp-darwin build-darwin-python-backend build-darwin-go-backend backends/mlx backends/mlx-video backends/diffuser-darwin backends/mlx-vlm backends/mlx-audio backends/mlx-distributed backends/stablediffusion-ggml-darwin backends/vllm backends/vllm-omni backends/longcat-video backends/sglang backends/moonshine backends/pocket-tts backends/faster-qwen3-tts backends/qwen-asr backends/voxcpm backends/whisperx backends/acestep-cpp backends/fish-speech backends/voxtral backends/opus backends/trl backends/llama-cpp-quantization backends/kokoros backends/sam3-cpp backends/qwen3-tts-cpp backends/moss-tts-cpp backends/magpie-tts-cpp backends/vllm-cpp backends/omnivoice-cpp backends/vibevoice-cpp backends/localvqe backends/sherpa-onnx backends/ds4 backends/ds4-darwin backends/llama-cpp-omni backends/supertonic backends/depth-anything-cpp backends/timestral-cpp backends/privacy-filter backends/privacy-filter-darwin backends/audio-cpp backends/audio-cpp-darwin backends/strata backends/basalt backends/colibri backends/tinyasr
 .NOTPARALLEL: backends/funasr
 .NOTPARALLEL: backends/llama-cpp-windows backends/llama-cpp-windows-all backends/llama-cpp-windows-cpu backends/llama-cpp-windows-vulkan backends/llama-cpp-windows-cuda backends/llama-cpp-windows-rpc backends/llama-cpp-windows-fallback
 
@@ -173,7 +172,7 @@ COVERAGE_E2E_LABELS?=!real-models
 COVERAGE_EXCLUDE_RE?=grpc/proto/.*[.]pb[.]go
 
 
-.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-registry-sqlite test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-worker-pool test-e2e-distributed-worker-shutdown test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
+.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-registry-sqlite test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-worker-pool test-e2e-distributed-worker-shutdown test-e2e-distributed-prompt-cache test-e2e-distributed-prompt-cache-real test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
 
 all: help
 
@@ -445,6 +444,23 @@ test-e2e-distributed-worker-shutdown: protogen-go build-mock-backend
 	@echo 'Running the worker shutdown e2e (label WorkerShutdown)'
 	LOCALAI_E2E_MOCK_BACKEND=$(abspath tests/e2e/mock-backend/mock-backend) \
 	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='WorkerShutdown' --flake-attempts $(TEST_FLAKES) -v -r ./tests/e2e/distributed
+
+## The cluster copy of the disk prompt cache, with real processes: PostgreSQL and
+## NATS in containers (or LOCALAI_E2E_PG_URL and LOCALAI_E2E_NATS_URL), a
+## frontend and two workers, of which one goes away. The mock backend keeps the
+## cache. The specs carry the PromptCacheCluster label.
+test-e2e-distributed-prompt-cache: protogen-go build-mock-backend
+	@echo 'Running the prompt cache cluster copy e2e (label PromptCacheCluster)'
+	LOCALAI_E2E_MOCK_BACKEND=$(abspath tests/e2e/mock-backend/mock-backend) \
+	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='PromptCacheCluster' --flake-attempts $(TEST_FLAKES) -v -r ./tests/e2e/distributed
+
+## The same specs with a real llama.cpp backend, as the acceptance test of the
+## cluster copy. Set LOCALAI_E2E_LLAMA_BACKEND to the directory of its run.sh and
+## LOCALAI_E2E_CACHE_MODEL to a GGUF file. No flake attempts: a difference in the
+## output must show.
+test-e2e-distributed-prompt-cache-real: protogen-go
+	@echo 'Running the prompt cache cluster copy e2e with llama.cpp (label PromptCacheClusterReal)'
+	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='PromptCacheClusterReal' --timeout 90m -v -r ./tests/e2e/distributed
 
 # Platform e2e: MCP connectors and apps, collections, the process flags and the
 # permission of the new routes, against the real local-ai binary. The suite builds
@@ -778,13 +794,9 @@ prepare-test-extra: protogen-python
 	$(MAKE) -C backend/python/faster-qwen3-tts
 	$(MAKE) -C backend/python/qwen-asr
 	$(MAKE) -C backend/python/funasr
-	$(MAKE) -C backend/python/nemo
 	$(MAKE) -C backend/python/voxcpm
-	$(MAKE) -C backend/python/faster-whisper
-	$(MAKE) -C backend/python/whisper-medusa
 	$(MAKE) -C backend/python/whisperx
 	$(MAKE) -C backend/python/trl
-	$(MAKE) -C backend/python/tinygrad
 	$(MAKE) -C backend/python/insightface
 	$(MAKE) -C backend/python/speaker-recognition
 	$(MAKE) -C backend/rust/kokoros kokoros-grpc
@@ -797,9 +809,12 @@ prepare-test-extra: protogen-python
 	$(MAKE) -C backend/go/valkey-store
 	$(MAKE) -C backend/go/qdrant-store
 	$(MAKE) -C backend/go/strata
+	$(MAKE) -C backend/go/basalt
 	$(MAKE) -C backend/go/colibri
 	$(MAKE) -C backend/go/ds4
+	$(MAKE) -C backend/go/llama-cpp-omni grpc-server
 	$(MAKE) -C backend/go/avatarforcing-cpp
+	$(MAKE) -C backend/go/tinyasr
 
 test-extra: prepare-test-extra
 	$(MAKE) -C backend/python/transformers test
@@ -815,13 +830,9 @@ test-extra: prepare-test-extra
 	$(MAKE) -C backend/python/faster-qwen3-tts test
 	$(MAKE) -C backend/python/qwen-asr test
 	$(MAKE) -C backend/python/funasr test
-	$(MAKE) -C backend/python/nemo test
 	$(MAKE) -C backend/python/voxcpm test
-	$(MAKE) -C backend/python/faster-whisper test
-	$(MAKE) -C backend/python/whisper-medusa test
 	$(MAKE) -C backend/python/whisperx test
 	$(MAKE) -C backend/python/trl test
-	$(MAKE) -C backend/python/tinygrad test
 	$(MAKE) -C backend/python/insightface test
 	$(MAKE) -C backend/python/speaker-recognition test
 	$(MAKE) -C backend/rust/kokoros test
@@ -830,6 +841,7 @@ test-extra: prepare-test-extra
 	$(MAKE) -C backend/go/depth-anything-cpp test
 	$(MAKE) -C backend/go/timestral-cpp test
 	$(MAKE) -C backend/go/supertonic test
+	$(MAKE) -C backend/go/tinyasr test
 	$(MAKE) -C backend/go/vllm-cpp test
 	$(MAKE) -C backend/go/nemo-speech-cpp test
 	$(MAKE) -C backend/go/trellis2cpp test
@@ -838,8 +850,10 @@ test-extra: prepare-test-extra
 	$(MAKE) -C backend/go/valkey-store test
 	$(MAKE) -C backend/go/qdrant-store test
 	$(MAKE) -C backend/go/strata test
+	$(MAKE) -C backend/go/basalt test
 	$(MAKE) -C backend/go/colibri test
 	$(MAKE) -C backend/go/ds4 test
+	$(MAKE) -C backend/go/llama-cpp-omni test
 	$(MAKE) -C backend/go/avatarforcing-cpp test
 
 ##
@@ -925,21 +939,27 @@ test-extra-backend-strata:
 	BACKEND_TEST_CAPS=health,load,predict,stream,tools,logprobs,logit_bias,tokenize,long_prefill,context_overflow \
 	$(MAKE) test-extra-backend
 
+## basalt, like strata, runs against a STUB engine: `package-stub` builds the
+## real backend binary and run.sh with a stand-in engine (a Python script) and
+## a synthetic model file. The helper is Basalt's own Python code, fetched at
+## the pinned commit (BASALT_ROOT overrides it), so this checks the gRPC
+## surface, the prompt rendering, the reply parser and the batch slots, and
+## says nothing about the real engine or its output. The Python
+## (BASALT_PYTHON, default python3) needs backend/go/basalt/requirements.txt.
+test-extra-backend-basalt:
+	$(MAKE) -C backend/go/basalt package-stub
+	BACKEND_BINARY=$(abspath backend/go/basalt/package-stub/run.sh) \
+	BACKEND_TEST_MODEL_FILE=$(abspath backend/go/basalt/package-stub/model.basalt) \
+	BACKEND_TEST_CTX_SIZE=4096 \
+	BACKEND_TEST_OPTIONS=slots:2 \
+	BACKEND_TEST_CAPS=health,load,predict,stream,tools,logprobs,tokenize,long_prefill,context_overflow \
+	$(MAKE) test-extra-backend
+
 # Partial Docker build contexts omit tests/ and do not use these targets.
 -include tests/e2e-backends/llama-cpp-grpc.mk
 
 test-extra-backend-ik-llama-cpp: docker-build-ik-llama-cpp
 	BACKEND_IMAGE=local-ai-backend:ik-llama-cpp $(MAKE) test-extra-backend
-
-## bonsai: exercises the llama.cpp-fork backend with a real Q1_0 (1-bit) model —
-## the PrismML Bonsai-8B GGUF, whose weight quant is *only* decodable by the fork's
-## Q1_0 kernels. Loading it is what makes this backend distinct from stock llama-cpp;
-## a standard-quant model would only test the upstream code path the llama-cpp backend
-## already covers.
-test-extra-backend-bonsai: docker-build-bonsai
-	BACKEND_IMAGE=local-ai-backend:bonsai \
-	BACKEND_TEST_MODEL_URL=https://huggingface.co/prism-ml/Bonsai-8B-gguf/resolve/main/Bonsai-8B-Q1_0.gguf \
-	$(MAKE) test-extra-backend
 
 ## Audio transcription wrapper for the llama-cpp backend.
 ## Drives the new AudioTranscription / AudioTranscriptionStream RPCs against
@@ -1017,57 +1037,6 @@ test-extra-backend-vllm: docker-build-vllm
 ## not viable on CPU so this cannot run in CI without GPU.
 test-extra-backend-vllm-multinode:
 	./tests/e2e/vllm-multinode/smoke.sh
-
-## tinygrad mirrors the vllm target (same model, same caps, same parser) so
-## the two backends are directly comparable. The LLM path covers Predict,
-## streaming and native tool-call extraction. Companion targets below cover
-## embeddings, Stable Diffusion and Whisper — run them individually or via
-## the `test-extra-backend-tinygrad-all` aggregate.
-test-extra-backend-tinygrad: docker-build-tinygrad
-	BACKEND_IMAGE=local-ai-backend:tinygrad \
-	BACKEND_TEST_MODEL_NAME=Qwen/Qwen3-0.6B \
-	BACKEND_TEST_CAPS=health,load,predict,stream,tools \
-	BACKEND_TEST_OPTIONS=tool_parser:hermes \
-	$(MAKE) test-extra-backend
-
-## tinygrad — embeddings via LLM last-hidden-state pooling. Reuses the same
-## Qwen3-0.6B as the chat target so we don't need a separate BERT vendor;
-## the Embedding RPC mean-pools and L2-normalizes the last-layer hidden
-## state.
-test-extra-backend-tinygrad-embeddings: docker-build-tinygrad
-	BACKEND_IMAGE=local-ai-backend:tinygrad \
-	BACKEND_TEST_MODEL_NAME=Qwen/Qwen3-0.6B \
-	BACKEND_TEST_CAPS=health,load,embeddings \
-	BACKEND_TEST_EMBEDDING_LAYOUT=final \
-	$(MAKE) test-extra-backend
-
-## tinygrad — Stable Diffusion 1.5. The original CompVis/runwayml repos have
-## been gated, so we use the community-maintained mirror at
-## stable-diffusion-v1-5/stable-diffusion-v1-5 with the EMA-only pruned
-## checkpoint (~4.3GB). Step count is kept low (4) so a CPU-only run finishes
-## in a few minutes; bump BACKEND_TEST_IMAGE_STEPS for higher quality.
-test-extra-backend-tinygrad-sd: docker-build-tinygrad
-	BACKEND_IMAGE=local-ai-backend:tinygrad \
-	BACKEND_TEST_MODEL_NAME=stable-diffusion-v1-5/stable-diffusion-v1-5 \
-	BACKEND_TEST_CAPS=health,load,image \
-	$(MAKE) test-extra-backend
-
-## tinygrad — Whisper. Loads OpenAI's tiny.en checkpoint (smallest at ~75MB)
-## from the original azure CDN through tinygrad's `fetch` helper, and
-## transcribes the canonical jfk.wav fixture from whisper.cpp's CI samples.
-## Exercises both AudioTranscription and AudioTranscriptionStream.
-test-extra-backend-tinygrad-whisper: docker-build-tinygrad
-	BACKEND_IMAGE=local-ai-backend:tinygrad \
-	BACKEND_TEST_MODEL_NAME=openai/whisper-tiny.en \
-	BACKEND_TEST_AUDIO_URL=https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav \
-	BACKEND_TEST_CAPS=health,load,transcription \
-	$(MAKE) test-extra-backend
-
-test-extra-backend-tinygrad-all: \
-	test-extra-backend-tinygrad \
-	test-extra-backend-tinygrad-embeddings \
-	test-extra-backend-tinygrad-sd \
-	test-extra-backend-tinygrad-whisper
 
 ## insightface — face recognition.
 ##
@@ -1562,10 +1531,6 @@ backend-images:
 BACKEND_LLAMA_CPP = llama-cpp|llama-cpp|.|false|false
 # ik-llama-cpp is a fork of llama.cpp with superior CPU performance
 BACKEND_IK_LLAMA_CPP = ik-llama-cpp|ik-llama-cpp|.|false|false
-# bonsai is a llama.cpp fork (PrismML) adding the Q1_0 (1-bit) and Q2_0 (ternary)
-# weight-quant kernels the Bonsai / Ternary-Bonsai models ship in. Reuses
-# backend/cpp/llama-cpp grpc-server sources via a thin wrapper Makefile.
-BACKEND_BONSAI = bonsai|bonsai|.|false|false
 # privacy-filter wraps the standalone privacy-filter.cpp GGML engine (the
 # openai-privacy-filter PII/NER token classifier) — the TokenClassify RPC for
 # the PII redactor tier, on stock ggml with no llama.cpp carry-patches.
@@ -1582,9 +1547,13 @@ BACKEND_LOCAL_STORE = local-store|golang|.|false|true
 BACKEND_VALKEY_STORE = valkey-store|golang|.|false|true
 BACKEND_QDRANT_STORE = qdrant-store|golang|.|false|true
 BACKEND_STRATA = strata|golang|.|false|true
+BACKEND_BASALT = basalt|golang|.|false|true
 BACKEND_COLIBRI = colibri|golang|.|false|true
 # ds4 runs antirez/ds4's ds4-server, built by backend/go/ds4's Makefile.
 BACKEND_DS4 = ds4|golang|.|false|true
+# llama-cpp-omni runs the llama.cpp-omni fork's llama-omni-server (MiniCPM-o),
+# built by backend/go/llama-cpp-omni's Makefile.
+BACKEND_LLAMA_CPP_OMNI = llama-cpp-omni|golang|.|false|true
 BACKEND_CLOUD_PROXY = cloud-proxy|golang|.|false|true
 BACKEND_LOCALAI_PROXY = localai-proxy|golang|.|false|true
 BACKEND_HUGGINGFACE = huggingface|golang|.|false|true
@@ -1613,14 +1582,11 @@ BACKEND_LOCALVQE = localvqe|golang|.|false|true
 BACKEND_OPUS = opus|golang|.|false|true
 BACKEND_SHERPA_ONNX = sherpa-onnx|golang|.|false|true
 BACKEND_SUPERTONIC = supertonic|golang|.|false|true
+BACKEND_TINYASR = tinyasr|golang|.|false|true
 
 # Python backends with root context
 BACKEND_RERANKERS = rerankers|python|.|false|true
 BACKEND_TRANSFORMERS = transformers|python|.|false|true
-BACKEND_FASTER_WHISPER = faster-whisper|python|.|false|true
-BACKEND_WHISPER_MEDUSA = whisper-medusa|python|.|false|true
-BACKEND_COQUI = coqui|python|.|false|true
-BACKEND_RFDETR = rfdetr|python|.|false|true
 BACKEND_INSIGHTFACE = insightface|python|.|false|true
 BACKEND_SPEAKER_RECOGNITION = speaker-recognition|python|.|false|true
 BACKEND_KITTEN_TTS = kitten-tts|python|.|false|true
@@ -1637,7 +1603,6 @@ BACKEND_FISH_SPEECH = fish-speech|python|.|false|true
 BACKEND_FASTER_QWEN3_TTS = faster-qwen3-tts|python|.|false|true
 BACKEND_QWEN_ASR = qwen-asr|python|.|false|true
 BACKEND_FUNASR = funasr|python|.|false|true
-BACKEND_NEMO = nemo|python|.|false|true
 BACKEND_VOXCPM = voxcpm|python|.|false|true
 BACKEND_WHISPERX = whisperx|python|.|false|true
 BACKEND_MLX = mlx|python|.|false|true
@@ -1645,7 +1610,6 @@ BACKEND_MLX_VLM = mlx-vlm|python|.|false|true
 BACKEND_MLX_DISTRIBUTED = mlx-distributed|python|./|false|true
 BACKEND_TRL = trl|python|.|false|true
 BACKEND_LLAMA_CPP_QUANTIZATION = llama-cpp-quantization|python|.|false|true
-BACKEND_TINYGRAD = tinygrad|python|.|false|true
 
 # Rust backends
 BACKEND_KOKOROS = kokoros|rust|.|false|true
@@ -1682,7 +1646,6 @@ endef
 # Generate all docker-build targets
 $(eval $(call generate-docker-build-target,$(BACKEND_LLAMA_CPP)))
 $(eval $(call generate-docker-build-target,$(BACKEND_IK_LLAMA_CPP)))
-$(eval $(call generate-docker-build-target,$(BACKEND_BONSAI)))
 $(eval $(call generate-docker-build-target,$(BACKEND_PRIVACY_FILTER)))
 $(eval $(call generate-docker-build-target,$(BACKEND_AUDIO_CPP)))
 $(eval $(call generate-docker-build-target,$(BACKEND_PIPER)))
@@ -1690,8 +1653,10 @@ $(eval $(call generate-docker-build-target,$(BACKEND_LOCAL_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_VALKEY_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_QDRANT_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_STRATA)))
+$(eval $(call generate-docker-build-target,$(BACKEND_BASALT)))
 $(eval $(call generate-docker-build-target,$(BACKEND_COLIBRI)))
 $(eval $(call generate-docker-build-target,$(BACKEND_DS4)))
+$(eval $(call generate-docker-build-target,$(BACKEND_LLAMA_CPP_OMNI)))
 $(eval $(call generate-docker-build-target,$(BACKEND_CLOUD_PROXY)))
 $(eval $(call generate-docker-build-target,$(BACKEND_LOCALAI_PROXY)))
 $(eval $(call generate-docker-build-target,$(BACKEND_HUGGINGFACE)))
@@ -1726,10 +1691,6 @@ $(eval $(call generate-docker-build-target,$(BACKEND_VOXTRAL)))
 $(eval $(call generate-docker-build-target,$(BACKEND_OPUS)))
 $(eval $(call generate-docker-build-target,$(BACKEND_RERANKERS)))
 $(eval $(call generate-docker-build-target,$(BACKEND_TRANSFORMERS)))
-$(eval $(call generate-docker-build-target,$(BACKEND_FASTER_WHISPER)))
-$(eval $(call generate-docker-build-target,$(BACKEND_WHISPER_MEDUSA)))
-$(eval $(call generate-docker-build-target,$(BACKEND_COQUI)))
-$(eval $(call generate-docker-build-target,$(BACKEND_RFDETR)))
 $(eval $(call generate-docker-build-target,$(BACKEND_INSIGHTFACE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_SPEAKER_RECOGNITION)))
 $(eval $(call generate-docker-build-target,$(BACKEND_KITTEN_TTS)))
@@ -1746,7 +1707,6 @@ $(eval $(call generate-docker-build-target,$(BACKEND_FISH_SPEECH)))
 $(eval $(call generate-docker-build-target,$(BACKEND_FASTER_QWEN3_TTS)))
 $(eval $(call generate-docker-build-target,$(BACKEND_QWEN_ASR)))
 $(eval $(call generate-docker-build-target,$(BACKEND_FUNASR)))
-$(eval $(call generate-docker-build-target,$(BACKEND_NEMO)))
 $(eval $(call generate-docker-build-target,$(BACKEND_VOXCPM)))
 $(eval $(call generate-docker-build-target,$(BACKEND_WHISPERX)))
 $(eval $(call generate-docker-build-target,$(BACKEND_ACESTEP_CPP)))
@@ -1762,19 +1722,19 @@ $(eval $(call generate-docker-build-target,$(BACKEND_MLX_VLM)))
 $(eval $(call generate-docker-build-target,$(BACKEND_MLX_DISTRIBUTED)))
 $(eval $(call generate-docker-build-target,$(BACKEND_TRL)))
 $(eval $(call generate-docker-build-target,$(BACKEND_LLAMA_CPP_QUANTIZATION)))
-$(eval $(call generate-docker-build-target,$(BACKEND_TINYGRAD)))
 $(eval $(call generate-docker-build-target,$(BACKEND_KOKOROS)))
 $(eval $(call generate-docker-build-target,$(BACKEND_SAM3_CPP)))
 $(eval $(call generate-docker-build-target,$(BACKEND_RFDETR_CPP)))
 $(eval $(call generate-docker-build-target,$(BACKEND_SHERPA_ONNX)))
 $(eval $(call generate-docker-build-target,$(BACKEND_SUPERTONIC)))
+$(eval $(call generate-docker-build-target,$(BACKEND_TINYASR)))
 
 # Pattern rule for docker-save targets
 docker-save-%: backend-images
 	docker save local-ai-backend:$* -o backend-images/$*.tar
 
-docker-build-backends: docker-build-llama-cpp docker-build-ik-llama-cpp docker-build-bonsai docker-build-ds4 docker-build-rerankers docker-build-vllm docker-build-vllm-omni docker-build-longcat-video docker-build-sglang docker-build-transformers docker-build-diffusers docker-build-kokoro docker-build-faster-whisper docker-build-crispasr docker-build-coqui docker-build-chatterbox docker-build-moonshine docker-build-pocket-tts docker-build-fish-speech docker-build-faster-qwen3-tts docker-build-qwen-asr docker-build-nemo docker-build-voxcpm docker-build-whisperx docker-build-acestep-cpp docker-build-voxtral docker-build-mlx-distributed docker-build-trl docker-build-llama-cpp-quantization docker-build-tinygrad docker-build-kokoros docker-build-sam3-cpp docker-build-rfdetr-cpp docker-build-qwen3-tts-cpp docker-build-moss-tts-cpp docker-build-magpie-tts-cpp docker-build-vllm-cpp docker-build-omnivoice-cpp docker-build-vibevoice-cpp docker-build-localvqe docker-build-insightface docker-build-speaker-recognition docker-build-sherpa-onnx docker-build-cloud-proxy docker-build-localai-proxy docker-build-supertonic docker-build-depth-anything-cpp docker-build-moss-transcribe-cpp docker-build-avatarforcing-cpp docker-build-nemo-speech-cpp docker-build-privacy-filter docker-build-trellis2cpp docker-build-valkey-store docker-build-qdrant-store docker-build-audio-cpp docker-build-timestral-cpp docker-build-strata docker-build-colibri
-docker-build-backends: docker-build-whisper-medusa
+docker-build-backends: docker-build-llama-cpp docker-build-ik-llama-cpp docker-build-ds4 docker-build-llama-cpp-omni docker-build-rerankers docker-build-vllm docker-build-vllm-omni docker-build-longcat-video docker-build-sglang docker-build-transformers docker-build-diffusers docker-build-kokoro docker-build-crispasr docker-build-chatterbox docker-build-moonshine docker-build-pocket-tts docker-build-fish-speech docker-build-faster-qwen3-tts docker-build-qwen-asr docker-build-voxcpm docker-build-whisperx docker-build-acestep-cpp docker-build-voxtral docker-build-mlx-distributed docker-build-trl docker-build-llama-cpp-quantization docker-build-kokoros docker-build-sam3-cpp docker-build-rfdetr-cpp docker-build-qwen3-tts-cpp docker-build-moss-tts-cpp docker-build-magpie-tts-cpp docker-build-vllm-cpp docker-build-omnivoice-cpp docker-build-vibevoice-cpp docker-build-localvqe docker-build-insightface docker-build-speaker-recognition docker-build-sherpa-onnx docker-build-cloud-proxy docker-build-localai-proxy docker-build-supertonic docker-build-depth-anything-cpp docker-build-moss-transcribe-cpp docker-build-avatarforcing-cpp docker-build-nemo-speech-cpp docker-build-privacy-filter docker-build-trellis2cpp docker-build-valkey-store docker-build-qdrant-store docker-build-audio-cpp docker-build-timestral-cpp docker-build-strata docker-build-basalt docker-build-colibri docker-build-tinyasr
+docker-build-backends:
 docker-build-backends: docker-build-funasr
 
 ########################################################
@@ -1899,13 +1859,14 @@ test-i18n:
 POSTGRES_STORE_PKGS = ./core/services/studio/agents ./core/services/studio/connectors \
 	./core/services/notify ./core/services/studio/store ./core/services/studio/triggers \
 	./core/services/studio/workspace/gormstore ./core/services/studio/jobs ./core/services/studio/projects ./core/http/auth \
-	./core/services/plugins/store ./core/services/addons/reminders ./core/services/studio/handover
+	./core/services/plugins/store ./core/services/addons/reminders ./core/services/studio/handover \
+	./core/services/promptcachesvc/cluster
 test-postgres:
 	@test -n "$$LOCALAI_TEST_POSTGRES_URL" || { echo 'LOCALAI_TEST_POSTGRES_URL is not set; point it at a database the tests may wipe' >&2; exit 1; }
 	@out=$$($(GOCMD) test -count=1 -v -tags "$(COVERAGE_TAGS)" $(POSTGRES_STORE_PKGS) -ginkgo.focus 'PostgreSQL' -ginkgo.v -ginkgo.no-color 2>&1) || { printf '%s\n' "$$out"; exit 1; }; \
 	printf '%s\n' "$$out" | grep -E '^(Ran [0-9]+ of|ok |FAIL|\s*\[SKIPPED\])' ; \
 	if printf '%s\n' "$$out" | grep -q -- '\[SKIPPED\]'; then echo 'a PostgreSQL test skipped' >&2; exit 1; fi; \
-	test "$$(printf '%s\n' "$$out" | grep -c -- '^Ran [1-9]')" -ge 12 || { echo 'fewer PostgreSQL stores ran than expected' >&2; exit 1; }
+	test "$$(printf '%s\n' "$$out" | grep -c -- '^Ran [1-9]')" -ge 13 || { echo 'fewer PostgreSQL stores ran than expected' >&2; exit 1; }
 
 ## The node registry, the join tokens and the cluster settings also run on a
 ## SQLite file: a single-machine install that accepts workers keeps them there.

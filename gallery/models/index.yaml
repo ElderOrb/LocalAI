@@ -98,6 +98,10 @@
         top_p: 0.95
       template:
         use_tokenizer_template: true
+    variants:
+      - model: qwen3.8-flash-next-ista-iq2_xs
+      - model: qwen3.8-flash-next-ista-iq3_s
+      - model: qwen3.8-flash-next-ista-iq3_xxs
 - kind: model
   id: qwen3.8-flash-next-ista-iq2_xs
   name: qwen3.8-flash-next-ista-iq2_xs
@@ -1541,6 +1545,10 @@
         top_p: 0.95
       template:
         use_tokenizer_template: true
+    variants:
+      - model: qwen3.8-flash-next-unsloth-ud-q4_k_xl
+      - model: qwen3.8-flash-next-unsloth-ud-q5_k_xl
+      - model: qwen3.8-flash-next-unsloth-ud-q6_k_xl
 - kind: model
   id: qwen3.8-flash-next-unsloth-ud-q4_k_xl
   name: qwen3.8-flash-next-unsloth-ud-q4_k_xl
@@ -4147,6 +4155,461 @@
       template:
         use_tokenizer_template: true
 - kind: model
+  id: nemochonk-nano-95b-a7b-gsq-rco-iq3_s-strata
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq3_s-strata
+  version: 0.0.0-gallery.26de28e6bdc5
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 3.25-bit
+    GSQ-RCO quantization (IQ3_S, 37.22 GiB), the smartest GGUF: 99.9% of the base model's quality; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 43 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf
+        sha256: 39f1a2f2c07d827973a198e65a7ede995d5e137cf6562e0012c11c0c21276409
+        uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+        sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+        sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+        sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+        sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+    overrides:
+      backend: strata
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+        - image
+      known_usecases:
+        - chat
+        - vision
+      options:
+        - family:nemochonk
+        - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf
+      parameters:
+        min_p: 0.005
+        model: strata/models/nemochonk-nano-95b-a7b
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: nemochonk-nano-95b-a7b-gsq-rco-iq3_xxs-strata
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq3_xxs-strata
+  version: 0.0.0-gallery.2eaa2d382240
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 3-bit
+    GSQ-RCO quantization (IQ3_XXS, 34.47 GiB), near lossless: 99.8% of the base quality; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 40 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf
+        sha256: 2cf406d8e2e4d1ac09012c77a5e47a0933ff91d2a80b174dffa053b067285276
+        uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+        sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+        sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+        sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+        sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+    overrides:
+      backend: strata
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+        - image
+      known_usecases:
+        - chat
+        - vision
+      options:
+        - family:nemochonk
+        - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf
+      parameters:
+        min_p: 0.005
+        model: strata/models/nemochonk-nano-95b-a7b
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: nemochonk-nano-95b-a7b-gsq-rco-iq2_s-strata
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq2_s-strata
+  version: 0.0.0-gallery.06516924b7e3
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 2.75-bit
+    GSQ-RCO quantization (IQ2_S, 31.71 GiB), the balanced size: 98.7% of the base quality; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 37 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+        sha256: b069ce9b8cccaf8d7fd03c632e9558d175b5d6b530da5990813cab950755816d
+        uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+        sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+        sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+        sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+        sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+    overrides:
+      backend: strata
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+        - image
+      known_usecases:
+        - chat
+        - vision
+      options:
+        - family:nemochonk
+        - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+      parameters:
+        min_p: 0.005
+        model: strata/models/nemochonk-nano-95b-a7b
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: nemochonk-nano-95b-a7b-gsq-rco-iq2_xs-strata
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq2_xs-strata
+  version: 0.0.0-gallery.db63b955d031
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 2.5-bit
+    GSQ-RCO quantization (IQ2_XS, 28.95 GiB), the compact size, which Strata says fits a 32 GB card entirely; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 34 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.gguf
+        sha256: 4ad38de37c7f537aa6ee4d23699a890f2b1fd05d9c91f53325353e8ebc15997a
+        uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.gguf
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+        sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+        sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+        sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+        sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+    overrides:
+      backend: strata
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+        - image
+      known_usecases:
+        - chat
+        - vision
+      options:
+        - family:nemochonk
+        - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.gguf
+      parameters:
+        min_p: 0.005
+        model: strata/models/nemochonk-nano-95b-a7b
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: nemochonk-nano-95b-a7b-gsq-rco-iq2_xxs-strata
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq2_xxs-strata
+  version: 0.0.0-gallery.9bdeade56f10
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 2.25-bit
+    GSQ-RCO quantization (IQ2_XXS, 26.21 GiB), the smallest size, which Strata says fits a 32 GB card easily and keeps most experts on a 24 GB card; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 31 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf
+        sha256: b989bc6f1353aae89e4678e8c46031fb3d699c4a245674e8d875a4c1f46b7906
+        uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+        sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+        sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+        sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+      - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+        sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+        uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+    overrides:
+      backend: strata
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+        - image
+      known_usecases:
+        - chat
+        - vision
+      options:
+        - family:nemochonk
+        - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf
+      parameters:
+        min_p: 0.005
+        model: strata/models/nemochonk-nano-95b-a7b
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
+- kind: model
   id: qwen3.5-4b-3d-coder-q8
   name: qwen3.5-4b-3d-coder-q8
   version: 0.0.0-gallery.c8b9b5e56596
@@ -5011,8 +5474,8 @@
   version: 0.0.0-gallery.de98a2203208
   description: |
     Ternary Bonsai 2 2B is a vision-language model derived from Qwen3.5-2B
-    with ternary transformer weights. This PQ2_0 build uses the Bonsai
-    backend and includes the Q8_0 vision projector. The three standard
+    with ternary transformer weights. This PQ2_0 build includes
+    the Q8_0 vision projector. The three standard
     packings contain the same weights in different storage layouts.
   license: apache-2.0
   urls:
@@ -5038,7 +5501,7 @@
         sha256: ac9934e8d7966d0d62442c202ec8fdad99a045dea79366c1a4a246a46f5c0533
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf/resolve/683f7be2629342a50987627b40881e54761a2430/Ternary-Bonsai-2-2B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 32768
       function:
         automatic_tool_parsing_fallback: true
@@ -5069,8 +5532,8 @@
   version: 0.0.0-gallery.a0b5119034e1
   description: |
     Ternary Bonsai 2 2B is a vision-language model derived from Qwen3.5-2B
-    with ternary transformer weights. This PTQ1_0 build uses the Bonsai
-    backend and includes the Q8_0 vision projector. The three standard
+    with ternary transformer weights. This PTQ1_0 build includes
+    the Q8_0 vision projector. The three standard
     packings contain the same weights in different storage layouts.
   license: apache-2.0
   urls:
@@ -5096,7 +5559,7 @@
         sha256: ac9934e8d7966d0d62442c202ec8fdad99a045dea79366c1a4a246a46f5c0533
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf/resolve/683f7be2629342a50987627b40881e54761a2430/Ternary-Bonsai-2-2B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 32768
       function:
         automatic_tool_parsing_fallback: true
@@ -5124,8 +5587,8 @@
   version: 0.0.0-gallery.762a52ed03ee
   description: |
     Ternary Bonsai 2 2B is a vision-language model derived from Qwen3.5-2B
-    with ternary transformer weights. This Q2_0 build uses the Bonsai
-    backend and includes the Q8_0 vision projector. The three standard
+    with ternary transformer weights. This Q2_0 build includes
+    the Q8_0 vision projector. The three standard
     packings contain the same weights in different storage layouts.
   license: apache-2.0
   urls:
@@ -5151,7 +5614,7 @@
         sha256: ac9934e8d7966d0d62442c202ec8fdad99a045dea79366c1a4a246a46f5c0533
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf/resolve/683f7be2629342a50987627b40881e54761a2430/Ternary-Bonsai-2-2B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 32768
       function:
         automatic_tool_parsing_fallback: true
@@ -5179,8 +5642,8 @@
   version: 0.0.0-gallery.275b12980f1b
   description: |
     Ternary Bonsai 2 9B is a vision-language model derived from Qwen3.5-9B
-    with ternary transformer weights. This PQ2_0 build uses the Bonsai
-    backend and includes the Q8_0 vision projector. The three standard
+    with ternary transformer weights. This PQ2_0 build includes
+    the Q8_0 vision projector. The three standard
     packings contain the same weights in different storage layouts.
   license: apache-2.0
   urls:
@@ -5206,7 +5669,7 @@
         sha256: e0cb6f6988cea323ef798cd77d019bbb819af75582f034eaab0e7232314953db
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/resolve/5b2abb02362efbed46bbe204014b02837778b2c2/Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 32768
       function:
         automatic_tool_parsing_fallback: true
@@ -5237,8 +5700,8 @@
   version: 0.0.0-gallery.fd060a8d2e1e
   description: |
     Ternary Bonsai 2 9B is a vision-language model derived from Qwen3.5-9B
-    with ternary transformer weights. This PTQ1_0 build uses the Bonsai
-    backend and includes the Q8_0 vision projector. The three standard
+    with ternary transformer weights. This PTQ1_0 build includes
+    the Q8_0 vision projector. The three standard
     packings contain the same weights in different storage layouts.
   license: apache-2.0
   urls:
@@ -5264,7 +5727,7 @@
         sha256: e0cb6f6988cea323ef798cd77d019bbb819af75582f034eaab0e7232314953db
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/resolve/5b2abb02362efbed46bbe204014b02837778b2c2/Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 32768
       function:
         automatic_tool_parsing_fallback: true
@@ -5292,8 +5755,8 @@
   version: 0.0.0-gallery.ba7c9dff50f8
   description: |
     Ternary Bonsai 2 9B is a vision-language model derived from Qwen3.5-9B
-    with ternary transformer weights. This Q2_0 build uses the Bonsai
-    backend and includes the Q8_0 vision projector. The three standard
+    with ternary transformer weights. This Q2_0 build includes
+    the Q8_0 vision projector. The three standard
     packings contain the same weights in different storage layouts.
   license: apache-2.0
   urls:
@@ -5319,7 +5782,7 @@
         sha256: e0cb6f6988cea323ef798cd77d019bbb819af75582f034eaab0e7232314953db
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/resolve/5b2abb02362efbed46bbe204014b02837778b2c2/Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 32768
       function:
         automatic_tool_parsing_fallback: true
@@ -8451,9 +8914,7 @@
   description: |
     Ternary Bonsai 2 27B (PrismML) is a 27B-class reasoning model with ternary
     transformer weights. This PTQ1_0 build packs the trits densely at 1.75 bits
-    per weight (5.95 GB) and includes the Q8_0 vision projector. PTQ1_0 is a
-    Prism-private GGUF type, so the entry uses the bonsai backend (PrismML's
-    llama.cpp fork) instead of stock llama.cpp.
+    per weight (5.95 GB) and includes the Q8_0 vision projector.
   license: apache-2.0
   urls:
     - https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
@@ -8479,7 +8940,7 @@
         sha256: 6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf/resolve/main/Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       function:
         automatic_tool_parsing_fallback: true
         grammar:
@@ -8867,7 +9328,7 @@
     files:
       - filename: ds4flash.gguf
         uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
-        sha256: 61bc7bf68cd68f4e11b8067cdca372e919f661135974fd6f481305ba63130255
+        sha256: 839a58d597588b2612eef1652af68239e2fa3d817685dfba4389e2a19e57121a
     overrides:
       backend: ds4
       function:
@@ -24302,8 +24763,6 @@
     matching full-precision 8B instruct models at ~70.5 average across 6 benchmark
     categories.
 
-    The Q1_0 quantization is only decodable by the PrismML llama.cpp fork, so this entry
-    runs on LocalAI's `bonsai` backend (that fork), not the stock `llama-cpp` backend.
     License: Apache 2.0.
   license: apache-2.0
   urls:
@@ -24329,7 +24788,7 @@
         sha256: 284a335aa3fb2ced3b1b01fcb40b08aa783e3b70832767f0dd2e3fdfa134bd54
         uri: huggingface://prism-ml/Bonsai-8B-gguf/Bonsai-8B-Q1_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       parameters:
         model: bonsai/models/Bonsai-8B-gguf/Bonsai-8B-Q1_0.gguf
         temperature: 0.5
@@ -24346,8 +24805,7 @@
     zero state recovers more of the full-precision model than the 1-bit build: it ranks 2nd
     among compared 6-9B models at 75.5 average despite being ~1/8th their size.
 
-    Q2_0 is the recommended, ternary-lossless variant. The Q2_0 kernels are only in the
-    PrismML llama.cpp fork, so this runs on LocalAI's `bonsai` backend. License: Apache 2.0.
+    Q2_0 is the recommended, ternary-lossless variant. License: Apache 2.0.
   license: apache-2.0
   urls:
     - https://huggingface.co/prism-ml/Ternary-Bonsai-8B-gguf
@@ -24372,7 +24830,7 @@
         sha256: 3c8d70470a5d97e5a2b9410ddd899cb740116591462626c60cb2fead6448f60b
         uri: huggingface://prism-ml/Ternary-Bonsai-8B-gguf/Ternary-Bonsai-8B-Q2_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       parameters:
         model: bonsai/models/Ternary-Bonsai-8B-gguf/Ternary-Bonsai-8B-Q2_0.gguf
         temperature: 0.5
@@ -24388,7 +24846,7 @@
   description: |
     Ternary Bonsai 8B (PrismML), GGUF Q2_0 with group-64 packing (each FP16 scale shared
     across 64 weights instead of 128). Slightly larger (~2.31 GB) but matches llama.cpp's
-    native 64-value Q2_0 block layout. Runs on LocalAI's `bonsai` backend. License: Apache 2.0.
+    native 64-value Q2_0 block layout. License: Apache 2.0.
   license: apache-2.0
   urls:
     - https://huggingface.co/prism-ml/Ternary-Bonsai-8B-gguf
@@ -24413,7 +24871,7 @@
         sha256: e17b298d84ee78797916ae5c2ecc8211469cc65cccfe3080cd9a9bb503fbc55e
         uri: huggingface://prism-ml/Ternary-Bonsai-8B-gguf/Ternary-Bonsai-8B-Q2_0_g64.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       parameters:
         model: bonsai/models/Ternary-Bonsai-8B-gguf/Ternary-Bonsai-8B-Q2_0_g64.gguf
         temperature: 0.5
@@ -24426,7 +24884,7 @@
   version: 0.0.0-gallery.d2053cea5911
   description: |
     Ternary Bonsai 8B (PrismML), GGUF PQ2_0 (packed Q2_0) ternary variant (~2.18 GB).
-    Same {-1, 0, +1} weight alphabet as Q2_0. Runs on LocalAI's `bonsai` backend.
+    Same {-1, 0, +1} weight alphabet as Q2_0.
     License: Apache 2.0.
   license: apache-2.0
   urls:
@@ -24452,7 +24910,7 @@
         sha256: 1376f942aa90e60f7b570c1d81b3916fea1315ff85aa1c4d19006af68fb4b922
         uri: huggingface://prism-ml/Ternary-Bonsai-8B-gguf/Ternary-Bonsai-8B-PQ2_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       parameters:
         model: bonsai/models/Ternary-Bonsai-8B-gguf/Ternary-Bonsai-8B-PQ2_0.gguf
         temperature: 0.5
@@ -24471,8 +24929,7 @@
     91.66, coding 81.88). Ships an optional 4-bit vision tower (mmproj) for image input,
     included here.
 
-    The Q1_0_g128 weights and hybrid-attention kernels are only in the PrismML llama.cpp
-    fork, so this runs on LocalAI's `bonsai` backend. A GPU is recommended. License: Apache 2.0.
+    A GPU is recommended. License: Apache 2.0.
   license: apache-2.0
   urls:
     - https://huggingface.co/prism-ml/Bonsai-27B-gguf
@@ -24501,7 +24958,7 @@
         sha256: eb561d41a7bbeb0fcf04883c8af11078ef6cae0a66862a0b68443cfca495269d
         uri: huggingface://prism-ml/Bonsai-27B-gguf/Bonsai-27B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       mmproj: bonsai/mmproj/Bonsai-27B-gguf/Bonsai-27B-mmproj-Q8_0.gguf
       parameters:
         model: bonsai/models/Bonsai-27B-gguf/Bonsai-27B-Q1_0.gguf
@@ -24520,8 +24977,7 @@
     thinking-mode benchmarks) - a higher score than a conventional IQ2_XXS build at less
     than two-thirds its footprint. Ships an optional 4-bit vision tower (mmproj), included.
 
-    The Q2_0 weights and hybrid-attention kernels are only in the PrismML llama.cpp fork,
-    so this runs on LocalAI's `bonsai` backend. A GPU is recommended. License: Apache 2.0.
+    A GPU is recommended. License: Apache 2.0.
   license: apache-2.0
   urls:
     - https://huggingface.co/prism-ml/Ternary-Bonsai-27B-gguf
@@ -24550,7 +25006,7 @@
         sha256: eb561d41a7bbeb0fcf04883c8af11078ef6cae0a66862a0b68443cfca495269d
         uri: huggingface://prism-ml/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       mmproj: bonsai/mmproj/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-mmproj-Q8_0.gguf
       parameters:
         model: bonsai/models/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-Q2_0.gguf
@@ -24566,7 +25022,7 @@
   version: 0.0.0-gallery.5f7d6caff779
   description: |
     Ternary Bonsai 27B (PrismML), GGUF PQ2_0 (packed Q2_0) ternary variant (~7.17 GB) with
-    the 4-bit vision tower (mmproj) included. Runs on LocalAI's `bonsai` backend.
+    the 4-bit vision tower (mmproj) included.
     License: Apache 2.0.
   license: apache-2.0
   urls:
@@ -24596,7 +25052,7 @@
         sha256: eb561d41a7bbeb0fcf04883c8af11078ef6cae0a66862a0b68443cfca495269d
         uri: huggingface://prism-ml/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       mmproj: bonsai/mmproj/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-mmproj-Q8_0.gguf
       parameters:
         model: bonsai/models/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-PQ2_0.gguf
@@ -24611,7 +25067,7 @@
   description: |
     Ternary Bonsai 27B (PrismML), GGUF Q2_0 with group-64 packing (~7.59 GB), matching
     llama.cpp's native 64-value Q2_0 block layout, with the 4-bit vision tower (mmproj)
-    included. Runs on LocalAI's `bonsai` backend. License: Apache 2.0.
+    included. License: Apache 2.0.
   license: apache-2.0
   urls:
     - https://huggingface.co/prism-ml/Ternary-Bonsai-27B-gguf
@@ -24640,7 +25096,7 @@
         sha256: eb561d41a7bbeb0fcf04883c8af11078ef6cae0a66862a0b68443cfca495269d
         uri: huggingface://prism-ml/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       mmproj: bonsai/mmproj/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-mmproj-Q8_0.gguf
       parameters:
         model: bonsai/models/Ternary-Bonsai-27B-gguf/Ternary-Bonsai-27B-Q2_g64.gguf
@@ -34152,20 +34608,16 @@
   schemaVersion: 1
   model:
     url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: parakeet-cpp/tdt-0.6b-v3-f16.gguf
+        sha256: 8ba47343e1e919895aca90e099150a01ed203ee0942d8ed31e27295efc5abb22
+        uri: huggingface://mudler/parakeet-cpp-gguf/tdt-0.6b-v3-f16.gguf
     overrides:
-      artifacts:
-        - name: model
-          source:
-            allow_patterns:
-              - '*.nemo'
-            repo: nvidia/parakeet-tdt-0.6b-v3
-            type: huggingface
-          target: model
-      backend: nemo
+      backend: parakeet-cpp
       known_usecases:
         - transcript
       parameters:
-        model: nvidia/parakeet-tdt-0.6b-v3
+        model: parakeet-cpp/tdt-0.6b-v3-f16.gguf
 - kind: model
   id: voxtral-mini-4b-realtime
   name: voxtral-mini-4b-realtime
@@ -35553,7 +36005,7 @@
     files:
       - filename: kokoro-int8-multi-lang-v1_0.tar.bz2
         uri: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2
-        sha256: 72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653
+        sha256: 986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7
     overrides:
       known_usecases:
         - tts
@@ -42495,6 +42947,100 @@
         any_to_any: true
         vad: silero-vad-ggml
 - kind: model
+  id: minicpm-o-5.5
+  name: minicpm-o-5.5
+  version: 0.0.0-gallery.000000000000
+  description: |
+    OpenBMB MiniCPM-o 5.5 on the llama-cpp-omni backend (Q4_K_M weights, F16 audio, vision and speech modules,
+    about 21 GB in total). One any-to-any model: it takes text, images, audio and video and answers with text
+    and speech. Chat completions can return speech (modalities: [text, audio]) and call tools, and
+    /v1/realtime runs a full-duplex voice session on the model, which listens all the time and decides itself
+    when to speak. The voice is the model's default voice.
+    One session runs at a time per model process: a realtime session holds the model, and changing between chat
+    and realtime makes it load again (about 8 seconds). Video input needs ffmpeg on the PATH.
+    Licensed under Apache 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - gguf
+    - multimodal
+    - vision
+    - audio
+    - speech
+    - tts
+    - realtime
+    - any-to-any
+    - tool-calling
+    - cpu
+    - gpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: MiniCPM-o-5_5/MiniCPM-o-5_5-Q4_K_M.gguf
+        sha256: 20988ab7be8e2236c7d6fd3eed3647bb2ff240d09a8c02a3c0e94f63d194389b
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/MiniCPM-o-5_5-Q4_K_M.gguf
+      - filename: MiniCPM-o-5_5/audio/MiniCPM-o-5_5-audio-F16.gguf
+        sha256: b7e0f0c105a0acfd4da33c858c50e69a2bb57f68f81d8fdf89f26cd386f45cef
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/audio/MiniCPM-o-5_5-audio-F16.gguf
+      - filename: MiniCPM-o-5_5/vision/MiniCPM-o-5_5-vision-F16.gguf
+        sha256: f7db92342114362372ad502159ff1ed2f457c04d2de0145a48ad57bfed8c7d6b
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/vision/MiniCPM-o-5_5-vision-F16.gguf
+      - filename: MiniCPM-o-5_5/tts/MiniCPM-o-5_5-tts-F16.gguf
+        sha256: 124ecc2d496e5cd44a694bb47db9fbc2247d73be987e77ce979591f9be03f521
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/tts/MiniCPM-o-5_5-tts-F16.gguf
+      - filename: MiniCPM-o-5_5/tts/MiniCPM-o-5_5-projector-F16.gguf
+        sha256: 3e60e7ecb957016c24c502f23358af95127116e6010445439ef063176f7353fd
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/tts/MiniCPM-o-5_5-projector-F16.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/encoder.gguf
+        sha256: b8184d7a78d5bc40ae88aee946fdec898f4dd07f10fc966258dc951dc5db93b8
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/encoder.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/flow_matching.gguf
+        sha256: f8d710a1bd986f2a4e8e826df42580f10b7f700150a653c4f6534d0bb8b00ad7
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/flow_matching.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/flow_extra.gguf
+        sha256: df73ff4e43f7b1f96b8ffcf546c5d0fc49fa177c3d9f6d5c4b9acfe9e61c4905
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/flow_extra.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/causal_hift.gguf
+        sha256: 9bbba4ea8d102c6c31d20d889c054c3845eb99c5180959acd8b5f234a8415a73
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/causal_hift.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/prompt_cache.gguf
+        sha256: 419aeed1da6d65e37453b93e3f71637176ac3fc04900f59151b8dd0aa6ed3486
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/prompt_cache.gguf
+    overrides:
+      backend: llama-cpp-omni
+      context_size: 8192
+      function:
+        grammar:
+          disable: true
+        xml_format:
+          scope_start: "<tool_call>"
+          tool_start: "<function name=\""
+          tool_sep: "\">"
+          key_start: "<param name=\""
+          key_val_sep: "\">"
+          val_end: "</param>"
+          tool_end: "</function>"
+          scope_end: "</tool_call>"
+      gpu_layers: 99
+      known_output_modalities:
+        - text
+        - audio
+      known_usecases:
+        - chat
+        - realtime_audio
+      parameters:
+        model: MiniCPM-o-5_5/MiniCPM-o-5_5-Q4_K_M.gguf
+      pipeline:
+        any_to_any: true
+      template:
+        use_tokenizer_template: true
+- kind: model
   id: lfm3-audio-2b
   name: lfm3-audio-2b
   version: 0.0.0-gallery.000000000000
@@ -45177,13 +45723,16 @@
   schemaVersion: 1
   model:
     url: github:mudler/LocalAI/gallery/virtual.yaml@master
-    size: 116MB
+    files:
+      - filename: rfdetr-base-f16.gguf
+        sha256: 8a68b21a90478564bcbb758557069a618d96e25e7c358207fd85ba45b90faf52
+        uri: huggingface://mudler/rfdetr-cpp-base/rfdetr-base-f16.gguf
     overrides:
-      backend: rfdetr
+      backend: rfdetr-cpp
       known_usecases:
         - detection
       parameters:
-        model: rfdetr-base
+        model: rfdetr-base-f16.gguf
 - kind: model
   id: rfdetr-cpp-nano
   name: rfdetr-cpp-nano
@@ -63296,6 +63845,8 @@
       parameters:
         model: stablediffusion-cpp/models/flux-2-klein-4b-Q4_0.gguf
       step: 4
+    variants:
+      - model: flux.2-klein-4b-q8_0-ggml
 - kind: model
   id: flux.2-klein-9b
   name: flux.2-klein-9b
@@ -63402,6 +63953,8 @@
       parameters:
         model: stablediffusion-cpp/models/flux3_image_klein_sd-Q4_K_M.gguf
       step: 16
+    variants:
+      - model: flux.3-image-klein-q8_0
 - kind: model
   id: flux.3-image-klein-q8_0
   name: flux.3-image-klein-q8_0
@@ -63511,6 +64064,8 @@
       parameters:
         model: stablediffusion-cpp/models/flux3_image_klein-Q4_K_M.gguf
       step: 20
+    variants:
+      - model: flux.3-image-klein-base-q8_0
 - kind: model
   id: flux.3-image-klein-base-q8_0
   name: flux.3-image-klein-base-q8_0
@@ -63672,6 +64227,8 @@
       parameters:
         model: stablediffusion-cpp/models/moss_image_sft_int8_convrot.safetensors
       step: 20
+    variants:
+      - model: moss-image-sft-q4_k-ggml
 - kind: model
   id: Z-Image-Turbo
   name: Z-Image-Turbo
@@ -64089,6 +64646,122 @@
       parameters:
         model: qwen_image_2.1-Q8_0.gguf
       step: 25
+- kind: model
+  id: qwen-image-2.1-turbo-q4_k_m-ggml
+  name: qwen-image-2.1-turbo-q4_k_m-ggml
+  version: 0.0.0-gallery.68f6de67a36f
+  description: |
+    Qwen-Image 2.1 Turbo is the 8-step distilled version of the Qwen-Image 2.1 image generation model, with strong prompt adherence and accurate text rendering (English and Chinese). It uses Qwen3-VL-8B as the text encoder and its own VAE, and supports both text-to-image and image editing: pass reference images to edit them.
+
+    This is the Q4_K_M (4-bit) quantization (~4.2GB diffusion model) by Unsloth (Dynamic 2.0) for stable-diffusion.cpp. The bundle also pulls the Qwen3-VL-8B-Instruct text encoder with its vision projector (used for image editing) and the Qwen-Image 2.1 VAE. It is meant for 8 steps at CFG 1. Use image dimensions divisible by 32.
+  license: qwen-research
+  urls:
+    - https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+    - https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF
+  tags:
+    - qwen
+    - qwen-image
+    - text-to-image
+    - image-to-image
+    - image-editing
+    - text-rendering
+    - multilingual
+    - gguf
+    - quantized
+    - diffusion
+    - turbo
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-Image/qwen_image_logo.png
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: qwen-image-2.1-turbo-Q4_K_M.gguf
+        sha256: 8940e8b522af886e0c0f5afddf720e82dd223cb9a43580b5f61c4d740452ac20
+        uri: huggingface://unsloth/Qwen-Image-2.1-Turbo-GGUF/qwen-image-2.1-turbo-Q4_K_M.gguf
+      - filename: Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        sha256: 108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+      - filename: mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        sha256: d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/mmproj-F16.gguf
+      - filename: qwen_image_2.1_vae_bf16.safetensors
+        sha256: bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9
+        uri: https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors
+    overrides:
+      backend: stablediffusion-ggml
+      cfg_scale: 1
+      options:
+        - diffusion_model
+        - llm_path:Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        - llm_vision_path:mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        - vae_path:qwen_image_2.1_vae_bf16.safetensors
+        - sampler:euler
+        - offload_params_to_cpu:true
+      parameters:
+        model: qwen-image-2.1-turbo-Q4_K_M.gguf
+      step: 8
+    variants:
+      - model: qwen-image-2.1-turbo-q8_0-ggml
+- kind: model
+  id: qwen-image-2.1-turbo-q8_0-ggml
+  name: qwen-image-2.1-turbo-q8_0-ggml
+  version: 0.0.0-gallery.ff4c55206829
+  description: |
+    Qwen-Image 2.1 Turbo is the 8-step distilled version of the Qwen-Image 2.1 image generation model, with strong prompt adherence and accurate text rendering (English and Chinese). It uses Qwen3-VL-8B as the text encoder and its own VAE, and supports both text-to-image and image editing: pass reference images to edit them.
+
+    This is the Q8_0 (8-bit) quantization (~7.6GB diffusion model) by Unsloth (Dynamic 2.0) for stable-diffusion.cpp. The bundle also pulls the Qwen3-VL-8B-Instruct text encoder with its vision projector (used for image editing) and the Qwen-Image 2.1 VAE. It is meant for 8 steps at CFG 1. Use image dimensions divisible by 32.
+  license: qwen-research
+  urls:
+    - https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+    - https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF
+  tags:
+    - qwen
+    - qwen-image
+    - text-to-image
+    - image-to-image
+    - image-editing
+    - text-rendering
+    - multilingual
+    - gguf
+    - quantized
+    - diffusion
+    - turbo
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-Image/qwen_image_logo.png
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: qwen-image-2.1-turbo-Q8_0.gguf
+        sha256: 399d2ddc3636f36456e2f5bfa57187da4e38721bc046430317f42a9eab5b1712
+        uri: huggingface://unsloth/Qwen-Image-2.1-Turbo-GGUF/qwen-image-2.1-turbo-Q8_0.gguf
+      - filename: Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        sha256: 108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+      - filename: mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        sha256: d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/mmproj-F16.gguf
+      - filename: qwen_image_2.1_vae_bf16.safetensors
+        sha256: bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9
+        uri: https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors
+    overrides:
+      backend: stablediffusion-ggml
+      cfg_scale: 1
+      options:
+        - diffusion_model
+        - llm_path:Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        - llm_vision_path:mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        - vae_path:qwen_image_2.1_vae_bf16.safetensors
+        - sampler:euler
+        - offload_params_to_cpu:true
+      parameters:
+        model: qwen-image-2.1-turbo-Q8_0.gguf
+      step: 8
 - kind: model
   id: qwen-image-2.1-anime-fusal-gguf
   name: qwen-image-2.1-anime-fusal-gguf
@@ -72082,6 +72755,9 @@
       name: parakeet-cpp-phonon-2.5-q4_k
       parameters:
         model: parakeet-cpp/phonon-2.5-q4_k.gguf
+    variants:
+      - model: parakeet-cpp-phonon-2.5-f16
+      - model: parakeet-cpp-phonon-2.5-q8_0
 - kind: model
   id: parakeet-cpp-phonon-2.5-packed
   name: parakeet-cpp-phonon-2.5-packed
@@ -72238,6 +72914,9 @@
       name: parakeet-cpp-phonon-2.5-english-q4_k
       parameters:
         model: parakeet-cpp/phonon-2.5-english-q4_k.gguf
+    variants:
+      - model: parakeet-cpp-phonon-2.5-english-f16
+      - model: parakeet-cpp-phonon-2.5-english-q8_0
 - kind: model
   id: parakeet-cpp-phonon-2.5-english-packed
   name: parakeet-cpp-phonon-2.5-english-packed
@@ -72583,6 +73262,8 @@
         - vad:true
       parameters:
         model: parakeet-cpp/ultra-q8_0.gguf
+    variants:
+      - model: parakeet-cpp-moondream-ultra-f16
 - kind: model
   id: parakeet-cpp-moondream-redux-packed
   name: parakeet-cpp-moondream-redux-packed
@@ -72706,6 +73387,8 @@
         - vad:true
       parameters:
         model: parakeet-cpp/redux-q8_0.gguf
+    variants:
+      - model: parakeet-cpp-moondream-redux-f16
 - kind: model
   id: parakeet-cpp-fluid-speech-pro
   name: parakeet-cpp-fluid-speech-pro
@@ -72746,6 +73429,8 @@
       name: parakeet-cpp-fluid-speech-pro
       parameters:
         model: parakeet-cpp/fluid-speech-pro-q8_0.gguf
+    variants:
+      - model: parakeet-cpp-fluid-speech-pro-f32
 - kind: model
   id: parakeet-cpp-fluid-speech-pro-f32
   name: parakeet-cpp-fluid-speech-pro-f32
@@ -75021,8 +75706,8 @@
     url: github:mudler/LocalAI/gallery/virtual.yaml@master
     files:
       - filename: vibevoice-realtime-0.5b-q4_k.gguf
-        sha256: 483e1922a9077e3fc66b7947a4d6fee3dfd8edc30afde3410efa5bb386bc0392
         uri: huggingface://cstr/vibevoice-realtime-0.5b-GGUF/vibevoice-realtime-0.5b-q4_k.gguf
+        sha256: 86bbd0f8d1e2df80117d0a79447193804643bf9204037849a971af983d9c7fcd
     overrides:
       backend: crispasr
       known_usecases:
@@ -80195,8 +80880,8 @@
     url: github:mudler/LocalAI/gallery/virtual.yaml@master
     files:
       - filename: llama-cpp/models/mudler/NVIDIA-Nemotron-3-Super-120B-A12B-APEX-GGUF/Nemotron-3-Super-120B-A12B-APEX-I-Mini.gguf
-        sha256: e0f4cf9c14ff81537cae1f6fd5cc7b098726ae3ed5dce913b69ee789cb88d60e
         uri: https://huggingface.co/mudler/NVIDIA-Nemotron-3-Super-120B-A12B-APEX-GGUF/resolve/main/Nemotron-3-Super-120B-A12B-APEX-I-Mini.gguf
+        sha256: 3e6fbe38a87305b4772a2bf01cd7f04413b2db5d9321b42c95f797c9025b7285
     overrides:
       backend: llama-cpp
       known_usecases:
@@ -88987,7 +89672,7 @@
   version: 0.0.0-gallery.1d0277f88522
   description: |
     Swift Bonsai 2 is ukisai's experimental 27B reasoning model derived from Ternary Bonsai 2.
-    This PQ2_0 GGUF contains the updated merged Swift weights and runs text chat through LocalAI's Bonsai backend.
+    This PQ2_0 GGUF contains the updated merged Swift weights for text chat.
   license: apache-2.0
   urls:
     - https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF
@@ -89012,7 +89697,7 @@
         sha256: 5912bb739217cf25b4283a098c7b893d9baff36bdf2e72d3dbf4cb999d5633d5
         uri: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF/resolve/a3bdac086bbb6b04d87d0108d18943b5f63868f7/Swift-Bonsai-2-PQ2_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 32768
       known_usecases:
         - chat
@@ -89205,7 +89890,7 @@
   version: 0.0.0-gallery.e04cfd543a41
   description: |
     Hikari's Ternary Bonsai 2 27B Abliterated is a preview release with reduced refusals for text chat and reasoning.
-    This PQ2_0 GGUF build requires the Bonsai backend and uses the embedded chat template with medium reasoning effort.
+    This PQ2_0 GGUF build uses the embedded chat template with medium reasoning effort.
     The configuration defaults to 32,768 context tokens.
   license: apache-2.0
   urls:
@@ -89229,7 +89914,7 @@
         sha256: 41a362f422b70a8c2dc74a3cc14447ad0ea702c440f0dbe41dc1796da7b7e342
         uri: https://huggingface.co/Hikari07jp/Ternary-Bonsai-2-27B-Abliterated-GGUF/resolve/e7f6daf95ab820ef8de7d8f5e883d95d546ab02c/Ternary-Bonsai-2-27B-Abliterated-PQ2_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       chat_template_kwargs:
         reasoning_effort: medium
       context_size: 32768
@@ -89255,7 +89940,7 @@
   description: |
     Bonsai 2 27B Ternary CRACK is dealignai's abliterated version of PrismML's
     Ternary Bonsai 2. This PQ2_0 build includes the Q8_0 vision projector for
-    image input and uses the Bonsai backend for PrismML's ternary format.
+    image input.
     The default context is 8,192 tokens. License: Apache 2.0.
   license: apache-2.0
   urls:
@@ -89281,7 +89966,7 @@
         sha256: 6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf/resolve/b072e1d3b35a0a630cece372c2127528e0994386/Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       context_size: 8192
       function:
         automatic_tool_parsing_fallback: true
@@ -90359,122 +91044,6 @@
         temperature: 0.5
         top_k: 64
         top_p: 0.95
-      template:
-        use_tokenizer_template: true
-- kind: model
-  id: mitsuba-comfyui-27b
-  name: mitsuba-comfyui-27b
-  version: 0.0.0-gallery.824aee2b328a
-  description: |
-    Mitsuba-ComfyUI is a 27B Qwen3.8 derivative tuned for image descriptions
-    and image/video prompt writing in Japanese and English. This PQ2_0 ternary
-    build uses the bonsai backend with a Q8_0 vision projector and a 32K-token
-    default context. Thinking is disabled as required by the publisher.
-    The publisher does not recommend this model for coding.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/Qwen/Qwen3.8-27B
-    - https://huggingface.co/isichan-ai/Mitsuba-ComfyUI-27B-GGUF
-  tags:
-    - llm
-    - gguf
-    - cpu
-    - gpu
-    - bonsai
-    - vision
-    - multimodal
-    - prompt-generation
-  channel: gallery
-  policy:
-    requireSignature: false
-  schemaVersion: 1
-  model:
-    url: github:mudler/LocalAI/gallery/virtual.yaml@master
-    files:
-      - filename: bonsai/models/Mitsuba-ComfyUI-27B-v1.18/Mitsuba-ComfyUI-27B-v1.18-PQ2_0.gguf
-        sha256: cc45a52123860da817b704e3b35495e90c9a67c74ae697a6314775a4c7318791
-        uri: https://huggingface.co/isichan-ai/Mitsuba-ComfyUI-27B-GGUF/resolve/c3f7194d835d170db2a10ffde0647f74c062f915/Mitsuba-ComfyUI-27B-v1.18-PQ2_0.gguf
-      - filename: bonsai/mmproj/Mitsuba-ComfyUI-27B-v1.18/mmproj-Q8_0.gguf
-        sha256: 6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903
-        uri: https://huggingface.co/isichan-ai/Mitsuba-ComfyUI-27B-GGUF/resolve/c3f7194d835d170db2a10ffde0647f74c062f915/mmproj-Q8_0.gguf
-    overrides:
-      backend: bonsai
-      chat_template_kwargs:
-        enable_thinking: false
-      context_size: 32768
-      known_usecases:
-        - chat
-        - vision
-      mmproj: bonsai/mmproj/Mitsuba-ComfyUI-27B-v1.18/mmproj-Q8_0.gguf
-      options:
-        - use_jinja:true
-        - reasoning_budget:0
-        - mmproj_use_gpu:false
-      parameters:
-        model: bonsai/models/Mitsuba-ComfyUI-27B-v1.18/Mitsuba-ComfyUI-27B-v1.18-PQ2_0.gguf
-        temperature: 0.6
-        top_k: 20
-        top_p: 0.95
-      reasoning_effort: none
-      template:
-        use_tokenizer_template: true
-    variants:
-      - model: mitsuba-comfyui-27b-ptq1
-- kind: model
-  id: mitsuba-comfyui-27b-ptq1
-  name: mitsuba-comfyui-27b-ptq1
-  version: 0.0.0-gallery.239b50ff46bd
-  description: |
-    Mitsuba-ComfyUI is a 27B Qwen3.8 derivative tuned for image descriptions
-    and image/video prompt writing in Japanese and English. This PTQ1_0 ternary
-    build uses the bonsai backend with a Q8_0 vision projector and a 32K-token
-    default context. Thinking is disabled as required by the publisher.
-    The publisher does not recommend this model for coding.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/Qwen/Qwen3.8-27B
-    - https://huggingface.co/isichan-ai/Mitsuba-ComfyUI-27B-GGUF
-  tags:
-    - llm
-    - gguf
-    - cpu
-    - gpu
-    - bonsai
-    - vision
-    - multimodal
-    - prompt-generation
-  channel: gallery
-  policy:
-    requireSignature: false
-  schemaVersion: 1
-  model:
-    url: github:mudler/LocalAI/gallery/virtual.yaml@master
-    files:
-      - filename: bonsai/models/Mitsuba-ComfyUI-27B-v1.18/Mitsuba-ComfyUI-27B-v1.18-PTQ1_0.gguf
-        sha256: b69c8e7cf3ff883d640479b88f7585348e8aaf3fd130a1e4217eec2f65bed934
-        uri: https://huggingface.co/isichan-ai/Mitsuba-ComfyUI-27B-GGUF/resolve/c3f7194d835d170db2a10ffde0647f74c062f915/Mitsuba-ComfyUI-27B-v1.18-PTQ1_0.gguf
-      - filename: bonsai/mmproj/Mitsuba-ComfyUI-27B-v1.18/mmproj-Q8_0.gguf
-        sha256: 6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903
-        uri: https://huggingface.co/isichan-ai/Mitsuba-ComfyUI-27B-GGUF/resolve/c3f7194d835d170db2a10ffde0647f74c062f915/mmproj-Q8_0.gguf
-    overrides:
-      backend: bonsai
-      chat_template_kwargs:
-        enable_thinking: false
-      context_size: 32768
-      known_usecases:
-        - chat
-        - vision
-      mmproj: bonsai/mmproj/Mitsuba-ComfyUI-27B-v1.18/mmproj-Q8_0.gguf
-      options:
-        - use_jinja:true
-        - reasoning_budget:0
-        - mmproj_use_gpu:false
-      parameters:
-        model: bonsai/models/Mitsuba-ComfyUI-27B-v1.18/Mitsuba-ComfyUI-27B-v1.18-PTQ1_0.gguf
-        temperature: 0.6
-        top_k: 20
-        top_p: 0.95
-      reasoning_effort: none
       template:
         use_tokenizer_template: true
 - kind: model
@@ -94826,7 +95395,7 @@
         sha256: e287342d92332fa3577ed1d42e921dac9370c08da58ba9337fa450f6cc76cfd7
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/main/Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf
     overrides:
-      backend: bonsai
+      backend: llama-cpp
       function:
         automatic_tool_parsing_fallback: true
         grammar:
@@ -100160,7 +100729,7 @@
 - kind: model
   id: deepseek-v4.1-flash-1214-atomic-iq2_xxs
   name: deepseek-v4.1-flash-1214-atomic-iq2_xxs
-  version: 0.0.0-gallery.f4195682edfc
+  version: 0.0.0-gallery.cd6523c46fc6
   description: |
     DeepSeek-V4.1-Flash-1214 is DeepSeek's upgraded mixture-of-experts release of
     DeepSeek-V4.1-Flash, for reasoning, coding and agent work. It can call
@@ -100175,8 +100744,30 @@
     The entry keeps all experts off the GPU placement (cpu_moe) and serves them
     through a 64 GiB cache on the GPU and a 2 GiB cache in host memory, with a
     context of 131072 tokens. It was tested on a machine with 128 GB of unified
-    memory, where it used about 81 GiB of GPU memory. The cache sizes are fixed:
+    memory, where it used about 86 GiB of GPU memory. The cache sizes are fixed:
     on a machine with less memory, lower moe_cache_mib and context_size.
+
+    The entry also sets the Maximum level of the Faster prompts row
+    (localai_maximum_prompts). It turns on the prompt steps of that level on the
+    hardware where they were measured. They can change the output slightly, about
+    as much as changing the batch size does. With this model on a DGX Spark, at
+    contexts of 4K and 16K tokens (not at 131072), the mean KL divergence from the
+    default settings was 0.0058 with Maximum. The default settings with a prompt
+    micro-batch of 1024 instead of 2048 gave 0.0057. On prompts, the change comes
+    from the larger micro-batch (4096). This was measured with the prompt switches
+    of that level set by hand, not through the single option. Remove this option
+    to get the default settings.
+
+    With a llama-cpp backend that has the prompt sweep (localai_prompt_sweep, on
+    by default), long prompts are read faster with the same output. On a 128 GB
+    DGX Spark with capped clocks, a 123k-token prompt went from 382 to 461 tokens
+    per second with prompt batches of 4096 tokens, as this entry uses there. With
+    the default settings it went from 253 to 350. A 5k-token prompt was read at
+    about 250 tokens per second with this entry's batch size, almost the same
+    with and without the sweep. Generation stayed at about 13 tokens per second.
+    These are one or two runs per setting, with one request at a time. They were
+    not taken with this exact set of options. While one request reads a long
+    prompt, a new request can wait for up to about 40 seconds.
   license: mit
   urls:
     - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
@@ -100234,9 +100825,92 @@
         - cpu_moe:true
         - moe_cache_mib:65536
         - moe_cache_host_mib:2048
+        - localai_maximum_prompts:true
       parameters:
         min_p: 0
         model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00001-of-00007.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: deepseek-v4.1-flash-1214-antirez-iq2_xxs
+  name: deepseek-v4.1-flash-1214-antirez-iq2_xxs
+  version: 0.0.0-gallery.33f6f9abf03b
+  description: |
+    DeepSeek-V4.1-Flash-1214 is a mixture-of-experts model for reasoning, coding
+    and agent work. This is the 2-bit GGUF file that antirez publishes for the ds4
+    engine. Here it runs on the llama-cpp backend.
+
+    It does not load with the llama-cpp backend of LocalAI 5.3.1 or older. Use a
+    newer release, or install the llama-cpp-development backend. Development
+    backends from 28 December 2026 or later have the support, and some platforms get
+    it later than others. With an older backend the model fails to load.
+
+    The download is one file of 366 GB. 203 GB of it is the Engram lookup table,
+    which stays on disk and is read row by row. The experts are streamed from disk
+    too, so use a fast local SSD.
+
+    The settings are for a machine with 128 GB of memory shared by CPU and GPU: a
+    64 GiB expert cache on the GPU, a 2 GiB cache in host memory, and a context of
+    131072 tokens. They were tested on a 128 GB DGX Spark with capped clocks, where
+    at least 18 GiB of memory stayed free. Smaller machines were not tested.
+
+    Measured there with this entry, one request at a time: a 123k-token prompt was
+    read at 380 tokens per second (one run), a 5k-token prompt at 194 to 225. Text
+    was generated at 7 to 11 tokens per second, and at 6.5 after the 123k-token
+    prompt. Chat, tool calls and finding a fact in the 123k-token prompt worked.
+
+    The entry sets localai_maximum_prompts, which reads long prompts faster and can
+    change the output slightly. The size of that change was not measured with this
+    file. Remove the option to get the default settings.
+
+    Compared with deepseek-v4.1-flash-1214-atomic-iq2_xxs (214 GB), this file is
+    larger. It keeps the Engram table in the FP8 format of the original model, where
+    the other one has it in 2 bits. The output, attention and shared-expert layers
+    are Q8_0. The other experts are IQ2_XXS, with Q2_K for the down projections in
+    all layers. Which of the two gives better answers was not measured. This entry
+    has no image input.
+  license: mit
+  urls:
+    - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+    - https://huggingface.co/antirez/deepseek-v4.1-flash-gguf
+  tags:
+    - llm
+    - gguf
+    - deepseek
+    - moe
+    - reasoning
+  icon: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-antirez-IQ2_XXS/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf
+        sha256: 72090daaef7e4337a7a2800cb9cc5a4293feadac97215a7bae8746ee4bc474c9
+        uri: https://huggingface.co/antirez/deepseek-v4.1-flash-gguf/resolve/430c6440ef58ddb561e43d8e7b13ecc0e4a8cc2a/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf
+    overrides:
+      backend: llama-cpp
+      context_size: 131072
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      options:
+        - use_jinja:true
+        - cpu_moe:true
+        - moe_cache_mib:65536
+        - moe_cache_host_mib:2048
+        - localai_maximum_prompts:true
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-antirez-IQ2_XXS/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf
         repeat_penalty: 1
         temperature: 1
         top_p: 1
@@ -100782,5 +101456,2389 @@
         temperature: 1
         top_k: 64
         top_p: 0.95
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: tinyasr-am
+  name: tinyasr-am
+  version: 0.0.0-gallery.77b874210aa2
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: am.
+    Requests use am when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/am.tzf.gz
+        sha256: 51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/am.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:am
+      parameters:
+        model: tinyasr/am.tzf.gz
+- kind: model
+  id: tinyasr-ar
+  name: tinyasr-ar
+  version: 0.0.0-gallery.ed8482b711ea
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: ar, ar-EG, ar-Levantine, ar-Gulf, ar-IQ, ar-MA, ar-DZ, ar-TN, ar-LY, ar-SD, ar-YE, ar-MR.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/ar.tzf.gz
+        sha256: ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/ar.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/ar.tzf.gz
+- kind: model
+  id: tinyasr-be
+  name: tinyasr-be
+  version: 0.0.0-gallery.47a47ed7d2c2
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: be.
+    Requests use be when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/be.tzf.gz
+        sha256: 550c75a2e67f7d9a8f9a294a30d174ea3d4e6823035ce7905581f034c406f744
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/be.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:be
+      parameters:
+        model: tinyasr/be.tzf.gz
+- kind: model
+  id: tinyasr-bg-sr-hr-bs-sl-mk
+  name: tinyasr-bg-sr-hr-bs-sl-mk
+  version: 0.0.0-gallery.74bcfd72a816
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: bg, sr, sr_latn, hr, bs, sl, mk.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/bg-sr-hr-bs-sl-mk.tzf.gz
+        sha256: 5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/bg-sr-hr-bs-sl-mk.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/bg-sr-hr-bs-sl-mk.tzf.gz
+- kind: model
+  id: tinyasr-bn
+  name: tinyasr-bn
+  version: 0.0.0-gallery.dd4342fbf42c
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: bn.
+    Requests use bn when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/bn.tzf.gz
+        sha256: acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/bn.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:bn
+      parameters:
+        model: tinyasr/bn.tzf.gz
+- kind: model
+  id: tinyasr-el
+  name: tinyasr-el
+  version: 0.0.0-gallery.e5c2936d9476
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: el.
+    Requests use el when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/el.tzf.gz
+        sha256: d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/el.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:el
+      parameters:
+        model: tinyasr/el.tzf.gz
+- kind: model
+  id: tinyasr-en-es-it-pt
+  name: tinyasr-en-es-it-pt
+  version: 0.0.0-gallery.283f057984e9
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: en, es, it, pt.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/en-es-it-pt.tzf.gz
+        sha256: 7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-es-it-pt.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/en-es-it-pt.tzf.gz
+- kind: model
+  id: tinyasr-en-fa
+  name: tinyasr-en-fa
+  version: 0.0.0-gallery.01374697efdb
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: en, fa.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/en-fa.tzf.gz
+        sha256: 026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-fa.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/en-fa.tzf.gz
+- kind: model
+  id: tinyasr-en-km
+  name: tinyasr-en-km
+  version: 0.0.0-gallery.a34ea5ffea8c
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: en, km.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/en-km.tzf.gz
+        sha256: 3c967ecf85208ef859f8610084df306b844f01a82f072aeda1413f960774d590
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-km.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/en-km.tzf.gz
+- kind: model
+  id: tinyasr-en-ru-uk
+  name: tinyasr-en-ru-uk
+  version: 0.0.0-gallery.e3a889df935e
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: en, ru, uk.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/en-ru-uk.tzf.gz
+        sha256: 5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-ru-uk.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/en-ru-uk.tzf.gz
+- kind: model
+  id: tinyasr-fa
+  name: tinyasr-fa
+  version: 0.0.0-gallery.fb3cb15933dd
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: fa.
+    Requests use fa when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/fa.tzf.gz
+        sha256: 88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/fa.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:fa
+      parameters:
+        model: tinyasr/fa.tzf.gz
+- kind: model
+  id: tinyasr-fr-de
+  name: tinyasr-fr-de
+  version: 0.0.0-gallery.015481b31b4f
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: fr, de.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/fr-de.tzf.gz
+        sha256: bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/fr-de.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/fr-de.tzf.gz
+- kind: model
+  id: tinyasr-gu-bn-pa-si-or-as
+  name: tinyasr-gu-bn-pa-si-or-as
+  version: 0.0.0-gallery.46bc26db1ea4
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: gu, bn, pa, si, or, as.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/gu-bn-pa-si-or-as.tzf.gz
+        sha256: 5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/gu-bn-pa-si-or-as.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/gu-bn-pa-si-or-as.tzf.gz
+- kind: model
+  id: tinyasr-he
+  name: tinyasr-he
+  version: 0.0.0-gallery.ff7c68a35902
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: he.
+    Requests use he when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/he.tzf.gz
+        sha256: dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/he.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:he
+      parameters:
+        model: tinyasr/he.tzf.gz
+- kind: model
+  id: tinyasr-hi-mr-ur
+  name: tinyasr-hi-mr-ur
+  version: 0.0.0-gallery.86b891dffb37
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: hi, hi-Deva, mr, mr-Deva, ur.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/hi-mr-ur.tzf.gz
+        sha256: e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/hi-mr-ur.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/hi-mr-ur.tzf.gz
+- kind: model
+  id: tinyasr-hu-fi-et
+  name: tinyasr-hu-fi-et
+  version: 0.0.0-gallery.c0924dbb6fc0
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: hu, fi, et.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/hu-fi-et.tzf.gz
+        sha256: 1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/hu-fi-et.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/hu-fi-et.tzf.gz
+- kind: model
+  id: tinyasr-id-ms
+  name: tinyasr-id-ms
+  version: 0.0.0-gallery.982b94d3e84e
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: id, ms.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/id-ms.tzf.gz
+        sha256: 5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/id-ms.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/id-ms.tzf.gz
+- kind: model
+  id: tinyasr-ja
+  name: tinyasr-ja
+  version: 0.0.0-gallery.e82dd117838c
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: ja, ja-Hira, ja-Kana.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/ja.tzf.gz
+        sha256: a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/ja.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/ja.tzf.gz
+- kind: model
+  id: tinyasr-ka-hy
+  name: tinyasr-ka-hy
+  version: 0.0.0-gallery.deffee0f4ec3
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: ka, hy.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/ka-hy.tzf.gz
+        sha256: 28977ea8f4dae34968e1bc8f717dc8c34773fdbad97e5991c4fa369e22e5d73b
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/ka-hy.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/ka-hy.tzf.gz
+- kind: model
+  id: tinyasr-kk-ky
+  name: tinyasr-kk-ky
+  version: 0.0.0-gallery.18ddd4771bc9
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: kk, ky.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/kk-ky.tzf.gz
+        sha256: 9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/kk-ky.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/kk-ky.tzf.gz
+- kind: model
+  id: tinyasr-ko
+  name: tinyasr-ko
+  version: 0.0.0-gallery.c57509aff446
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: ko.
+    Requests use ko when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/ko.tzf.gz
+        sha256: 90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/ko.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:ko
+      parameters:
+        model: tinyasr/ko.tzf.gz
+- kind: model
+  id: tinyasr-ku
+  name: tinyasr-ku
+  version: 0.0.0-gallery.9446d4013f90
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: ku-Kurmanji, ku-Sorani.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/ku.tzf.gz
+        sha256: 142e1985f19571e75761fecd7d40d27d67f6c21090e4245cdebbb28205b08ae8
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/ku.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/ku.tzf.gz
+- kind: model
+  id: tinyasr-lt-lv
+  name: tinyasr-lt-lv
+  version: 0.0.0-gallery.dd1b3455f1b1
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: lt, lv.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/lt-lv.tzf.gz
+        sha256: 908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/lt-lv.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/lt-lv.tzf.gz
+- kind: model
+  id: tinyasr-mn
+  name: tinyasr-mn
+  version: 0.0.0-gallery.f84a22c5e5a4
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: mn.
+    Requests use mn when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/mn.tzf.gz
+        sha256: 4ad0c074a4996f2e7de27a96504b5967fb53dc218b1c701c7c7b34d87f50f295
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/mn.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:mn
+      parameters:
+        model: tinyasr/mn.tzf.gz
+- kind: model
+  id: tinyasr-my
+  name: tinyasr-my
+  version: 0.0.0-gallery.d75cb0bed0f7
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: my.
+    Requests use my when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/my.tzf.gz
+        sha256: d0deec7b8c745e5f66424c3b98e745d300b0c5f881372a040216dfcbdffda7ce
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/my.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:my
+      parameters:
+        model: tinyasr/my.tzf.gz
+- kind: model
+  id: tinyasr-nl-sv-no-da-is-af
+  name: tinyasr-nl-sv-no-da-is-af
+  version: 0.0.0-gallery.8d3d08f51d7b
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: nl, sv, no-Bokmål, no-Nynorsk, da, is, af.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/nl-sv-no-da-is-af.tzf.gz
+        sha256: f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/nl-sv-no-da-is-af.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/nl-sv-no-da-is-af.tzf.gz
+- kind: model
+  id: tinyasr-pl-cs-sk
+  name: tinyasr-pl-cs-sk
+  version: 0.0.0-gallery.7dc06224e415
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: pl, cs, sk.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/pl-cs-sk.tzf.gz
+        sha256: 66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/pl-cs-sk.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/pl-cs-sk.tzf.gz
+- kind: model
+  id: tinyasr-ro-sq
+  name: tinyasr-ro-sq
+  version: 0.0.0-gallery.f01300fa84c7
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: ro, sq.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/ro-sq.tzf.gz
+        sha256: 3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/ro-sq.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/ro-sq.tzf.gz
+- kind: model
+  id: tinyasr-ta-te-kn-ml
+  name: tinyasr-ta-te-kn-ml
+  version: 0.0.0-gallery.97151716a3fb
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: ta, te, kn, ml.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/ta-te-kn-ml.tzf.gz
+        sha256: 650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/ta-te-kn-ml.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/ta-te-kn-ml.tzf.gz
+- kind: model
+  id: tinyasr-tg
+  name: tinyasr-tg
+  version: 0.0.0-gallery.d92c5de90112
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: tg.
+    Requests use tg when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/tg.tzf.gz
+        sha256: 362f72d70df36b7c7dfeb78b440165d2c3035468dcb39eed0997aa371ebe2f69
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/tg.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:tg
+      parameters:
+        model: tinyasr/tg.tzf.gz
+- kind: model
+  id: tinyasr-th-lo
+  name: tinyasr-th-lo
+  version: 0.0.0-gallery.7c1c6c41779d
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: th, lo.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/th-lo.tzf.gz
+        sha256: 0293cfe94a3a344c308365e348570427d6436f7bcc737da961d69eedc4c2b7d8
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/th-lo.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/th-lo.tzf.gz
+- kind: model
+  id: tinyasr-tk
+  name: tinyasr-tk
+  version: 0.0.0-gallery.957665e9ccaf
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: tk.
+    Requests use tk when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/tk.tzf.gz
+        sha256: 17c8a03f92f6a80f3d20536fea81b685b8fe801f7b2226c767cf0f27fb27c967
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/tk.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:tk
+      parameters:
+        model: tinyasr/tk.tzf.gz
+- kind: model
+  id: tinyasr-tr-az
+  name: tinyasr-tr-az
+  version: 0.0.0-gallery.8735bd39580c
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: tr, az.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/tr-az.tzf.gz
+        sha256: 8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/tr-az.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/tr-az.tzf.gz
+- kind: model
+  id: tinyasr-tt-ba
+  name: tinyasr-tt-ba
+  version: 0.0.0-gallery.0c8a685692eb
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: tt, ba.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/tt-ba.tzf.gz
+        sha256: 3417ec872ce7cd9fff0935534a01d788d05b66d5c3e1b6c84f2b46d020442052
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/tt-ba.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/tt-ba.tzf.gz
+- kind: model
+  id: tinyasr-uz
+  name: tinyasr-uz
+  version: 0.0.0-gallery.7882f965cb86
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: en, uz-Latn, uz-Latin-Russian, uz-Cyrl.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/uz.tzf.gz
+        sha256: 28593eb4d94907077162a508c3953913e25ee1ae7e1c49888812e86e4a955546
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/uz.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/uz.tzf.gz
+- kind: model
+  id: tinyasr-vi
+  name: tinyasr-vi
+  version: 0.0.0-gallery.9a5eae597f52
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: vi.
+    Requests use vi when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/vi.tzf.gz
+        sha256: 57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/vi.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:vi
+      parameters:
+        model: tinyasr/vi.tzf.gz
+- kind: model
+  id: tinyasr-yue
+  name: tinyasr-yue
+  version: 0.0.0-gallery.1a5b80618a9e
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: yue.
+    Requests use yue when they name no language.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/yue.tzf.gz
+        sha256: 8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/yue.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      options:
+        - language:yue
+      parameters:
+        model: tinyasr/yue.tzf.gz
+- kind: model
+  id: tinyasr-zh
+  name: tinyasr-zh
+  version: 0.0.0-gallery.1761d91966be
+  description: |
+    TinyASR INT4 speech recognition pack for the CPU, with word timestamps and streaming.
+    Language codes: zh-Hans, zh-Hant.
+    Every request must name one of these codes: the language is not detected.
+    Model and runtime are licensed GPL-3.0-or-later (LocalAI itself is MIT). Trained mainly on YODAS v3 (CC BY 3.0).
+  license: gpl-3.0-or-later
+  urls:
+    - https://huggingface.co/TelegramMessenger/TinyASR
+    - https://github.com/dkaraush/tinyasr
+  tags:
+    - tinyasr
+    - asr
+    - stt
+    - speech-to-text
+    - cpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: tinyasr/zh.tzf.gz
+        sha256: 533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/zh.tzf.gz
+      - filename: tinyasr/silero_vad.onnx.gz
+        sha256: 4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13
+        uri: https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/silero_vad.onnx.gz
+    overrides:
+      backend: tinyasr
+      known_usecases:
+        - transcript
+      parameters:
+        model: tinyasr/zh.tzf.gz
+- kind: model
+  id: muse-glimmer-1.5-30b-gsq-rco
+  name: muse-glimmer-1.5-30b-gsq-rco
+  version: 0.0.0-gallery.46f7d6e9145f
+  description: |
+    Muse Glimmer 1.5 30B, a dense multimodal model from Meta for agentic and coding work, in the
+    GSQ-RCO IQ3_XXS GGUF by ISTA-DASLab (about 12.6 GB). GSQ-RCO assigns a quantization type to
+    each tensor. The entry includes the BF16 vision projector and the DFlash-2 draft model for
+    speculative decoding. Licensed under Apache 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+  tags:
+    - llm
+    - gguf
+    - dflash
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf
+        sha256: 744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762
+        uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf
+      - filename: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+        sha256: e2d4f01783e217eae84af452d05ffbaf069dedd753752cdf75d47b3f607867a1
+        uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+      - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+        sha256: 0293c28e24edb27727b0609e0bcf26a19dc1b9b3d19bdf5f34274e08a0be1745
+        uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      mmproj: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_k: 64
+        top_p: 0.95
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen4-35b-a3b-uncensored
+  name: qwen4-35b-a3b-uncensored
+  version: 0.0.0-gallery.126ddccc020f
+  description: |
+    An uncensored (abliterated) build of Qwen4-35B-A3B by AtomicChat: the safety refusals of the
+    base model are removed, so it can produce content the original refuses. Q4_K_M GGUF (about
+    38.6 GB), the projected alternative build of 8 December 2026, with the F16 vision projector.
+    The MTP layer is inside the model file and is used for speculative decoding.
+    Licensed under Apache 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+  tags:
+    - llm
+    - gguf
+    - mtp
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf
+        sha256: d690cfa5e90615c02eea9a72c58ab7fccbbf087a94f710f15adc2f05fbf97ed0
+        uri: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/resolve/main/recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf
+      - filename: llama-cpp/mmproj/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2cbab98319622627295d8bc182e79e504e5417c868633119fe1c0037561f1855
+        uri: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_k: 20
+        top_p: 0.95
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen3.8-flash-next-basalt
+  name: qwen3.8-flash-next-basalt
+  version: 0.0.0-gallery.b6bcd6adc45a
+  description: |
+    Qwen3.8-Flash-Next, a hybrid mixture-of-experts model (512 experts per layer,
+    top 10) with reasoning and tool calling, in the NVFP4-DQ6_K pack, Basalt's
+    default pack for this model. The download is about 132 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (132 GB): check the disk and RAM before
+    installing.
+    Licensed under the Qwen Community License 1.0 (inherited from
+    Qwen/Qwen3.8-Flash-Next): a business that offers a Model as a Service or an AI
+    coding or office assistant needs a licence from Qwen. Read the LICENSE file in
+    the repository first.
+  license: qwen-community-1.0
+  urls:
+    - https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+    - https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen3.8-flash-next-basalt/Qwen3.8-FN-NVFP4-DQ6_K.basalt
+        sha256: 177f9b70c63ecd7efd17fc705ad85a8c8253d59e4f04dd10a001b556d15fad33
+        uri: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt/resolve/b6a694483e1b7b5608b573830874ebaac1134359/Qwen3.8-FN-NVFP4-DQ6_K.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen3.8-flash-next-basalt/Qwen3.8-FN-NVFP4-DQ6_K.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: deepseek-v4.1-flash-basalt
+  name: deepseek-v4.1-flash-basalt
+  version: 0.0.0-gallery.de8d165fa26f
+  description: |
+    DeepSeek-V4.1-Flash, a mixture-of-experts model (384 experts per layer, top 6,
+    plus one shared) with 1M tokens of context, reasoning and tool calling, in the
+    UD-IQ1_M pack, Basalt's default pack for this model. The pack is very large: use
+    a host with a lot of RAM and fast storage. The download is about 260 GB (one
+    .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (260 GB): check the disk and RAM before
+    installing.
+    Licensed under the MIT License (DeepSeek's licence, inherited from deepseek-
+    ai/DeepSeek-V4.1-Flash-1214).
+  license: mit
+  urls:
+    - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+    - https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1214-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - deepseek
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/deepseek-v4.1-flash-basalt/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+        sha256: 2417c22e6485749cff27a308d6816ef6a02f1ca95412877e2110f5709846b4c3
+        uri: https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1214-Basalt/resolve/1e350a449593b6c9b260ddd514fce81d7bfa714a/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/deepseek-v4.1-flash-basalt/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen3.8-27b-basalt
+  name: qwen3.8-27b-basalt
+  version: 0.0.0-gallery.9d6a9e17851e
+  description: |
+    Qwen3.8-27B, a dense model with reasoning and tool calling, in the QUASAR NVFP4
+    pack that Basalt builds from QUASAR's checkpoint. The download is about 21 GB
+    (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
+    - https://huggingface.co/jesdga/Qwen3.8-27B-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - dense
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen3.8-27b-basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt
+        sha256: 5ec89e71b4bd461a5abf607825d3cd99e74d2476b8ba087fd690f09a067919ba
+        uri: https://huggingface.co/jesdga/Qwen3.8-27B-Basalt/resolve/531b0d26ccfb8d144b46d81a4f6ed295e75098b9/Qwen3.8-27B-QUASAR-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen3.8-27b-basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen4-35b-a3b-basalt
+  name: qwen4-35b-a3b-basalt
+  version: 0.0.0-gallery.6e66b525cd33
+  description: |
+    Qwen4-35B-A3B, a mixture-of-experts model (256 experts per layer, top 8, 3B
+    active parameters) with up to 1M tokens of context, reasoning and tool calling,
+    in the NVFP4 pack, Basalt's default pack for this model. The download is about
+    34 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. The pack is not an official Qwen release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Qwen/Qwen4-35B-A3B
+    - https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen4-35b-a3b-basalt/Qwen4-35B-A3B-NVFP4.basalt
+        sha256: 09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0
+        uri: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/resolve/e986e975935d96b01f491dd9f9bf4ca9dce112d5/Qwen4-35B-A3B-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen4-35b-a3b-basalt/Qwen4-35B-A3B-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen3.6-35b-a3b-basalt
+  name: qwen3.6-35b-a3b-basalt
+  version: 0.0.0-gallery.c7126430571d
+  description: |
+    Qwen3.6-35B-A3B, a mixture-of-experts model (256 experts per layer, top 8, 3B
+    active parameters) with reasoning and tool calling, in the NVFP4 pack. Basalt
+    deprecates it in favour of Qwen4-35B-A3B. The download is about 23 GB (one
+    .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. The pack is not an official Qwen release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+    - https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen3.6-35b-a3b-basalt/Qwen3.6-35B-A3B-NVFP4.basalt
+        sha256: 57fca1e920fce077e917c5a9d3b9e9f7052a2d94c627d67a8c26ef6472bbd536
+        uri: https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt/resolve/e46bf8b2bb89e82f77b7de6782e1a262ecf45a15/Qwen3.6-35B-A3B-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen3.6-35b-a3b-basalt/Qwen3.6-35B-A3B-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: hy4-flash-basalt
+  name: hy4-flash-basalt
+  version: 0.0.0-gallery.fa97337cb81d
+  description: |
+    Hy4-flash, a mixture-of-experts model (512 experts per layer, top 16, plus one
+    shared) with up to 1M tokens of context, reasoning and tool calling, in the
+    NVFP4 pack built from Tencent's BF16 checkpoint. The download is about 159 GB
+    (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (159 GB): check the disk and RAM before
+    installing.
+    Licensed under the Tencent Hy License, Version 1.0 (inherited from
+    tencent/Hy4-flash): derived from the Apache License 2.0, with extra commercial
+    terms for very large Model-as-a-Service businesses. Read the LICENSE file in the
+    repository first.
+  license: tencent-hy-license
+  urls:
+    - https://huggingface.co/tencent/Hy4-flash
+    - https://huggingface.co/jesdga/Hy4-flash-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - hunyuan
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/hy4-flash-basalt/Hy4-flash-NVFP4.basalt
+        sha256: f719c779ed92235e74c40cbb5b1555d6007cf51c073d43ca8ff4eb7e9b340178
+        uri: https://huggingface.co/jesdga/Hy4-flash-Basalt/resolve/fc0b6688915872ad3fbb1287372949061677f43c/Hy4-flash-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/hy4-flash-basalt/Hy4-flash-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: hy4.1-flash-basalt
+  name: hy4.1-flash-basalt
+  version: 0.0.0-gallery.9fd43c4ab0c3
+  description: |
+    Hy4.1-flash, a mixture-of-experts model (512 experts per layer, top 16, plus one
+    shared) with up to 1M tokens of context, reasoning and tool calling, in the
+    NVFP4 pack, Basalt's published pack for this model. The download is about 159 GB
+    (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (159 GB): check the disk and RAM before
+    installing.
+    Licensed under the Tencent Hy License, Version 1.0 (inherited from
+    tencent/Hy4.1-flash): derived from the Apache License 2.0, with extra commercial
+    terms for very large Model-as-a-Service businesses. Read the LICENSE file in the
+    repository first.
+  license: tencent-hy-license
+  urls:
+    - https://huggingface.co/tencent/Hy4.1-flash
+    - https://huggingface.co/jesdga/Hy4.1-flash-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - hunyuan
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/hy4.1-flash-basalt/Hy4.1-flash-NVFP4.basalt
+        sha256: 42674d2f959a6d58eefc5b0c3e20f8ebad08a1a5c901623c761bf328befe44eb
+        uri: https://huggingface.co/jesdga/Hy4.1-flash-Basalt/resolve/1386b3f246767544392aa8f3c6ee0312dfd8689a/Hy4.1-flash-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp16
+      parameters:
+        model: basalt/models/hy4.1-flash-basalt/Hy4.1-flash-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: inkling-2-mini-basalt
+  name: inkling-2-mini-basalt
+  version: 0.0.0-gallery.b73c23a3f36c
+  description: |
+    Inkling 2 Mini, a mixture-of-experts model (128 experts per layer, top 8) with
+    up to 1M tokens of context, reasoning and tool calling, in the NVFP4-MX8 pack
+    built from the official release. The download is about 20 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. The pack is not an official release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    - https://huggingface.co/jesdga/Inkling-2-Mini-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/inkling-2-mini-basalt/Inkling-2-Mini-NVFP4-MX8.basalt
+        sha256: 28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99
+        uri: https://huggingface.co/jesdga/Inkling-2-Mini-Basalt/resolve/98f097d09dc22378360ed83602ecf41d7cad417a/Inkling-2-Mini-NVFP4-MX8.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/inkling-2-mini-basalt/Inkling-2-Mini-NVFP4-MX8.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: ernie-5.5-flash-basalt
+  name: ernie-5.5-flash-basalt
+  version: 0.0.0-gallery.083485dd3f37
+  description: |
+    ERNIE-5.5-Flash-Preview, a text-only mixture-of-experts model (512 experts per
+    layer, top 10) with up to 1M tokens of context, reasoning and tool calling, in
+    the MXFP4 pack that keeps Baidu's expert weights unchanged. The pack is a
+    community conversion, not an official release. It runs one request at a time.
+    The download is about 167 GB (one .basalt file).
+    It has no image input.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (167 GB): check the disk and RAM before
+    installing.
+    Licensed under the Apache License 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
+    - https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - ernie
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/ernie-5.5-flash-basalt/ERNIE-5.5-Flash-Preview-MXFP4.basalt
+        sha256: 7af8cd7a90ce86c269c4fbe5a24f0b5f40266d5f72d054ba9999a7edda088728
+        uri: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt/resolve/28dc05ef5eb41e429c247daa914d7ca1ca6d8f0b/ERNIE-5.5-Flash-Preview-MXFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/ernie-5.5-flash-basalt/ERNIE-5.5-Flash-Preview-MXFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: gemma-4-26b-a4b-basalt
+  name: gemma-4-26b-a4b-basalt
+  version: 0.0.0-gallery.d9b206982e1f
+  description: |
+    Gemma 4 26B A4B, an instruction-tuned mixture-of-experts model (128 experts per
+    layer, top 8, 4B active parameters) with reasoning and tool calling, in the
+    NVFP4-F8 pack. The download is about 18 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0 (Gemma 4 licence). The pack is not an
+    official Google release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/google/gemma-4-26B-A4B-it
+    - https://huggingface.co/jesdga/Gemma-4-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - gemma
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/gemma-4-26b-a4b-basalt/Gemma-4-26B-A4B-it-NVFP4-F8.basalt
+        sha256: 47b5c5a4fcabee663544a4a6b1f7551bfe780b4925b02b6f1cd0ff5ae8e2db9d
+        uri: https://huggingface.co/jesdga/Gemma-4-Basalt/resolve/7e2073bb9cfd8e5cc94765656d95c03668c3b676/Gemma-4-26B-A4B-it-NVFP4-F8.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/gemma-4-26b-a4b-basalt/Gemma-4-26B-A4B-it-NVFP4-F8.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: gemma-4-31b-basalt
+  name: gemma-4-31b-basalt
+  version: 0.0.0-gallery.180acb96757e
+  description: |
+    Gemma 4 31B, an instruction-tuned dense model with reasoning and tool calling,
+    in the NVFP4-F8 pack (the MLP in NVFP4). The download is about 26 GB (one
+    .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0 (Gemma 4 licence). The pack is not an
+    official Google release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/google/gemma-4-31B-it
+    - https://huggingface.co/jesdga/Gemma-4-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - dense
+    - gemma
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/gemma-4-31b-basalt/Gemma-4-31B-it-NVFP4-F8.basalt
+        sha256: acafc6548e0ce2ca604c5940c961d114fa126100c2a74376312ced42b0040e2c
+        uri: https://huggingface.co/jesdga/Gemma-4-Basalt/resolve/7e2073bb9cfd8e5cc94765656d95c03668c3b676/Gemma-4-31B-it-NVFP4-F8.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/gemma-4-31b-basalt/Gemma-4-31B-it-NVFP4-F8.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: muse-glimmer-1.5-basalt
+  name: muse-glimmer-1.5-basalt
+  version: 0.0.0-gallery.b834c5f1040e
+  description: |
+    Muse Glimmer 1.5 30B, a dense model with up to 1M tokens of context, reasoning
+    and tool calling, in the NVFP4 pack built from Meta's NVFP4 release. The
+    download is about 19 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. Use is also subject to the Muse Glimmer
+    1.5 Usage Policy that ships with Meta's checkpoint.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+    - https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - dense
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/muse-glimmer-1.5-basalt/Muse-Glimmer-1.5-30B-NVFP4.basalt
+        sha256: 81e22de281e86879333edc91f5a0b1c9e0bbd98c58f9a6da013921260cab385e
+        uri: https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt/resolve/cc9927ff66a17699b784c3840ca2537e61a841d3/Muse-Glimmer-1.5-30B-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/muse-glimmer-1.5-basalt/Muse-Glimmer-1.5-30B-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: mistral-5-nano-basalt
+  name: mistral-5-nano-basalt
+  version: 0.0.0-gallery.8ad5b336cee8
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B Preview), a 95B-parameter mixture-of-
+    experts model (7B active) with up to 1M tokens of context, reasoning and tool
+    calling, in the MXFP4 preview pack. The download is about 59 GB (one .basalt
+    file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Mistral 5 Ecosystem Open-Weight License, a modified MIT
+    licence (inherited from mistralai/NemoChonk-Nano-95B-A7B-Preview): a commercial
+    licence from Mistral is required for Model-as-a-Service businesses and for
+    organizations above 1 billion US dollars of revenue. Read the LICENSE.md file in
+    Mistral's repository first.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - mistral
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/mistral-5-nano-basalt/Mistral-5-Nano-Preview-MXFP4.basalt
+        sha256: a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200
+        uri: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/resolve/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/mistral-5-nano-basalt/Mistral-5-Nano-Preview-MXFP4.basalt
       template:
         use_tokenizer_template: true

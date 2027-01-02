@@ -48,8 +48,11 @@ type SmartRouterOptions struct {
 	Unloader NodeCommandSender
 	// ModelCleanup performs acknowledged exact-process cleanup when a load
 	// finishes after its configuration revision became stale.
-	ModelCleanup  *ModelCleanupService
-	FileStager    FileStager
+	ModelCleanup *ModelCleanupService
+	FileStager   FileStager
+	// InputRoots are the directories whose files the staging client may send to
+	// a node as request inputs. See NewFileStagingClient.
+	InputRoots    []string
 	GalleriesJSON string
 	AuthToken     string
 	ClientFactory BackendClientFactory // optional; defaults to tokenClientFactory
@@ -71,6 +74,9 @@ type SmartRouterOptions struct {
 	// first; this is how staging learns about the rest, such as the other
 	// shards of a split GGUF. nil stages the path fields alone.
 	ModelFiles func(modelName string) []string
+	// OutputHider keeps the output of a backend out of the logs of its worker
+	// during a zero-retention request. nil hides nothing.
+	OutputHider *OutputHider
 	// PrefixProvider, when set, enables prefix-cache-aware routing: requests
 	// carrying a prompt prefix chain (distributedhdr.PrefixChain) are biased
 	// toward the node that already holds the longest matching prefix, subject
@@ -97,6 +103,11 @@ type SmartRouterOptions struct {
 	// the absolute model paths untouched so the worker loads them directly from
 	// the shared volume (#10556). See config.DistributedConfig.SharedModels.
 	SharedModels bool
+	// ModelsPath is the frontend's models directory. In shared-models mode,
+	// every node mounts the same directory at this path, so stageModelFiles
+	// populates opts.ModelPath with it when unset so backends can resolve
+	// relative auxiliary model paths (clip_l_path, t5xxl_path, vae_path, ...).
+	ModelsPath string
 	// StagingThroughStore says the model files go through an object store (S3)
 	// that each worker reads itself, so staging sends no file bytes over the route
 	// to the worker. The router then may place a model that needs staging on a
@@ -209,7 +220,8 @@ type SmartRouter struct {
 	registry         ModelRouter
 	unloader         NodeCommandSender // optional, for NATS-driven load/unload
 	modelCleanup     *ModelCleanupService
-	fileStager       FileStager           // optional, for distributed file transfer
+	fileStager       FileStager // optional, for distributed file transfer
+	inputRoots       []string
 	galleriesJSON    string               // backend gallery config for dynamic installation
 	clientFactory    BackendClientFactory // creates gRPC backend clients
 	db               *gorm.DB             // for advisory locks during routing
@@ -224,9 +236,14 @@ type SmartRouter struct {
 	// onLoadOutcome, when set, hears the end of each load (see
 	// SetLoadOutcomeHook).
 	onLoadOutcome atomic.Pointer[func(LoadOutcomeEvent)]
+	// beforeInstall, when set, runs before a worker starts a backend (see
+	// SetBeforeInstall).
+	beforeInstall atomic.Pointer[func(ctx context.Context, nodeID string)]
 	// modelFiles resolves a model's declared files (see
 	// SmartRouterOptions.ModelFiles). nil stages the path fields alone.
 	modelFiles func(modelName string) []string
+	// outputHider: see SmartRouterOptions.OutputHider.
+	outputHider *OutputHider
 	// prefixProvider is the prefix-cache routing seam (nil disables it; see
 	// SmartRouterOptions.PrefixProvider). prefixConfig holds the global policy
 	// and thresholds.
@@ -250,6 +267,8 @@ type SmartRouter struct {
 	// sharedModels skips file staging when all nodes mount the same models
 	// directory at the same path (see SmartRouterOptions.SharedModels).
 	sharedModels bool
+	// modelsPath is the frontend's models directory (see SmartRouterOptions.ModelsPath).
+	modelsPath string
 	// stagingThroughStore is true when the model files go through an object
 	// store that the worker reads itself, so that no file bytes cross the route to
 	// the worker (see SmartRouterOptions.StagingThroughStore).
@@ -334,6 +353,7 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 		unloader:            opts.Unloader,
 		modelCleanup:        opts.ModelCleanup,
 		fileStager:          opts.FileStager,
+		inputRoots:          opts.InputRoots,
 		galleriesJSON:       opts.GalleriesJSON,
 		clientFactory:       factory,
 		db:                  opts.DB,
@@ -341,11 +361,13 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 		conflictResolver:    opts.ConflictResolver,
 		pinnedResolver:      opts.PinnedResolver,
 		modelFiles:          opts.ModelFiles,
+		outputHider:         opts.OutputHider,
 		probeCache:          newProbeCache(probeCacheTTL),
 		prefixProvider:      opts.PrefixProvider,
 		prefixConfig:        opts.PrefixConfig,
 		pressure:            opts.Pressure,
 		sharedModels:        opts.SharedModels,
+		modelsPath:          opts.ModelsPath,
 		stagingThroughStore: opts.StagingThroughStore,
 		diskHeadroomEnabled: diskHeadroom,
 		modelLoadCeiling:    ceiling,
@@ -371,6 +393,9 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 
 // Unloader returns the remote unloader adapter for external use.
 func (r *SmartRouter) Unloader() NodeCommandSender { return r.unloader }
+
+// InputRoots returns the directories whose files a request may send to a worker.
+func (r *SmartRouter) InputRoots() []string { return slices.Clone(r.inputRoots) }
 
 // StagingTracker returns the staging progress tracker for UI visibility.
 func (r *SmartRouter) StagingTracker() *StagingTracker { return r.stagingTracker }
@@ -583,7 +608,7 @@ func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, tr
 
 	// Pre-stage model files via FileStager before loading
 	loadOpts := modelOpts
-	if r.fileStager != nil && modelOpts != nil {
+	if modelOpts != nil && (r.fileStager != nil || r.sharedModels) {
 		staged, err := r.stageModelFiles(ctx, node, modelOpts, trackingKey)
 		if err != nil {
 			return nil, fmt.Errorf("staging model files for node %s: %w", node.Name, err)
@@ -1155,8 +1180,22 @@ func (r *SmartRouter) tryWarmPath(ctx context.Context, att *routeAttempt) *Route
 	r.registry.TouchNodeModel(ctx, node.ID, att.trackingKey, replicaIdx)
 	r.observePrefix(att.trackingKey, att.observeChain, prefixcache.ReplicaKey{NodeID: node.ID, Replica: replicaIdx})
 	grpcClient := r.buildClientForAddr(node, modelAddr, att.parallel)
-	tracked := NewInFlightTrackingClient(grpcClient, r.registry, node.ID, att.trackingKey, replicaIdx)
+	tracked := r.trackedClient(grpcClient, node, modelAddr, att.trackingKey, replicaIdx)
 	return r.newRouteResult(node, att.trackingKey, replicaIdx, grpcClient, tracked)
+}
+
+func (r *SmartRouter) trackedClient(client grpc.Backend, node *BackendNode, addr, trackingKey string, replica int) *InFlightTrackingClient {
+	// The worker does not see which requests may leave no content.
+	if !grpc.GuardCalls(client, func(ctx context.Context) func() {
+		return r.outputHider.Hide(ctx, node, model.BackendProcessKey(trackingKey, replica))
+	}) {
+		xlog.Error("The output of a backend cannot be hidden during a zero-retention request", "node", node.Name, "model", trackingKey)
+	}
+	tracked := NewInFlightTrackingClient(client, r.registry, node.ID, trackingKey, replica)
+	// The cached probe would send the next requests to the same dead end until
+	// it expires.
+	tracked.OnUnreachable(func() { r.probeCache.Invalidate(probeKey(node.ID, addr)) })
+	return tracked
 }
 
 // lockWarmReplica locks the loaded replica the warm path routes to, or
@@ -1232,7 +1271,7 @@ func (r *SmartRouter) coldLoad(ctx context.Context, att *routeAttempt, initialIn
 	// assignment so subsequent requests with the same prefix prefer it.
 	r.observePrefix(att.trackingKey, att.observeChain, prefixcache.ReplicaKey{NodeID: result.Node.ID, Replica: result.ReplicaIndex})
 
-	tracked := NewInFlightTrackingClient(result.Client, r.registry, result.Node.ID, att.trackingKey, result.ReplicaIndex)
+	tracked := r.trackedClient(result.Client, result.Node, result.BackendAddr, att.trackingKey, result.ReplicaIndex)
 	return r.newRouteResult(result.Node, att.trackingKey, result.ReplicaIndex, result.Client, tracked), nil
 }
 
@@ -2140,6 +2179,17 @@ func estimateInput(opts *pb.ModelOptions) vram.ModelEstimateInput {
 	return input
 }
 
+// beforeInstallTimeout bounds the hook of SetBeforeInstall, so that it cannot
+// hold up a load.
+const beforeInstallTimeout = 5 * time.Second
+
+// SetBeforeInstall sets what runs before a worker is asked to start a backend:
+// what the worker must know by then, because the backend gets its settings when
+// it starts. It reports nothing, and the load goes on whatever happened.
+func (r *SmartRouter) SetBeforeInstall(fn func(ctx context.Context, nodeID string)) {
+	r.beforeInstall.Store(&fn)
+}
+
 // installBackendOnNode sends a NATS backend.install request-reply to the node
 // and returns the gRPC address. Concurrent identical calls (same nodeID +
 // backend + modelID + replica) coalesce via singleflight: 6 chat completions
@@ -2173,6 +2223,11 @@ func (r *SmartRouter) installBackendOnNode(ctx context.Context, node *BackendNod
 	resCh := r.installFlight.DoChan(key, func() (any, error) {
 		var reply *workerctl.BackendInstallReply
 		var err error
+		if fn := r.beforeInstall.Load(); fn != nil && *fn != nil {
+			hookCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), beforeInstallTimeout)
+			(*fn)(hookCtx, node.ID)
+			cancel()
+		}
 		if owned {
 			reply, err = r.unloader.InstallBackendOp(node.ID, backendType, modelID, r.galleriesJSON, replicaIndex, "", ref.Generation, r.loadOperationDeadline(), nil, snapshot)
 		} else {
@@ -2218,7 +2273,7 @@ func (r *SmartRouter) buildClientForAddr(node *BackendNode, addr string, paralle
 
 	// Wrap with file staging if configured
 	if r.fileStager != nil {
-		return NewFileStagingClient(client, r.fileStager, node.ID)
+		return NewFileStagingClient(client, r.fileStager, node.ID, r.inputRoots...)
 	}
 	return client
 }
@@ -2284,11 +2339,19 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 	// same path, so the frontend's absolute model paths are already valid on the
 	// worker. Staging would only re-upload files that already exist on the shared
 	// volume (under a tracking-key subdir the probe never reuses), re-downloading
-	// the model on every load (#10556). Return the clone untouched: no upload, no
-	// path rewrite, no staging tracker.
+	// the model on every load (#10556). Populate ModelPath when unset so backends
+	// that resolve relative auxiliary option paths (clip_l_path, t5xxl_path,
+	// vae_path, etc.) resolve them against the shared models root instead of CWD.
 	if r.sharedModels {
+		if opts.ModelPath == "" {
+			if r.modelsPath != "" {
+				opts.ModelPath = r.modelsPath
+			} else if root := ModelsRootForModelFile(opts.ModelFile, opts.Model); root != "" && root != "." {
+				opts.ModelPath = root
+			}
+		}
 		xlog.Info("Skipping model file staging: shared-models mode is on (LOCALAI_DISTRIBUTED_SHARED_MODELS); worker loads directly from the shared volume",
-			"node", node.Name, "modelFile", opts.ModelFile, "trackingKey", trackingKey)
+			"node", node.Name, "modelFile", opts.ModelFile, "modelPath", opts.ModelPath, "trackingKey", trackingKey)
 		return opts, nil
 	}
 
@@ -2711,7 +2774,7 @@ func resolveOptionPath(val, frontendModelsDir, modelDir string) (string, bool) {
 // because the transport failed learned nothing, and it must not read as a dead
 // backend: the caller would remove the row of a model that is loaded.
 func (r *SmartRouter) probeHealth(ctx context.Context, node *BackendNode, addr string) probeVerdict {
-	key := node.ID + "|" + addr
+	key := probeKey(node.ID, addr)
 	return r.probeCache.DoOrCachedVerdict(key, func() probeVerdict {
 		client := r.buildClientForAddr(node, addr, false)
 		defer closeClient(client)
@@ -2910,6 +2973,7 @@ func (r *SmartRouter) evictLRUAndFreeNodeFrom(ctx context.Context, candidateNode
 
 			// Unload outside the transaction (NATS call)
 			if r.unloader != nil {
+				lru.UnloadReason = model.StopEvicted
 				if uerr := r.unloader.UnloadReplica(lru.NodeID, lru); uerr != nil {
 					xlog.Warn("eviction unload failed (model already removed from registry)", "error", uerr)
 				}

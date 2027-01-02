@@ -19,7 +19,7 @@ import (
 // The automatic update passes (backends and library backends in the update
 // check, add-ons in the add-on pass) start an upgrade run with the source
 // "auto" instead of installing inside the pass, so the work shows in the
-// Updates page, in Operations and in the inbox like any other run. See
+// Changes page, in Operations and in the inbox like any other run. See
 // docs/content/models/upgrade-runs.md.
 //
 // Only one run runs at a time in a cluster. A pass that finds one running does
@@ -281,7 +281,7 @@ func (s autoAddonStarter) Start(ctx context.Context, actor string, it upgraderun
 	}
 	id := it.Name
 	q.EnqueueAddonOp(galleryop.AddonOp{
-		ID: jobID, AddonID: id, Upgrade: true, InRun: true,
+		ID: jobID, AddonID: id, Upgrade: true, InRun: true, Origin: galleryop.Origin{Source: galleryop.SourceAuto},
 		Run: func(ctx context.Context, _ func(*galleryop.OpStatus)) error {
 			r, ok := m.AutoUpgradeOne(ctx, id)
 			switch {
@@ -291,8 +291,13 @@ func (s autoAddonStarter) Start(ctx context.Context, actor string, it upgraderun
 			case r.SkippedAsFailure:
 				return errors.New("this release failed before and is not tried again until the library lists another one")
 			case r.HeldForApproval:
-				return fmt.Errorf("held: the new release needs host access that nobody approved; approve the upgrade of %s on its page", id)
+				return fmt.Errorf("held: the new release needs host access that nobody approved; approve the upgrade of %s on its page (approval_required)", id)
 			case r.Err != nil:
+				// The run reads the error key from the end of the text.
+				var refusal *addons.HostRequirementsRefusal
+				if errors.As(r.Err, &refusal) {
+					return fmt.Errorf("%w (%s)", r.Err, refusal.Code())
+				}
 				return r.Err
 			}
 			return nil

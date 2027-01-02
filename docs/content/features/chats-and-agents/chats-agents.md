@@ -1076,10 +1076,15 @@ downtime, a missed schedule runs once, not once for each missed time.
   "channel": <name or id>, "mode": "always" | "on_change" | "on_problem"}` to post the answer
   in a channel of a connection you set up (a chat app such as Telegram, Discord or Slack);
   `{"target": "inbox"}` goes back to the Inbox. The model finds the connections with
-  `list_connections`, which returns only your own: the id, the kind, the name, whether it is on,
-  whether its kind can receive a report (`can_receive_reports`), whether you let it write in
-  channels (`talkback_allowed`) and the channels you approved, with their ids and labels. It never
-  returns a token, a sender list or pairing data. Add-ons that agents only use as a tool (a code
+  `list_connections`, which returns only your own: the id, the kind, the name, a `status`
+  sentence, whether it listens for messages (`listening`, and `enabled`, which has the same
+  value), whether it has no agent and only holds a login for the tools of an add-on
+  (`credentials_only`), whether its kind can receive a report (`can_receive_reports`), whether you
+  let it write in channels (`talkback_allowed`), the channels you approved, with their ids and
+  labels, and the resources you listed for it (`resources`, such as a repository or a mailbox
+  address). A connection with no agent is never `enabled` and is not switched off: read `status`
+  and `can_receive_reports`, not `enabled`. It never returns a token, a sender list or pairing
+  data. Add-ons that agents only use as a tool (a code
   host, a file store, a remote shell) cannot receive a report; the add-on manifest decides
   (`toolOnly` and `agentOptional` kinds are refused). A destination is accepted only on a connection
   of yours that is on, that you let write in channels (the capability `talkback.channels`), for a
@@ -1327,7 +1332,7 @@ browser push still work, and an item that points into a chat stays in the list,
 says **Chats are off** and opens nothing. Each item has a kind
 (`run_ended`, `run_failed` or `needs_attention`), a status (`ok` or `failed`),
 a source (`trigger`, `connector`, `system` or `addon`; empty on items stored before
-sources existed), a short title and text, and a link to what it is about (a chat, the Updates page or the Models page).
+sources existed), a short title and text, and a link to what it is about (a chat, the Changes page or the Models page).
 A chat that a run started is unread until you open it: opening the chat marks
 its notifications read.
 
@@ -1340,7 +1345,7 @@ of the screen on a phone). An administrator always sees the entry. Anyone else
 sees it once they have items. Nobody sees it when the server has no notification
 center (its store could not start). The `chats` feature does not matter: a
 person whose `chats` feature is off keeps their inbox. A change that waits for you is listed in the
-panel but is not in the count. An administrator also sees an **Activity** tab in the panel, with installs, updates and removals (see [Activity]({{% relref "/administration/activity" %}})); operations are never in the count. In the panel:
+panel but is not in the count. An administrator also sees an **Activity** tab in the panel, with installs, updates and removals (see [Changes]({{% relref "/administration/activity" %}})); operations are never in the count. In the panel:
 
 - **All**, **Unread** and **Failed** filter the list. **Failed** shows every
   failed run and every trigger or connector that was switched off.

@@ -152,7 +152,9 @@
     "notAChat": "Ce fichier n'est pas une exportation de conversation.",
     "imported": "« {{title}} » importé.",
     "importFailed": "La conversation n'a pas pu être importée : {{message}}",
-    "modelChanged": "Le prochain tour utilise {{model}}."
+    "modelChanged": "Le prochain tour utilise {{model}}.",
+    "focusModeAutoCollapsed": "Le mode concentration a réduit la barre latérale.",
+    "dontShowAgain": "Ne plus afficher"
   },
   "menu": {
     "trigger": "Conversations",
@@ -252,7 +254,8 @@
   "message": {
     "you": "Vous",
     "loopRun": "Boucle, exécution {{run}}",
-    "assistant": "Assistant"
+    "assistant": "Assistant",
+    "wake": "Une attente est terminée"
   },
   "tools": {
     "label": "Outils",
@@ -501,6 +504,8 @@
       "fetch": "Récupéré",
       "websearch": "Recherché sur le web :",
       "webfetch": "Lu",
+      "recall": "Messages précédents lus",
+      "recallsearch": "Recherché dans les messages précédents :",
       "delegate": "A consulté un agent",
       "used": "A utilisé"
     },
@@ -516,6 +521,7 @@
     "minutes": "{{min}} min {{sec}} s",
     "tool": "Outil",
     "input": "Entrée",
+    "confirmed": "confirmé",
     "showLess": "Afficher moins",
     "running": "En cours",
     "failed": "Échec",
@@ -596,7 +602,7 @@
       "timeout": "Réessayez, ou utilisez un modèle plus petit ou plus rapide.",
       "cancelled": "Réessayez quand vous voulez.",
       "model_backend_outdated": "Demandez à un administrateur de mettre à jour le backend, puis réessayez.",
-      "model_backend_outdated_admin": "Mettez à jour le backend depuis la page Mises à jour, puis réessayez."
+      "model_backend_outdated_admin": "Mettez à jour le backend depuis la page Modifications, puis réessayez."
     },
     "openBackends": "Ouvrir Backends",
     "titleInterrupted": "La réponse a été interrompue",
@@ -611,7 +617,7 @@
     "updateBackendBusy": "Mise à jour en cours...",
     "updateBackendStarted": "La mise à jour de {{backend}} a commencé. Réessayez quand elle est terminée.",
     "updateBackendFailed": "La mise à jour n'a pas pu démarrer.",
-    "openUpdates": "Ouvrir Mises à jour"
+    "openUpdates": "Ouvrir Modifications"
   },
   "allChats": {
     "search": "Rechercher dans toutes les discussions",
@@ -681,6 +687,8 @@
       "search": "Recherche",
       "list": "Liste",
       "read": "Lecture",
+      "recall": "Lecture des messages précédents",
+      "recallsearch": "Recherche dans les messages précédents",
       "create": "Création",
       "write": "Écriture",
       "change": "Modification",
@@ -1244,14 +1252,5 @@
     "dismiss": "Pas maintenant",
     "done": "{{imported}} importés, {{skipped}} ignorés, {{failed}} échoués.",
     "failed": "Les anciens chats n'ont pas pu être importés : {{message}}"
-  },
-  "wait": {
-    "agent": "<b>En attente :</b> {{going}} des {{limit}} exécutions de cet agent sont actives. La vôtre commence quand l'une se termine.",
-    "server": "<b>En attente :</b> {{going}} des {{limit}} exécutions d'agent sur ce serveur sont actives. La vôtre commence quand l'une se termine.",
-    "next": "Suivant dans la file. En attente depuis {{since}}.",
-    "place": "Place {{place}} dans la file. En attente depuis {{since}}.",
-    "stop": "Arrêter l'attente",
-    "placeholder": "Votre message est en file. Vous pouvez encore écrire ; il est envoyé après celui-ci.",
-    "lapsed": "Non démarré : il a attendu {{minutes}} minutes une exécution libre de cet agent et a abandonné. Votre message est conservé."
   }
 }

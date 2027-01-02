@@ -159,7 +159,9 @@
     "notAChat": "Berkas ini bukan ekspor chat.",
     "imported": "Mengimpor \"{{title}}\".",
     "importFailed": "Chat tidak dapat diimpor: {{message}}",
-    "modelChanged": "Giliran berikutnya menggunakan {{model}}."
+    "modelChanged": "Giliran berikutnya menggunakan {{model}}.",
+    "focusModeAutoCollapsed": "Mode fokus menciutkan sidebar.",
+    "dontShowAgain": "Jangan tampilkan lagi"
   },
   "menu": {
     "trigger": "Obrolan",
@@ -259,7 +261,8 @@
   "message": {
     "you": "Anda",
     "loopRun": "Perulangan, jalan ke-{{run}}",
-    "assistant": "Asisten"
+    "assistant": "Asisten",
+    "wake": "Penantian berakhir"
   },
   "tools": {
     "label": "Alat",
@@ -508,6 +511,8 @@
       "fetch": "Mengambil",
       "websearch": "Mencari di web:",
       "webfetch": "Membaca",
+      "recall": "Membaca pesan sebelumnya",
+      "recallsearch": "Mencari di pesan sebelumnya:",
       "delegate": "Bertanya ke agen",
       "used": "Memakai"
     },
@@ -523,6 +528,7 @@
     "minutes": "{{min}} mnt {{sec}} dtk",
     "tool": "Alat",
     "input": "Masukan",
+    "confirmed": "dikonfirmasi",
     "showLess": "Tampilkan lebih sedikit",
     "running": "Berjalan",
     "failed": "Gagal",
@@ -603,7 +609,7 @@
       "timeout": "Coba lagi, atau gunakan model yang lebih kecil atau lebih cepat.",
       "cancelled": "Coba lagi saat Anda siap.",
       "model_backend_outdated": "Minta administrator memperbarui backend, lalu coba lagi.",
-      "model_backend_outdated_admin": "Perbarui backend dari halaman Pembaruan, lalu coba lagi."
+      "model_backend_outdated_admin": "Perbarui backend dari halaman Perubahan, lalu coba lagi."
     },
     "openBackends": "Buka Backend",
     "titleInterrupted": "Balasan terputus",
@@ -618,7 +624,7 @@
     "updateBackendBusy": "Memperbarui...",
     "updateBackendStarted": "Pembaruan {{backend}} telah dimulai. Coba lagi setelah selesai.",
     "updateBackendFailed": "Pembaruan tidak dapat dimulai.",
-    "openUpdates": "Buka Pembaruan"
+    "openUpdates": "Buka Perubahan"
   },
   "allChats": {
     "search": "Cari di semua percakapan",
@@ -688,6 +694,8 @@
       "search": "Mencari",
       "list": "Mendaftar",
       "read": "Membaca",
+      "recall": "Membaca pesan sebelumnya",
+      "recallsearch": "Mencari di pesan sebelumnya",
       "create": "Membuat",
       "write": "Menulis",
       "change": "Mengubah",
@@ -1247,14 +1255,5 @@
     "dismiss": "Nanti saja",
     "done": "Mengimpor {{imported}}, melewati {{skipped}}, gagal {{failed}}.",
     "failed": "Chat lama tidak dapat diimpor: {{message}}"
-  },
-  "wait": {
-    "agent": "<b>Menunggu:</b> {{going}} dari {{limit}} jalannya agen ini sedang aktif. Milik Anda dimulai saat salah satu selesai.",
-    "server": "<b>Menunggu:</b> {{going}} dari {{limit}} jalanan agen di server ini sedang aktif. Milik Anda dimulai saat salah satu selesai.",
-    "next": "Sedang dalam antrean. Menunggu sejak {{since}}.",
-    "place": "Posisi {{place}} dalam antrean. Menunggu sejak {{since}}.",
-    "stop": "Berhenti menunggu",
-    "placeholder": "Pesan Anda sedang dalam antrean. Anda masih dapat menulis; pesan itu dikirim setelah pesan ini.",
-    "lapsed": "Tidak dimulai: telah menunggu {{minutes}} menit untuk jalanan agen yang bebas dan menyerah. Pesan Anda tetap tersimpan."
   }
 }

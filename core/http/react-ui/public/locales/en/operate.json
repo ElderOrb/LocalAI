@@ -39,7 +39,15 @@
     "loadFailed": "{{name}} did not start",
     "loadFailedOn": "{{name}} did not start on {{worker}}",
     "loadFailing_one": "{{name}} is failing on {{failed}} of {{count}} worker",
-    "loadFailing_other": "{{name}} is failing on {{failed}} of {{count}} workers"
+    "loadFailing_other": "{{name}} is failing on {{failed}} of {{count}} workers",
+    "updateHeld": "{{name}} {{version}} asks for new access",
+    "updateHeldBody": "The update waits for your answer.",
+    "runAttention_one": "{{count}} update did not finish",
+    "runAttention_other": "{{count}} updates did not finish",
+    "crashed": "{{name}} crashed",
+    "crashedOn": "{{name}} crashed on {{worker}}",
+    "crashedRepeated_one": "{{name}} crashed {{count}} time in the last hour",
+    "crashedRepeated_other": "{{name}} crashed {{count}} times in the last hour"
   },
   "capacity": {
     "unavailable": "Capacity is not reported by this host.",
@@ -113,9 +121,7 @@
     "dataTable": "Data table",
     "time": "Time",
     "inUse": "In use",
-    "capacityColumn": "Capacity",
-    "scopeHost": "Since you opened this page. LocalAI keeps no memory history.",
-    "waitingHost": "The chart starts with the second reading, about 5 seconds after you open this page. It shows only readings taken while this page is open."
+    "capacityColumn": "Capacity"
   },
   "unload": {
     "title": "Stop {{name}}?",
@@ -131,8 +137,6 @@
   "machine": {
     "title": "This machine",
     "subtitle": "Models loaded on this LocalAI instance and the host capacity they draw on.",
-    "scaleOut": "Add a machine",
-    "hideScaleOut": "Hide setup",
     "hostOverview": "Host overview",
     "gpuMemory": "GPU memory",
     "gpuMemoryUsed": "GPU memory, {{used}} of {{total}} in use",
@@ -188,11 +192,12 @@
     "cpuNone": "CPU not reported",
     "viewLogs": "View logs",
     "stopModel": "Stop model…",
-    "stopping": "Stopping…"
+    "stopping": "Stopping…",
+    "poolUnavailable": "Workers are not available: {{reason}}",
+    "controllerTitle": "This controller",
+    "controllerSubtitle": "The server that schedules the workers. It is not a worker; these are its own readings."
   },
   "activity": {
-    "title": "Activity",
-    "filterLabel": "Filter operations",
     "hideNodes": "Hide per-node detail",
     "showNodes": "Show {{count}} nodes",
     "moveToHistory": "Move to history",
@@ -210,6 +215,9 @@
     "undo": "Undo",
     "pause": "Pause",
     "pauseLabel": "Pause {{name}} and keep downloaded data",
+    "resume": "Resume",
+    "resumeLabel": "Resume {{name}}",
+    "resumeFailed": "Could not resume: {{message}}",
     "retry": "Retry",
     "retryLabel": "Retry {{name}}",
     "dismiss": "Dismiss",
@@ -239,7 +247,10 @@
       "failedStaging": "Couldn't stage model",
       "upgrading": "Updating {{kind}}",
       "failedUpgrade": "Couldn't update {{kind}}",
-      "needsReview": "Needs your review"
+      "needsReview": "Needs your review",
+      "paused": "Paused",
+      "rollingBack": "Rolling back {{kind}}",
+      "failedRollback": "Couldn't roll back {{kind}}"
     },
     "phase": {
       "resolving": "Resolving files",
@@ -248,46 +259,12 @@
       "committing": "Finalizing",
       "persisting": "Saving configuration"
     },
-    "clearHistory": "Clear history",
-    "inProgress": "In progress",
-    "needsAttention": "Needs attention",
-    "record": "Record",
-    "historyNote": "Keeps the last 50 operations. History is in memory and resets when LocalAI restarts.",
-    "emptyTitle": "No operations since startup",
-    "emptyBody": "Model and backend installs appear here while they run and stay as a record afterwards. History is kept in memory, so it resets when LocalAI restarts.",
     "browseModels": "Browse models",
-    "viewInModels": "View in Models",
-    "viewInBackends": "View in Backends",
     "startAgain": "Start again",
-    "startAgainTitle": "Starts the install again. A paused download continues where it stopped; a cancelled one starts over.",
-    "startAgainNode": "A node install cannot be started again from here",
+    "startAgainTitle": "Starts the install again.",
     "startedAgain": "Started {{name}} again",
-    "rowInstalled": "installed in {{duration}}",
-    "rowFailed": "failed: {{error}}",
-    "rowCancelled": "cancelled",
-    "rowRemoved": "removed",
-    "rowInstalledPlain": "installed",
     "retryFailed": "Retry failed: {{message}}",
-    "filter": {
-      "all": "All",
-      "models": "Models",
-      "backends": "Backends",
-      "cluster": "Cluster",
-      "addons": "Add-ons"
-    },
-    "summaryRunning_one": "{{count}} operation running.",
-    "summaryRunning_other": "{{count}} operations running.",
-    "summaryFailed_one": "{{count}} operation needs attention.",
-    "summaryFailed_other": "{{count}} operations need attention.",
-    "summaryQuiet_one": "Nothing running. {{count}} operation since startup.",
-    "summaryQuiet_other": "Nothing running. {{count}} operations since startup.",
-    "summaryIdle": "Nothing running.",
-    "emptyFiltered": "No operations match this filter.",
-    "showAll": "Show all",
     "upgradeVersions": "{{from}} to {{to}}",
-    "rowUpgraded": "Updated in {{duration}}",
-    "rowUpgradedPlain": "Updated",
-    "viewInAddons": "View in Add-ons",
     "upgradeWaiting": "Waiting for the add-on service to start. Next check in {{seconds}} s.",
     "addonStage": {
       "submitting": "Submitting update",
@@ -510,7 +487,7 @@
     "supportingCluster": "What each model prints, on every worker, and why a model did not start.",
     "listFailed": "Could not load the logs.",
     "noProcessesTitle": "No model has printed anything",
-    "noProcessesBody": "A log starts when a model loads. The server keeps it until it stops.",
+    "noProcessesBody": "A log starts when a model loads.",
     "noProcessesLink": "Open installed models",
     "find": "Find a model",
     "findNone": "No log has that name.",
@@ -518,14 +495,16 @@
     "group": {
       "failed": "Did not start",
       "loaded": "Loaded",
-      "stopped": "Not loaded, output kept"
+      "stopped": "Not loaded, output kept",
+      "crashed": "Crashed"
     },
     "state": {
       "failed": "Did not start",
       "loaded": "Loaded",
       "stopped": "Stopped",
       "idle": "Not loaded",
-      "offline": "Not answering"
+      "offline": "Not answering",
+      "crashed": "Crashed"
     },
     "thisServer": "This server",
     "workers_one": "{{count}} worker",
@@ -545,7 +524,7 @@
     "offlineTitle_other": "{{workers}} are not answering",
     "offlineBody": "A worker keeps its own log. You can read it when the worker is back.",
     "noneTitle": "No output from this model",
-    "noneBody": "{{model}} has printed nothing since the server started.",
+    "noneBody": "The server has no output of {{model}}.",
     "failure": {
       "label": "Why it did not start",
       "title": "{{model}} did not start ({{time}})",
@@ -560,7 +539,8 @@
       "worker": "Open worker",
       "machine": "Open This machine",
       "reported": "Reported error: {{message}}",
-      "noReason": "The server has no reason for it."
+      "noReason": "The server has no reason for it.",
+      "process": "Backend process: {{ending}}"
     },
     "cause": {
       "gpuMemory": "It looks like the model does not fit in the GPU memory. Unload another model, or use a smaller variant or a shorter context.",
@@ -639,7 +619,59 @@
     "clearing": "Clearing the log",
     "clearNow": "Clear now",
     "cleared": "Logs cleared",
-    "clearFailed": "Failed to clear: {{message}}"
+    "clearFailed": "Failed to clear: {{message}}",
+    "offlineReport": "The worker last reported its processes at {{time}}.",
+    "lastKnown": "Not live: these are the last lines that this server read from {{worker}}, at {{time}}. What the model printed later is not here.",
+    "unread": "Could not read this log.",
+    "storage": {
+      "kept_one": "Logs stay on the disk of this server for {{count}} day, {{size}} MiB at most.",
+      "kept_other": "Logs stay on the disk of this server for {{count}} days, {{size}} MiB at most.",
+      "memory": "Logs are in memory only. A restart of the server loses them.",
+      "workers": "Each worker keeps the logs of its models. Its own options set for how long.",
+      "error": "The logs could not be stored: {{message}}. A restart of the server can lose them."
+    },
+    "crash": {
+      "label": "How it crashed",
+      "title": "{{model}} crashed ({{time}})",
+      "titleOn": "{{model}} crashed on {{worker}} ({{time}})",
+      "crashedCode": "The backend process ended with exit code {{code}}. LocalAI did not stop it.",
+      "crashedSignalName": "{{signal}} ended the backend process. LocalAI did not send this signal.",
+      "crashedSignal": "A signal ended the backend process. LocalAI did not send it.",
+      "crashed": "The backend process ended with an error. LocalAI did not stop it.",
+      "lastError": "The last error it printed:",
+      "load": "Load again"
+    },
+    "run": {
+      "pick": "Process",
+      "all": "All recent lines",
+      "noLines": "No lines of this process are kept.",
+      "earlier": "Earlier run",
+      "started": "Process started",
+      "running": "Running",
+      "crashed": "Crashed",
+      "crashedCode": "Crashed, exit code {{code}}",
+      "crashedSignalName": "Crashed, {{signal}}",
+      "crashedSignal": "Crashed, ended by a signal",
+      "exited": "Ended by itself, exit code 0",
+      "exitedSignal": "Asked to end from outside LocalAI, {{signal}}",
+      "unknown": "How it ended is not known",
+      "lastReport": "It ran at the last report of the worker. Later is not known.",
+      "stopped": {
+        "unload": "Stopped: the model was unloaded",
+        "idle": "Stopped: the model was idle",
+        "busy": "Stopped: the model was busy for too long",
+        "memory": "Stopped to free memory",
+        "limit": "Stopped: too many models were loaded",
+        "group": "Stopped for another model of its group",
+        "evicted": "Stopped to make room on the worker",
+        "failed_load": "Stopped: the load failed",
+        "replaced": "Stopped: a new process replaced it",
+        "backend_change": "Stopped to change the backend",
+        "worker_serves": "Stopped: a worker runs the model",
+        "shutdown": "Stopped: LocalAI shut down",
+        "other": "Stopped by LocalAI"
+      }
+    }
   },
   "overview": {
     "title": "Overview",
@@ -659,7 +691,6 @@
     "ofTotal": "of {{total}}",
     "loaded": "Loaded",
     "inFlight": "In flight",
-    "memory": "Memory",
     "disk": "Disk",
     "diskFree": "{{free}} free of {{total}}",
     "traffic": "Traffic, {{hours}} h",
@@ -668,25 +699,47 @@
     "failed": "Failed",
     "p95": "P95",
     "barsLabel": "Requests over the last {{hours}} hours",
-    "access": "Access",
-    "users": "Users",
-    "waiting": "Waiting",
-    "admins": "Admins",
-    "openUsers": "Open users",
     "needsUnknown": "Cannot tell what needs you.",
     "needsUnread": "Could not read {{sources}}: {{message}}. Problems may exist that are not listed here.",
     "workersFailed": "Could not load workers.",
     "machineFailed": "Could not load this machine.",
     "trafficFailed": "Could not load traffic.",
-    "usersFailed": "Could not load users.",
     "sources": {
       "nodes": "workers",
       "operations": "operations",
       "updates": "updates",
       "users": "sign-ups",
-      "loads": "model loads"
+      "loads": "model loads",
+      "runs": "update runs",
+      "crashes": "backend processes"
     },
     "openLog": "Open log",
-    "dismissFailed": "Could not dismiss: {{message}}"
+    "dismissFailed": "Could not dismiss: {{message}}",
+    "running_one": "{{count}} change running.",
+    "running_other": "{{count}} changes running.",
+    "happening": "Happening now",
+    "seeRunning": "See running",
+    "nothingRunning": "Nothing is running.",
+    "canStart_one": "{{count}} update can start.",
+    "canStart_other": "{{count}} updates can start.",
+    "automatic": "Installed automatically: {{names}}.",
+    "waitForYou": "Waiting for you to start: {{names}}.",
+    "seeUpdates": "See updates",
+    "models": "Models",
+    "openModels": "Open models",
+    "installed": "Installed",
+    "modelsFailed": "Could not load the models.",
+    "onWorkers_one": "{{count}} worker",
+    "onWorkers_other": "{{count}} workers",
+    "onMachines_one": "on {{count}} machine",
+    "onMachines_other": "on {{count}} machines",
+    "more": "{{count}} more",
+    "gpu": "GPU",
+    "ram": "RAM",
+    "down": "down",
+    "recent": "Recent changes",
+    "allChanges": "All changes",
+    "recentFailed": "Could not read all recent changes.",
+    "recentNone": "Nothing changed yet."
   }
 }

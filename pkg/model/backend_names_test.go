@@ -36,3 +36,38 @@ var _ = Describe("oh-my-llama.cpp names", func() {
 		Expect(model.BackendDisplayName("whisper")).To(BeEmpty())
 	})
 })
+
+var _ = Describe("names of removed backends", func() {
+	DescribeTable("run on the backend that replaced them",
+		func(in, want string) {
+			Expect(model.ResolveModelBackend(in)).To(Equal(want))
+			Expect(model.CanonicalBackend(in)).To(Equal(want))
+		},
+		Entry("bonsai", "bonsai", "llama-cpp"),
+		Entry("any case", "Bonsai", "llama-cpp"),
+		Entry("development channel", "bonsai-development", "llama-cpp"),
+		Entry("hardware build", "cuda13-bonsai", "llama-cpp"),
+		Entry("hardware development build", "cuda13-nvidia-l4t-arm64-bonsai-development", "llama-cpp"),
+		Entry("brand name", "oh-my-llama.cpp", "llama-cpp"),
+		Entry("rfdetr", "rfdetr", "rfdetr-cpp"),
+		Entry("rfdetr hardware build", "cuda12-rfdetr", "rfdetr-cpp"),
+		Entry("rfdetr development channel", "cpu-rfdetr-development", "rfdetr-cpp"),
+		Entry("native rfdetr-cpp is kept", "rfdetr-cpp", "rfdetr-cpp"),
+		Entry("nemo", "nemo", "parakeet-cpp"),
+		Entry("nemo hardware build", "rocm-nemo", "parakeet-cpp"),
+		Entry("nemo-speech-cpp is kept", "nemo-speech-cpp", "nemo-speech-cpp"),
+		Entry("custom backend", "my-bonsai", "my-bonsai"),
+		Entry("pinned llama-cpp", "cuda12-llama-cpp", "cuda12-llama-cpp"),
+		Entry("unrelated", "whisper", "whisper"),
+		Entry("empty", "", ""),
+	)
+
+	It("keeps a gallery prefix", func() {
+		Expect(model.ResolveModelBackend("localai@bonsai")).To(Equal("localai@llama-cpp"))
+	})
+
+	It("keeps the name for the operations on an installed backend", func() {
+		Expect(model.ResolveBrandName("bonsai")).To(Equal("bonsai"))
+		Expect(model.ResolveBrandName("cpu-bonsai")).To(Equal("cpu-bonsai"))
+	})
+})

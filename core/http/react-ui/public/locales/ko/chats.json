@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} 설치됨",
           "delete": "{{kind}} {{name}} 제거됨",
-          "upgrade": "{{kind}} {{name}} 업데이트됨"
+          "upgrade": "{{kind}} {{name}} 업데이트됨",
+          "rollback": "{{kind}} {{name}} 되돌림"
         },
         "failed": {
           "install": "{{kind}} {{name}}: 설치 실패",
           "delete": "{{kind}} {{name}}: 제거 실패",
-          "upgrade": "{{kind}} {{name}}: 업데이트 실패"
+          "upgrade": "{{kind}} {{name}}: 업데이트 실패",
+          "rollback": "{{kind}} {{name}}: 되돌리기 실패"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: 설치 취소됨",
           "delete": "{{kind}} {{name}}: 제거 취소됨",
-          "upgrade": "{{kind}} {{name}}: 업데이트 취소됨"
+          "upgrade": "{{kind}} {{name}}: 업데이트 취소됨",
+          "rollback": "{{kind}} {{name}}: 되돌리기 취소됨"
         },
         "needsReview": {
           "install": "애드온 {{name}} 설치에 검토가 필요합니다"
@@ -935,7 +938,7 @@
     "ops": {
       "needsAttention": "확인 필요",
       "inProgress": "진행 중",
-      "seeAll": "모든 활동 보기",
+      "seeAll": "모든 변경 사항 보기",
       "waiting": "대기 중",
       "node": "노드 {{total}}개 중 {{current}}번째",
       "emptyTitle": "진행 중인 작업 없음",
@@ -944,7 +947,8 @@
         "installing": "{{name}} 설치 중",
         "upgrading": "{{name}} 업데이트 중",
         "removing": "{{name}} 제거 중",
-        "staging": "{{name}} 전송 중"
+        "staging": "{{name}} 전송 중",
+        "rollingBack": "{{name}} 되돌리는 중"
       },
       "failedTitle": {
         "installing": "{{name}}을(를) 설치하지 못했습니다",
@@ -957,7 +961,8 @@
         "installed": "{{name}} 설치됨",
         "upgraded": "{{name}} 업데이트됨",
         "removed": "{{name}} 제거됨",
-        "staged": "{{name}} 전송됨"
+        "staged": "{{name}} 전송됨",
+        "rolledBack": "{{name}} 되돌림"
       }
     },
     "chatsOff": "채팅 세션이 꺼져 있음",
@@ -966,7 +971,7 @@
     "runStarted": "{{when}} 시작됨",
     "viewProgress": "진행 상황 보기",
     "seeRun": "실행 보기",
-    "openUpdates": "업데이트 열기",
+    "openUpdates": "변경 사항 열기",
     "updatesPending_one": "업데이트 {{count}}개 있음",
     "updatesPending_other": "업데이트 {{count}}개 있음",
     "updatesNone": "모두 최신입니다",
@@ -1061,7 +1066,6 @@
     }
   },
   "loops": {
-    "region": "이 채팅의 반복",
     "unit": {
       "seconds_one": "{{count}}초",
       "seconds_other": "{{count}}초",
@@ -1085,7 +1089,6 @@
       "cancel": "취소"
     },
     "chip": {
-      "name": "반복",
       "every": "{{every}}마다",
       "selfPaced": "모델이 시점 결정",
       "run_one": "{{count}}번째 실행",
@@ -1126,12 +1129,8 @@
       "stopped_other": "반복 {{count}}개를 멈췄습니다."
     },
     "wait": {
-      "name": "대기 중",
       "kind": "대기",
-      "pending": "확인을 기다리는 중",
       "paused": "대기 일시 중지됨",
-      "stop": "대기 중지",
-      "details": "대기 세부 정보",
       "watching": "{{source}} 감시 중",
       "until": "{{condition}}까지",
       "notChecked": "아직 확인하지 않음",
@@ -1142,7 +1141,9 @@
       "outcome": {
         "unchanged": "변화 없음",
         "changed": "변경됨",
-        "error": "실패"
+        "error": "실패",
+        "baseline": "기준값 기록됨",
+        "not_yet": "아직 아님"
       },
       "ago": "{{span}} 전",
       "justNow": "방금",
@@ -1166,12 +1167,14 @@
         "failing_other": "중지됨: 소스가 연속 {{count}}번 실패했습니다",
         "timedOut": "시간 초과, 조건이 충족되지 않았습니다",
         "stopped": "대기 중지됨",
-        "jobGone": "중단됨: 작업이 노드와 함께 사라짐"
+        "jobGone": "중단됨: 작업이 노드와 함께 사라짐",
+        "notMet": "종료됨: 조건이 충족되지 않았습니다"
       },
       "waking": {
         "met": "조건이 충족되었습니다. 모델에게 다음 작업을 묻는 중입니다.",
         "failing": "소스가 실패했습니다. 모델에게 다음 작업을 묻는 중입니다.",
-        "timedOut": "시간 초과, 조건이 충족되지 않았습니다. 모델에게 다음 작업을 묻는 중입니다."
+        "timedOut": "시간 초과, 조건이 충족되지 않았습니다. 모델에게 다음 작업을 묻는 중입니다.",
+        "notMet": "조건이 충족되지 않았습니다. 모델에게 다음 작업을 묻는 중입니다."
       },
       "phase": {
         "waiting": "대기 중",
@@ -1184,25 +1187,13 @@
         "condition_met": "조건 충족",
         "source_failing": "소스 실패",
         "timed_out": "시간 초과",
-        "stopped": "중지됨"
+        "stopped": "중지됨",
+        "condition_not_met": "조건 미충족"
       },
-      "group": {
-        "collapse": "대기 목록 숨기기",
-        "deadline": "가장 가까운 기한 {{time}} ({{when}})",
-        "expand": "대기 목록 보기",
-        "lastCheck": "마지막 확인 {{ago}}",
-        "paused_one": "{{count}}개 일시중지",
-        "paused_other": "{{count}}개 일시중지",
-        "stopAll": "모두 중지",
-        "title_one": "대기 {{count}}개",
-        "title_other": "대기 {{count}}개"
-      }
+      "progress": "{{total}}개 중 {{matched}}개 완료"
     },
     "job": {
       "stop": "중지",
-      "details": "작업 세부 정보",
-      "done_one": "종료된 작업 {{count}}개",
-      "done_other": "종료된 작업 {{count}}개",
       "runTime": "{{span}} 동안 실행 중",
       "ranFor": "{{span}} 동안 실행됨",
       "lastOutput": "마지막 출력 {{ago}} 전",
@@ -1237,6 +1228,45 @@
         "shutdown": "종료됨: 서버가 중지됨",
         "start_failed": "시작할 수 없음"
       }
+    },
+    "tray": {
+      "region": "이 채팅의 활동",
+      "active": "진행 중",
+      "done": "완료",
+      "count_one": "작업 {{count}}개",
+      "count_other": "작업 {{count}}개",
+      "attention_one": "확인 필요 {{count}}개",
+      "attention_other": "확인 필요 {{count}}개",
+      "next": "다음 확인: {{when}}",
+      "soon": "다음: {{when}}",
+      "earlier_one": "이전 확인 {{count}}회",
+      "earlier_other": "이전 확인 {{count}}회",
+      "finished_one": "끝난 작업 {{count}}개",
+      "finished_other": "끝난 작업 {{count}}개",
+      "stopWaits": "대기 모두 중지",
+      "clear": "모두 지우기",
+      "data": "전체 데이터",
+      "waitedFor": "기다린 이유: {{reason}}",
+      "again": "{{time}}부터 다시 대기 중",
+      "name": {
+        "tool": "변경을 기다리는 중",
+        "url": "웹 페이지를 지켜보는 중",
+        "script": "명령을 기다리는 중",
+        "job": "백그라운드 작업을 기다리는 중",
+        "agent": "하위 에이전트를 기다리는 중"
+      },
+      "until": {
+        "change": "출력이 바뀔 때까지",
+        "match": "출력이 {{pattern}}와(과) 일치할 때까지",
+        "equals": "다음 값이 될 때까지: {{field}} = {{value}}",
+        "exitZero": "명령이 성공할 때까지",
+        "jobExit": "작업이 끝날 때까지",
+        "jobStall": "작업이 {{span}} 동안 아무것도 출력하지 않을 때까지",
+        "agentExit": "하위 에이전트가 끝날 때까지",
+        "agentStall": "하위 에이전트가 {{span}} 동안 진전이 없을 때까지",
+        "all": "모든 항목이 다음 값이 될 때까지: {{field}} = {{value}}",
+        "allSelected": "선택한 모든 항목이 다음 값이 될 때까지: {{field}} = {{value}}"
+      }
     }
   },
   "changes": {
@@ -1248,6 +1278,7 @@
       "profile": "프로필",
       "skill": "스킬",
       "page": "페이지",
+      "page_grant": "페이지 접근",
       "dashboard": "대시보드",
       "knowledge": "지식",
       "voice_profile": "음성 프로필",
@@ -1407,6 +1438,27 @@
         "still": "{{addon}}의 자체 설정에 따라 그곳이나 다른 곳으로 계속 보낼 수 있습니다.",
         "stillDefault": "{{bots}}은(는) {{addon}}의 기본 연결이며 계속 메시지를 받습니다. 자체 설정에 따라 그곳이나 다른 곳으로 계속 보낼 수 있습니다."
       }
+    },
+    "pageGrant": {
+      "label": "페이지에 게시할 접근",
+      "page": "페이지",
+      "what": "사용",
+      "runsAs": "실행 계정",
+      "runsAsYou": "나: 호출이 내 계정과 할당량을 사용해요",
+      "limits": "사람당 한도",
+      "limitsValue": "분당 {{rate}}회 호출, 하루 {{tokens}} 토큰",
+      "limitsDefault": "페이지가 선언한 한도",
+      "kind": {
+        "model": "모델",
+        "agent": "에이전트"
+      },
+      "warn": "이 페이지를 열 수 있는 모두가 내 이름으로 이 접근을 쓸 수 있어요. 이 한도 안에서, 내가 철회할 때까지요.",
+      "sharedAgent": "이것은 모두가 함께 쓰는 하나의 에이전트예요. 페이지를 쓰는 사람은 모두 같은 에이전트와 대화하고 컨텍스트를 공유해요.",
+      "help": "이 페이지 버전에서만 작동해요. 페이지를 바꾸면 다시 확인해야 해요. 페이지의 AI 접근 설정이나 실행 취소로 철회할 수 있어요.",
+      "confirm": "게시",
+      "unread": "이 접근을 읽을 수 없어요. 확인하지 마세요.",
+      "direct": "로그인했고 페이지를 열 수 있는 사람은 누구나 이 한도 안에서 직접 호출할 수 있습니다.",
+      "agentTools": "에이전트는 페이지를 쓰는 모든 사람을 위해 자체 도구와 스킬, 그리고 내 권한으로 실행됩니다."
     }
   },
   "proposalsPage": {
@@ -1900,6 +1952,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "이 머신에서 실행",
+    "offNote": "이 채팅의 명령은 샌드박스에서 실행됩니다.",
+    "onNote": "이 채팅의 명령은 이 머신에서 직접 실행됩니다.",
+    "warning": "격리가 없습니다. 명령은 LocalAI가 읽을 수 있는 것을 읽고 네트워크에 접근할 수 있습니다. 이 채팅에만 적용됩니다.",
+    "asks": "각 명령은 사용자의 승인을 기다립니다.",
+    "inactive": "서버가 지금 이 채팅에 대해 이를 처리할 수 없어, 명령은 계속 샌드박스에서 실행됩니다.",
+    "notAllowed": "관리자만 켤 수 있으며, 서버가 이 머신에서 명령을 실행하는 경우에만 가능합니다.",
+    "adminError": "관리자만 채팅의 명령을 이 머신에서 실행할 수 있습니다.",
+    "offError": "이 서버는 이 머신에서 명령을 실행하지 않습니다.",
+    "noSandboxError": "설치된 샌드박스가 없어 우회할 것이 없습니다.",
+    "chatError": "이 채팅은 이 머신에서 명령을 실행할 수 없습니다.",
+    "saveError": "선택을 저장하지 못했습니다."
+  },
   "harness": {
     "title": "이 모델의 컨텍스트 창이 채팅에 쓰기에는 너무 작습니다",
     "admin": {
@@ -2205,13 +2271,64 @@
   "pending": {
     "header_one": "메시지 1개 대기 중",
     "header_other": "메시지 {{count}}개 대기 중",
-    "note": "메시지가 모델에 순서대로 함께 전달됩니다.",
-    "afterStop": "턴을 중단했습니다. 메시지가 대기 중입니다.",
-    "afterFailure": "턴이 조기 종료되었습니다. 메시지가 대기 중입니다.",
+    "label": "대기 중인 메시지",
+    "next_one": "대기 중 · 다음 단계에 전달됩니다",
+    "next_other": "{{count}}개 대기 중 · 다음 단계에 함께 전달됩니다",
+    "loading_one": "대기 중 · 모델이 실행되면 전달됩니다",
+    "loading_other": "{{count}}개 대기 중 · 모델이 실행되면 함께 전달됩니다",
+    "held": "편집 중인 메시지와 그 뒤의 메시지는 편집이 끝날 때까지 기다립니다",
+    "stopped_one": "보류 중: 턴을 중단했습니다",
+    "stopped_other": "{{count}}개 보류 중: 턴을 중단했습니다",
+    "failed_one": "보류 중: 마지막 턴이 실패했습니다",
+    "failed_other": "{{count}}개 보류 중: 마지막 턴이 실패했습니다",
+    "lapsed_one": "보류 중: {{minutes}}분 동안 이 에이전트의 빈 실행이 없었습니다",
+    "lapsed_other": "{{count}}개 보류 중: {{minutes}}분 동안 이 에이전트의 빈 실행이 없었습니다",
+    "idle_one": "보류 중",
+    "idle_other": "{{count}}개 보류 중",
+    "also_one": "새 메시지를 보내면 함께 전송됩니다.",
+    "also_other": "새 메시지를 보내면 함께 전송됩니다.",
+    "earlier_one": "이전 메시지 1개",
+    "earlier_other": "이전 메시지 {{count}}개",
+    "showAll": "모두 보기",
+    "showLess": "간단히 보기",
     "edit": "편집",
-    "cancel": "취소",
+    "editLabel": "대기 중인 메시지 편집",
+    "remove": "제거",
+    "removeAll": "모두 제거",
+    "removeAllTitle": "대기 중인 메시지 {{count}}개를 제거할까요?",
+    "removeAllText": "모델이 아직 읽지 않았습니다. 되돌릴 수 없습니다.",
     "save": "저장",
-    "discard": "버리기"
+    "discard": "버리기",
+    "keys": "Enter로 저장, Shift+Enter로 줄 추가.",
+    "filesStay": "파일은 메시지에 그대로 남습니다.",
+    "elsewhere": "다른 창에서 편집 중",
+    "elsewhereError": "다른 창에서 이 메시지를 편집하고 있습니다. 입력한 텍스트는 그대로 있으니 그 편집이 끝난 뒤 저장하세요.",
+    "saveFailed": "저장되지 않음: {{message}}",
+    "taken": {
+      "boxed": "편집하는 동안 모델이 이 메시지를 가져갔습니다. 편집한 내용은 아래에 있으며 바로 보낼 수 있습니다.",
+      "kept": "편집하는 동안 모델이 이 메시지를 가져갔습니다. 편집한 내용은 전송되지 않았습니다:",
+      "same": "변경하기 전에 모델이 이 메시지를 가져갔습니다."
+    },
+    "removed": {
+      "boxed": "편집하는 동안 이 메시지가 제거되었습니다. 편집한 내용은 아래에 있으며 바로 보낼 수 있습니다.",
+      "kept": "편집하는 동안 이 메시지가 제거되었습니다. 편집한 내용은 전송되지 않았습니다:",
+      "same": "이 메시지가 제거되었습니다."
+    },
+    "filesWent": "파일은 처음 버전과 함께 전달되었습니다.",
+    "addToBox": "메시지 입력란에 추가",
+    "jump_one": "1개 대기 중",
+    "jump_other": "{{count}}개 대기 중",
+    "jumpHold_one": "1개 보류 중",
+    "jumpHold_other": "{{count}}개 보류 중",
+    "placeholder": "더 쓰거나 대기 중인 메시지를 보내세요.",
+    "line": {
+      "next": "다음 순서 · {{since}}부터 대기",
+      "place": "{{place}}번째 순서 · {{since}}부터 대기",
+      "agent": "이 에이전트의 실행 {{limit}}개 중 {{going}}개가 활성 상태입니다",
+      "server": "이 서버의 에이전트 실행 {{limit}}개 중 {{going}}개가 활성 상태입니다",
+      "stop": "대기 중단",
+      "placeholder": "메시지가 순서를 기다리고 있습니다. 계속 쓸 수 있습니다."
+    }
   },
   "status": {
     "working": "작업 중…",

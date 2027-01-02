@@ -293,11 +293,15 @@ func managedIndex(managed []gallery.ManagedFile) map[string]gallery.ManagedFile 
 	return out
 }
 
-// sameManaged is the one rule for "the update does not change this file":
-// the same checksum (hex, any case) and the same source. A template has no
-// source, so only its content hash counts.
+// sameManaged is the one rule for "the update does not change this file".
+// The checksum (hex, any case) says what the bytes are, so a gallery that
+// moves a file to another address changes nothing. Without a checksum, only
+// the source can tell two versions apart.
 func sameManaged(prev, cur gallery.ManagedFile) bool {
-	return strings.EqualFold(prev.SHA256, cur.SHA256) && prev.URI == cur.URI
+	if prev.SHA256 != "" || cur.SHA256 != "" {
+		return strings.EqualFold(prev.SHA256, cur.SHA256)
+	}
+	return prev.URI == cur.URI
 }
 
 // droppedManaged returns the files a model owns whose path is not in listed,
@@ -391,7 +395,17 @@ func source(cf *checkFile) backendupdates.Source {
 	return src
 }
 
+// item is what the last check says about a model. A held model keeps what an
+// upgrade of it would change, for the person who upgrades it anyway.
 func (s *Service) item(name string, cf *checkFile) (Item, bool) {
+	it, ok := s.itemUnheld(name, cf)
+	if it.Held {
+		it.State, it.Reason, it.Error = StateHeld, "", ""
+	}
+	return it, ok
+}
+
+func (s *Service) itemUnheld(name string, cf *checkFile) (Item, bool) {
 	it := Item{ID: KindModel + ":" + name, Kind: KindModel, Name: name}
 	sc, err := gallery.ReadSidecar(s.modelsPath(), name)
 	if err != nil {
@@ -408,18 +422,19 @@ func (s *Service) item(name string, cf *checkFile) (Item, bool) {
 		return it, false
 	}
 	it.Gallery, it.EntryName, it.InstalledDigest, it.Held = sc.Origin.Gallery, sc.Origin.EntryName, sc.Origin.EntryDigest, sc.Hold
+	it.HeldByRollback = sc.Hold && sc.HeldByRollback
 	if j := sc.Upgrade; j != nil && j.Kind == gallery.JournalUpgrade {
 		it.Upgrade = upgradeStatus(j)
+		it.Upgrade.RemovableOld = it.Upgrade.RemovableOld || sc.Kept != nil && j.Terminal()
 	}
 	r, checked := cf.Models[name]
 	if checked {
 		it.AvailableDigest = r.AvailableDigest
 	}
 	switch {
-	case sc.Hold:
-		it.State = StateHeld
-		return it, true
-	case it.Upgrade != nil && (it.Upgrade.Phase == gallery.PhaseFailed || it.Upgrade.Phase == gallery.PhaseRolledBack) &&
+	// A roll back that failed changed nothing, and an upgrade cannot retry it:
+	// the history tells it.
+	case !sc.Hold && it.Upgrade != nil && !it.Upgrade.Rollback && (it.Upgrade.Phase == gallery.PhaseFailed || it.Upgrade.Phase == gallery.PhaseRolledBack) &&
 		(!checked || r.AvailableDigest != sc.Origin.EntryDigest):
 		it.State = StateFailed
 		return it, true
@@ -475,6 +490,7 @@ func upgradeStatus(j *gallery.Journal) *UpgradeStatus {
 		RetainedFiles: j.RetainedFiles, UpdatedAt: j.UpdatedAt, Running: !j.Terminal(),
 		RemovableOld: j.Phase == gallery.PhaseConfirmed && len(j.RetainedFiles) > 0,
 		Note:         j.Note,
+		Rollback:     j.Rollback,
 	}
 }
 

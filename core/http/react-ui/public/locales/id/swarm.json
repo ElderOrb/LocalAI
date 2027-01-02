@@ -488,15 +488,14 @@
   },
   "localMachine": {
     "name": "Mesin ini",
-    "running_one": "menjalankan {{count}} model sekarang.",
-    "running_other": "menjalankan {{count}} model sekarang.",
-    "idle": "tidak menjalankan model sekarang.",
+    "chip": "Dalam proses ini",
     "rule": "Mesin ini memuat model hanya saat tidak ada worker yang dapat melayaninya.",
     "workers_one": "{{healthy}} dari {{count}} worker sehat",
     "workers_other": "{{healthy}} dari {{count}} worker sehat",
     "noWorkers": "Tidak ada worker yang terhubung",
     "openWorkers": "Buka worker",
-    "addWorker": "Tambahkan worker"
+    "addWorker": "Tambahkan worker",
+    "host": "Berjalan di dalam proses LocalAI. Bukan worker."
   },
   "attention": {
     "connection": "Masalah koneksi",
@@ -608,8 +607,8 @@
     "named_other": "Perbarui {{backend}} pada {{count}} node",
     "many_one": "Perbarui backend pada {{count}} node",
     "many_other": "Perbarui backend pada {{count}} node",
-    "started_one": "Memperbarui backend pada {{count}} node. Progres ada di Aktivitas.",
-    "started_other": "Memperbarui backend pada {{count}} node. Progres ada di Aktivitas.",
+    "started_one": "Memperbarui backend pada {{count}} node. Progres ada di Perubahan.",
+    "started_other": "Memperbarui backend pada {{count}} node. Progres ada di Perubahan.",
     "partial": "{{failed}} dari {{total}} pembaruan tidak dapat dimulai."
   },
   "map": {
@@ -679,11 +678,6 @@
     "unloaded": "Model \"{{name}}\" dibongkar",
     "backendDeleted": "Backend \"{{name}}\" dihapus",
     "loadFailed": "Gagal memuat node: {{message}}"
-  },
-  "scale": {
-    "title": "Mode terdistribusi tidak diaktifkan",
-    "sub": "Mode terdistribusi menyebar model ke seluruh mesin worker dan merutekan permintaan di antaranya. Mulai LocalAI dengan mengaktifkannya, lalu daftarkan worker.",
-    "next": "Menyiapkan worker"
   },
   "command": {
     "copy": "Salin",

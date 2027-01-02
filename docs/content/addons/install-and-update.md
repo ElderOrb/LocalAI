@@ -17,7 +17,7 @@ and the one action that fits the state: **Open**, **Update** or **Set up**.
 **Pin**, **Details** and **Remove** are in the menu of the row.
 
 When something needs setup, one strip above the list says so. It names each
-add-on that failed to start and each add-on with a connection that cannot answer
+add-on that is not running and each add-on with a connection that cannot answer
 yet, for example because no token is saved. **Set up** opens the details of that
 add-on.
 
@@ -57,6 +57,13 @@ locked the changes. The server checks
 the verified package against policy; if a required operation is denied, the
 refusal names it when the server supplies its name. This exception for library
 installs does not apply to unsigned files.
+
+While UI grants are locked, an update without a review is also held when the
+library of the add-on changed its address or signer. The official library is the
+exception: its address and signer name the LocalAI release, so they change with
+every release. The update proceeds when the new package carries the signature of
+the official add-on workflow. An update that is held is reported as
+`approval_required`, and one that a deny rule stops as `blocked_by_policy`.
 
 The queue does not turn an add-on on. When its install ends, the add-on shows in
 **My add-ons** as off: turn it on there. The notification center tells you when
@@ -395,7 +402,9 @@ the zip. The server checks the file and shows the install dialog. Then:
   is that an administrator can [move an uploaded add-on to a
   library](#move-an-uploaded-add-on-to-a-library) and keep the data.
 
-From a terminal, `local-ai addons inspect <file>` checks a zip on your machine
+From a terminal, `local-ai addons lint <file>` checks a zip against the add-on
+contract and lists every problem (see [Lint an add-on]({{% relref "/addons/lint" %}})).
+`local-ai addons inspect <file>` checks a zip on your machine
 and prints what it holds. `local-ai addons install <file>` checks it, uploads it
 to a running server and prints the link of the page that finishes the install:
 
@@ -498,9 +507,10 @@ identity or identity pattern, and source repository). A package that an earlier
 release installed records only the label, and only the label is compared.
 Otherwise the install is refused with `identity_changed`
 or `incompatible_data_format`. Data that an unsigned zip wrote is not given to a
-signed file, also after an uninstall that kept the data. Delete the data to
-switch, or [move the add-on to a library](#move-an-uploaded-add-on-to-a-library)
-that offers it.
+signed file, also after an uninstall that kept the data. To switch,
+[delete the data]({{% relref "manage-addons#purge-of-retained-data" %}}), or
+[move the add-on to a library](#move-an-uploaded-add-on-to-a-library) that
+offers it.
 
 `local-ai addons inspect` and `local-ai addons install` read add-on zips only.
 
@@ -1004,6 +1014,7 @@ routes, so they do not need the add-ons owner to run. On a frontend they go to t
 |---|---|
 | `GET /api/library/sources` | List every source of all kinds, tombstones included |
 | `POST /api/library/sources` | Add a source: `{"kind": "addon\|backend\|model", "url": "...", "id": "...", "name": "...", "format": "library\|gallery", "issuer": "...", "identity": "...", "identity_regex": "...", "source_repository": "..."}`. `id`, `name`, `format`, `issuer`, `identity`, `identity_regex` and `source_repository` are optional. `issuer` and `identity` go together and apply to an `oci://` add-on library only: its artifact must then be signed by that issuer and that exact identity, for example `{"kind": "addon", "url": "oci://registry.example/fixture-addon/library:1", "issuer": "https://issuer.example", "identity": "signer@registry.example"}`. One without the other, or either on another kind of source, is `400`. `identity_regex` can take the place of `identity` only together with `source_repository` (see [Signer identity pattern for an add-on library](#signer-identity-pattern-for-an-add-on-library)); a pattern alone is `400`. The same kind and URL twice, or a taken id, is `409`. An add-on library at an `http` address of this machine is `400`: the owner refuses packages that do not come over `https`, so such a library would never list anything |
+| `PUT /api/library/sources/{id}` | Change a source: `{"url": "...", "mirrors": [...]}`. A field you leave out stays as it is, and one of them must be set. A new `url` is checked as `POST` checks it (`400`), is `409` when another source of the same kind has it, and is stored at once. What was fetched from the old address is dropped, and the source is read again from the new one. The `url` of a fixed source, one a signed package approved, cannot be changed (`409`). `mirrors` replace the mirrors of a model or backend source; an empty list clears them |
 | `POST /api/library/sources/{id}/enable` | Turn a source on. This also brings back a removed default |
 | `POST /api/library/sources/{id}/disable` | Turn a source off without removing it |
 | `DELETE /api/library/sources/{id}` | Remove a source. A default leaves a tombstone |
@@ -1261,7 +1272,7 @@ and runs for at most one hour. Installing again from the same library is a reins
 
 The Backends page marks a backend that came from a library with the library ID, and the
 detail view shows the digest that `metadata.json` pinned. A backend of a gallery has no
-mark, and the gallery update check is the one of the Updates page.
+mark, and the gallery update check is the one of the Changes page.
 
 When the cached index of the library lists a different build than the one installed, the
 backend shows "Update available" and an Update button in its row. The check is
@@ -1275,6 +1286,12 @@ There is no automatic upgrade.
 The LocalAI Assistant and `local-ai mcp-server` expose this check as the read-only
 `list_backend_library_updates` tool. Taking an update stays a confirmed
 `install_library_backend` call.
+
+To browse a custom backend library after refreshing it, open **Backends**,
+choose **Catalog**, and select the library under **Filters**. The list shows
+builds for the host platform. Choose **Install** to install a build from that
+library. To search across the gallery and your custom libraries together,
+clear the library filter and enter a search term.
 
 A library install touches only the node that serves the request. In a distributed
 deployment the backend is installed on that node only; the per-node routes of the backend
@@ -1301,6 +1318,14 @@ use the Sources tab with this URL and the policy above:
 ```
 https://raw.githubusercontent.com/mudler/LocalAI/master/gallery/backends/index.yaml
 ```
+
+LocalAI reads this index from the index mirror, `https://index.localai.io/backend-library`,
+first and from the URL above second. The mirror serves the same file. If it is down, or
+answers with something that is not a valid index, LocalAI reads GitHub. The mirror changes
+nothing about trust: the index is not signed, the entries pin the image digests, and each
+image must still carry the signature the policy above asks for. A source saved with the
+GitHub URL keeps working with no change to the stored record. A source whose URL you
+changed, or that uses a credential, is read from its own URL only.
 
 The library is the source of truth. To add or change a backend, change the library; see
 [Backends]({{% relref "/models/backends#the-backend-library-and-the-generated-gallery" %}}).

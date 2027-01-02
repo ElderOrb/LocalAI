@@ -64,8 +64,36 @@ type ModelConfigLoader struct {
 	artifactMaterializer ArtifactMaterializer
 	preloadRenderMode    string
 	disablePreloadColor  bool
+	onChange             []func()
 	mutationMu           sync.Mutex
 	sync.Mutex
+}
+
+// AddOnChange registers a callback invoked after model configurations change.
+// Callbacks run without holding the loader mutex so they may safely read the
+// updated configuration snapshot.
+func (bcl *ModelConfigLoader) AddOnChange(fn func()) {
+	if fn == nil {
+		return
+	}
+	bcl.Lock()
+	bcl.onChange = append(bcl.onChange, fn)
+	bcl.Unlock()
+}
+
+func (bcl *ModelConfigLoader) snapshotOnChangeLocked() []func() {
+	if len(bcl.onChange) == 0 {
+		return nil
+	}
+	callbacks := make([]func(), len(bcl.onChange))
+	copy(callbacks, bcl.onChange)
+	return callbacks
+}
+
+func runOnChange(callbacks []func()) {
+	for _, fn := range callbacks {
+		fn()
+	}
 }
 
 // WithModelConfigMutation serializes filesystem-backed configuration changes
@@ -336,7 +364,10 @@ func readModelConfigsFromFileMeasured(file string, timing *loaderTimings, opts .
 	return []*ModelConfig{c}, nil
 }
 
-// Load a config file for a model
+// LoadModelConfigFileByName returns the config named modelName, reading
+// <modelPath>/<modelName>.yaml when it is not loaded yet. modelName often comes
+// from a request, so a name that is not a loaded config must stay inside
+// modelPath; any other name fails with utils.ErrInvalidModelName.
 func (bcl *ModelConfigLoader) LoadModelConfigFileByName(modelName, modelPath string, opts ...ConfigLoaderOption) (*ModelConfig, error) {
 
 	// Load a config file if present after the model name
@@ -352,6 +383,9 @@ func (bcl *ModelConfigLoader) LoadModelConfigFileByName(modelName, modelPath str
 	if exists {
 		cfg = &cfgExisting
 	} else {
+		if err := utils.ValidateModelName(modelName); err != nil {
+			return nil, err
+		}
 		// Try loading a model config file
 		modelConfig := filepath.Join(modelPath, modelName+".yaml")
 		if _, err := os.Stat(modelConfig); err == nil {
@@ -412,31 +446,40 @@ func (bcl *ModelConfigLoader) LoadResolvedModelConfig(modelName, modelPath strin
 
 // This format is currently only used when reading a single file at startup, passed in via ApplicationConfig.ConfigFile
 func (bcl *ModelConfigLoader) LoadMultipleModelConfigsSingleFile(file string, opts ...ConfigLoaderOption) error {
+	var callbacks []func()
 	bcl.Lock()
-	defer bcl.Unlock()
 	c, err := readModelConfigsFromFile(file, opts...)
 	if err != nil {
+		bcl.Unlock()
 		return fmt.Errorf("cannot load config file: %w", err)
 	}
 
+	loaded := false
 	for _, cc := range c {
 		if valid, err := cc.Validate(); valid {
 			bcl.configs[cc.Name] = *cc
+			loaded = true
 		} else {
 			xlog.Warn("skipping invalid model config", "name", cc.Name, "error", err)
 		}
 	}
+	if loaded {
+		callbacks = bcl.snapshotOnChangeLocked()
+	}
+	bcl.Unlock()
+	runOnChange(callbacks)
 	return nil
 }
 
 func (bcl *ModelConfigLoader) ReadModelConfig(file string, opts ...ConfigLoaderOption) error {
 	bcl.Lock()
-	defer bcl.Unlock()
 	configs, err := readModelConfigsFromFile(file, opts...)
 	if err != nil {
+		bcl.Unlock()
 		return fmt.Errorf("ReadModelConfig cannot read config file %q: %w", file, err)
 	}
 	if len(configs) == 0 {
+		bcl.Unlock()
 		return fmt.Errorf("ReadModelConfig: no configs found in file %q", file)
 	}
 	if len(configs) > 1 {
@@ -446,7 +489,11 @@ func (bcl *ModelConfigLoader) ReadModelConfig(file string, opts ...ConfigLoaderO
 	c := configs[0]
 	if valid, err := c.Validate(); valid {
 		bcl.configs[c.Name] = *c
+		callbacks := bcl.snapshotOnChangeLocked()
+		bcl.Unlock()
+		runOnChange(callbacks)
 	} else {
+		bcl.Unlock()
 		if err != nil {
 			return fmt.Errorf("model config %q is not valid: %w. Ensure the YAML file has a valid 'name' field and correct syntax. See https://localai.io/docs/getting-started/customize-model/ for config reference", file, err)
 		}
@@ -535,27 +582,38 @@ func (bcl *ModelConfigLoader) GetModelConfigsByFilterContext(ctx context.Context
 	}
 
 	completed = true
-	// TODO: I don't think this one needs to Sort on name... but we'll see what breaks.
+	// Callers take the first entry as the default model, so the order must
+	// not be the random order of the map.
+	slices.SortFunc(res, func(a, b ModelConfig) int {
+		return cmp.Compare(a.Name, b.Name)
+	})
 
 	return res
 }
 
 func (bcl *ModelConfigLoader) RemoveModelConfig(m string) {
+	var callbacks []func()
 	bcl.Lock()
-	defer bcl.Unlock()
-	delete(bcl.configs, m)
+	if _, exists := bcl.configs[m]; exists {
+		delete(bcl.configs, m)
+		callbacks = bcl.snapshotOnChangeLocked()
+	}
+	bcl.Unlock()
+	runOnChange(callbacks)
 }
 
 // ReplaceModelConfigs atomically replaces the in-memory configuration set with
 // a previously parsed snapshot.
 func (bcl *ModelConfigLoader) ReplaceModelConfigs(configs []ModelConfig) {
 	bcl.Lock()
-	defer bcl.Unlock()
 	replacement := make(map[string]ModelConfig, len(configs))
 	for _, cfg := range configs {
 		replacement[cfg.Name] = cfg
 	}
 	bcl.configs = replacement
+	callbacks := bcl.snapshotOnChangeLocked()
+	bcl.Unlock()
+	runOnChange(callbacks)
 }
 
 // GetModelsConflictingWith returns the names of every other configured (and
@@ -615,12 +673,15 @@ func (bcl *ModelConfigLoader) GetPinnedModelNames() []string {
 // UpdateModelConfig updates an existing model config in the loader.
 // This is useful for updating runtime-detected properties like thinking support.
 func (bcl *ModelConfigLoader) UpdateModelConfig(m string, updater func(*ModelConfig)) {
+	var callbacks []func()
 	bcl.Lock()
-	defer bcl.Unlock()
 	if cfg, exists := bcl.configs[m]; exists {
 		updater(&cfg)
 		bcl.configs[m] = cfg
+		callbacks = bcl.snapshotOnChangeLocked()
 	}
+	bcl.Unlock()
+	runOnChange(callbacks)
 }
 
 // ResolveAlias follows a one-hop alias to its target config. Returns
@@ -1134,11 +1195,16 @@ func (bcl *ModelConfigLoader) loadModelConfigsFromPath(path string, strict bool,
 	hold := timing.start()
 	defer func() {
 		timing.add(diagnostics.PhaseReloadLockHold, hold, resultErr, 1)
+		var callbacks []func()
+		if resultErr == nil {
+			callbacks = bcl.snapshotOnChangeLocked()
+		}
 		bcl.Unlock()
 		timing.emit()
 		if lateTiming != timing {
 			lateTiming.emit()
 		}
+		runOnChange(callbacks)
 	}()
 	if timing != nil {
 		timing.phases[diagnostics.PhaseReloadLockWait] = &diagnostics.Event{Elapsed: hold.Sub(wait), Outcome: diagnostics.OutcomeOK, Count: 1}

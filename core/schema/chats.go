@@ -44,6 +44,11 @@ type ChatsCreateRequest struct {
 	// PUT /api/chats/{id}/egress takes it, with the same checks and errors. A
 	// refused preset refuses the whole request.
 	Network string `json:"network,omitempty"`
+	// HostCommands runs the commands of the chat on this machine instead of in
+	// the add-on that isolates them, as PUT /api/chats/{id}/host-commands
+	// sets it, with the same checks and errors (administrators only, and only
+	// where the server runs commands on this machine). Unset: isolated.
+	HostCommands bool `json:"host_commands,omitempty"`
 }
 
 // ChatsSwitches are the switches of a chat, each list in the form its own
@@ -713,12 +718,23 @@ type ChatsWait struct {
 	// sub-agent: the text of a command is never in this object.
 	SourceKind string `json:"source_kind"`
 	Source     string `json:"source"`
-	// Mode is change, match, json_equals, exit_zero, exit or stall; Condition says it in
-	// words.
-	Mode      string `json:"mode"`
-	Condition string `json:"condition"`
+	// Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in
+	// words, in English. A client that writes the condition in another
+	// language takes Mode and its arguments: Pattern (match), Field and Equals
+	// (json_equals), Field and Values (all: one of the values matches; Selected
+	// when the wait counts only some items of the list) and IdleSeconds
+	// (stall). A long argument is cut.
+	Mode        string   `json:"mode"`
+	Condition   string   `json:"condition"`
+	Pattern     string   `json:"pattern,omitempty"`
+	Field       string   `json:"field,omitempty"`
+	Equals      string   `json:"equals,omitempty"`
+	Values      []string `json:"values,omitempty"`
+	Selected    bool     `json:"selected,omitempty"`
+	IdleSeconds int64    `json:"idle_seconds,omitempty"`
 	// Checks is how many checks were made. LastCheck is when the last one
-	// ended and Outcome what it found: unchanged, changed or error. LastError
+	// ended and Outcome what it found: baseline (the first check of a change
+	// wait), unchanged, changed, not_yet (mode all) or error. LastError
 	// is a short message with the URLs cut to host and path; it is set while
 	// the source fails.
 	Checks    int        `json:"checks"`
@@ -732,8 +748,26 @@ type ChatsWait struct {
 	// Errors is the number of failed checks in a row; MaxErrors ends the wait.
 	Errors    int `json:"errors"`
 	MaxErrors int `json:"max_errors"`
-	// End says how the wait ended: condition_met, source_failing, timed_out or
+	// Matched and Total are the counts of the last check of a wait with mode
+	// all: how many of the selected items match. Both are zero in other modes.
+	Matched int `json:"matched"`
+	Total   int `json:"total"`
+	// End says how the wait ended: condition_met, condition_not_met (mode all),
+	// source_failing, timed_out or
 	// stopped. It is set when Phase is waking or ended, and absent before.
+	End string `json:"end,omitempty"`
+	// Earlier are the times this wait ended before and the model armed it
+	// again, oldest first; only the last ones are kept. EarlierChecks counts
+	// the checks of all of them. Checks counts those since the last one.
+	Earlier       []ChatsWaitRound `json:"earlier,omitempty"`
+	EarlierChecks int              `json:"earlier_checks,omitempty"`
+}
+
+// ChatsWaitRound is one time that a wait ended before the model armed it again.
+type ChatsWaitRound struct {
+	At     time.Time `json:"at"`
+	Checks int       `json:"checks"`
+	// End says how it ended, as in ChatsWait.
 	End string `json:"end,omitempty"`
 }
 
@@ -763,6 +797,18 @@ type ChatsLoopList struct {
 type ChatsLoopMark struct {
 	ID  string `json:"id"`
 	Run int    `json:"run"`
+	// Wait is set when the line is the wake-up of a wait. A line stored by an
+	// older version has none.
+	Wait *ChatsWaitMark `json:"wait,omitempty"`
+}
+
+// ChatsWaitMark says how the wait ended that sent a user line.
+type ChatsWaitMark struct {
+	// End says how it ended, as in ChatsWait. Checks is how many checks it
+	// made, and Reason the line the model gave for the wait.
+	End    string `json:"end"`
+	Checks int    `json:"checks"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // ChatsHostConsent is a command that waits for the person's answer.
@@ -843,6 +889,12 @@ type ChatsPending struct {
 	Text        string            `json:"text"`
 	Attachments []ChatsAttachment `json:"attachments,omitempty"`
 	Seq         int64             `json:"seq"`
+	// Held says that somebody edits the message now. The model takes neither it
+	// nor the messages after it until the edit ends.
+	Held bool `json:"held,omitempty"`
+	// StartsAfterEdit says that no turn runs and one starts by itself when the
+	// edit ends.
+	StartsAfterEdit bool `json:"starts_after_edit,omitempty"`
 }
 
 // ChatsAttachment is a file attached to one of your messages. The model gets
@@ -865,6 +917,31 @@ type ChatsAttachment struct {
 // ChatsPendingEdit changes the text of a waiting message.
 type ChatsPendingEdit struct {
 	Text string `json:"text"`
+	// Hold is the hold of the editor (POST .../hold). Saving ends it.
+	Hold string `json:"hold,omitempty"`
+}
+
+// ChatsPendingHoldRequest asks to hold a waiting message for an edit.
+type ChatsPendingHoldRequest struct {
+	// Hold is empty for a new hold, and the hold to renew otherwise.
+	Hold string `json:"hold,omitempty"`
+}
+
+// ChatsPendingHold is a hold on a waiting message.
+type ChatsPendingHold struct {
+	Hold string `json:"hold"`
+	// ExpiresIn is how many seconds the hold lasts from now. Renew it before.
+	ExpiresIn int `json:"expires_in"`
+	// Message is the message as it is now.
+	Message ChatsPending `json:"message"`
+}
+
+// ChatsSendNowResponse says what became of the waiting messages.
+type ChatsSendNowResponse struct {
+	Sent bool `json:"sent"`
+	// Held says that the first message is being edited: a turn starts from the
+	// messages when that edit ends.
+	Held bool `json:"held,omitempty"`
 }
 
 // ChatsMessage is one line of a conversation's transcript.
@@ -1699,6 +1776,35 @@ type ChatsAddonList struct {
 	// now (off, ask or on), so a client can say that the built-in bash is off
 	// when no add-on runs commands. Every signed-in user may read it.
 	CommandsHostExec string `json:"commands_host_exec,omitempty"`
+	// CommandsHostChosen is true when the commands run on this machine because
+	// this chat chose so (PUT /api/chats/{id}/host-commands), although an
+	// add-on that isolates commands is installed.
+	CommandsHostChosen bool `json:"commands_host_chosen,omitempty"`
+}
+
+// ChatsHostCommands is the choice of a chat to run its commands on this
+// machine instead of in the add-on that isolates them.
+type ChatsHostCommands struct {
+	// Available is true when an add-on that isolates commands serves you, so
+	// the choice means something. The interface hides the switch when it is
+	// false.
+	Available bool `json:"available"`
+	// Allowed is true when you may turn it on: you are an administrator and
+	// the server's setting chats_host_exec is ask or on. Reason says why not.
+	Allowed bool   `json:"allowed"`
+	Reason  string `json:"reason,omitempty"`
+	// Selected is the choice as stored; Active says the next command really
+	// runs on this machine (the server may refuse it later, for example when
+	// the chat's agent works in one folder).
+	Selected bool `json:"selected"`
+	Active   bool `json:"active"`
+	// Consent is ask when each command waits for a yes in the chat.
+	Consent string `json:"consent,omitempty"`
+}
+
+// ChatsHostCommandsSet sets the choice of a chat.
+type ChatsHostCommandsSet struct {
+	Enabled bool `json:"enabled"`
 }
 
 // ChatsHostExecConsent answers the card that asks to run one command on this

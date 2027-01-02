@@ -4,7 +4,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../utils/nodeFleet'
-import { DISTRIBUTED_COMMAND, attentionOf, isDown, memoryOf, updateTargets } from '../utils/swarm'
+import { attentionOf, isDown, memoryOf, updateTargets } from '../utils/swarm'
 import { chipCounts, isSplit, matchesChip, matchesQuery, rosterSummary, splitAsRow } from '../utils/workerRoster'
 import { useNodeList, usePhone, useReplicas } from '../hooks/useSwarm'
 import { useFleetHistory, useReadingClock } from '../hooks/useTelemetryHistory'
@@ -15,7 +15,6 @@ import { useSplitManagement } from '../hooks/useSplitManagement'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
 import { clusterEviction, evictionCounts } from '../components/nodes/nodeEviction'
 import { useUpdates } from '../contexts/UpdatesContext'
-import { entriesFromPairs } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
 import { Button, Callout, EmptyState, Segmented, PageLoading } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -24,7 +23,6 @@ import AdminPage from '../components/admin/AdminPage'
 import AdminFilterBar from '../components/admin/AdminFilterBar'
 import LocalMachineView from '../components/nodes/LocalMachineView'
 import ClusterSheet from '../components/cluster/ClusterSheet'
-import CommandBlock from '../components/swarm/CommandBlock'
 import ConnectivityPill from '../components/swarm/ConnectivityPill'
 import FleetStrip from '../components/swarm/FleetStrip'
 import NodeMap from '../components/swarm/NodeMap'
@@ -32,13 +30,19 @@ import RunningModels from '../components/swarm/RunningModels'
 import DaysHistory from '../components/swarm/DaysHistory'
 import WorkerRoster from '../components/swarm/WorkerRoster'
 import SplitWorkers from '../components/swarm/SplitWorkers'
-import ThisMachineLine from '../components/swarm/ThisMachineLine'
+import { runsLocally } from '../utils/localPlacement'
+import CapacityChart from '../components/operate/CapacityChart'
+import { capacityOf } from '../utils/operateStatus'
+import { isPoolAlone } from '../utils/poolAlone'
+import { thisMachineModels, thisMachineNode } from '../utils/thisMachineNode'
+import { useLocalMachine } from '../hooks/useLocalMachine'
 import LocalOperatorRefusal from '../components/swarm/LocalOperatorRefusal'
 import { localOperatorRefusal } from '../utils/addWorker'
 import { SplitCallout, SplitDialogs } from '../components/swarm/SplitParts'
 import Icon from '../components/Icon'
 import './swarm.css'
 import './workers.css'
+import './operate.css'
 
 const CHIPS = ['all', 'healthy', 'attention', 'offline', 'pending']
 const SORTS = [['name', 'table.node'], ['status', 'table.state'], ['_memory', 'table.memory'], ['model_count', 'table.models'], ['_seen', 'table.lastSeen'], ['version', 'table.version']]
@@ -50,12 +54,17 @@ const TYPES = ['backend', 'agent', 'model-split']
 // connectivity of the frontends, the cluster settings (a side sheet) and Add
 // worker. The roster is also drawn as a map of the workers, or as the models
 // running across them. A single install never reaches the cluster view: it
-// shows the machine instead, with the way to add more.
+// shows the machine instead, with the way to add more. That includes a worker
+// pool with no worker yet. A pool with workers runs models on this machine
+// too: it is the first row of its roster, which opens the same view
+// (?view=machine). A distributed frontend is not a worker and has no row; a
+// link leads to its own readings, at the same address.
 export default function Nodes() {
   const { addToast, features } = useOutletContext()
   // A worker pool (--accept-workers) has no cluster settings to edit, and its
   // Add worker flow needs no distributed mode.
   const pool = features?.worker_pool === true
+  const distributed = features?.distributed === true
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
   const summary = useOperateSummary()
@@ -142,11 +151,18 @@ export default function Nodes() {
     }
     return map
   }, [replicas.rows, replicas.state])
-  const strip = useMemo(() => rosterSummary(allRows, reasons, modelsByNode), [allRows, reasons, modelsByNode])
+  // A pool runs models on this machine too, so the totals count it.
+  const local = useLocalMachine({ enabled: pool })
+  const machine = useMemo(() => (pool ? thisMachineNode(local.resources, local.system) : null), [pool, local.resources, local.system])
+  const counted = useMemo(() => (machine ? [machine, ...allRows] : allRows), [machine, allRows])
+  const countedModels = useMemo(() => (machine && modelsByNode
+    ? new Map(modelsByNode).set(machine.id, thisMachineModels(local.system).map(m => m.model_name))
+    : modelsByNode), [machine, modelsByNode, local.system])
+  const strip = useMemo(() => rosterSummary(counted, reasons, countedModels), [counted, reasons, countedModels])
   // The readings of now for the totals of the strip, and the last hour of every
   // worker in one request for the graphs.
   const now = useReadingClock(nodes.some(node => node.telemetry?.live))
-  const fleet = fleetTelemetry(nodes, aggregates, { isDown, now })
+  const fleet = fleetTelemetry(machine ? [machine, ...nodes] : nodes, aggregates, { isDown, now })
   const batch = useFleetHistory({ enabled: loadStatus === 'ready' })
   const runningCount = useMemo(() => {
     if (replicas.state !== 'loaded') return nodes.reduce((sum, node) => sum + (node.model_count || 0), 0)
@@ -154,14 +170,18 @@ export default function Nodes() {
   }, [nodes, replicas.rows, replicas.state])
   const labelKeys = useMemo(() => [...new Set(nodes.flatMap(node => Object.keys(node.labels || {})))].sort(), [nodes])
   const reasonCounts = useMemo(() => Object.fromEntries(ATTENTION_FILTERS.map(key => [key, [...reasons.values()].filter(list => list.includes(key)).length])), [reasons])
-  const counts = useMemo(() => chipCounts(allRows, reasons), [allRows, reasons])
+  const counts = useMemo(() => chipCounts(counted, reasons), [counted, reasons])
 
-  const filtered = useMemo(() => allRows.filter(row => (
+  const matches = useCallback((row, models) => (
     matchesChip(row, chip, reasons)
-    && matchesQuery(row, query, modelsByNode?.get(row.id))
+    && matchesQuery(row, query, models)
     && (!type || (row.node_type || 'backend') === type)
     && (!reason || reasons.get(row.id)?.includes(reason))
-  )), [allRows, chip, query, type, reason, reasons, modelsByNode])
+  ), [chip, query, type, reason, reasons])
+  const filtered = useMemo(() => allRows.filter(row => matches(row, modelsByNode?.get(row.id))), [allRows, matches, modelsByNode])
+  const machineName = t('localMachine.name')
+  const localRow = machine ? { ...machine, name: machineName } : null
+  const shownLocal = localRow && matches(localRow, countedModels?.get(localRow.id)) ? localRow : null
   const ordered = useMemo(() => {
     const keyed = filtered.map(row => ({ ...row, _memory: isSplit(row) ? row.total_ram : memoryOf(row)?.total ?? null, _seen: Date.parse(row.last_heartbeat) || null }))
     return sortNodes(keyed, sort)
@@ -216,27 +236,22 @@ export default function Nodes() {
     })()
   }
 
-  const targets = useMemo(
-    () => updateTargets({ upgrades: summary?.upgrades, nodes, selectedIds }),
-    [summary?.upgrades, nodes, selectedIds],
-  )
   // Every update asks first: a worker stops the running models of a backend
   // before it installs the new one. The dialog names them, then runs the
   // nodes one after another and shows each result.
   const updates = useUpdates()
+  const targets = useMemo(
+    () => updateTargets({ rows: updates?.rows, items: updates?.snapshot?.items, nodes, selectedIds }),
+    [updates?.rows, updates?.snapshot, nodes, selectedIds],
+  )
   const [updatePlan, setUpdatePlan] = useState(null)
-  const planFor = pairs => setUpdatePlan(entriesFromPairs({
-    pairs,
-    items: updates && updates.snapshot ? updates.snapshot.items : [],
-    nodes,
-    upgrades: summary?.upgrades,
-  }))
-  const updateBackends = () => { if (targets.pairs.length > 0) planFor(targets.pairs) }
+  const updateBackends = () => { if (targets.entries.length > 0) setUpdatePlan(targets.entries) }
 
   const cta = (
     <>
       {!pool && <Button icon="settings" onClick={() => setClusterOpen(true)} data-testid="cluster-settings-open">{tc('sheet.title')}</Button>}
       <Button variant="primary" icon="plus" to="/app/nodes/add" data-testid="add-worker">{tc('page.add')}</Button>
+      <Button icon="share" to="/app/nodes/join" data-testid="join-instance">{tc('page.join')}</Button>
       {m.split.distributed && (
         <ActionMenu
           buttonIconOnly buttonIcon="more-vertical" align="end" buttonTestId="workers-more"
@@ -249,16 +264,35 @@ export default function Nodes() {
   const clusterSheet = clusterOpen && !pool ? <ClusterSheet onClose={() => setClusterOpen(false)} /> : null
 
   if (loadStatus === 'loading') return <div className="page sw-page"><PageLoading /></div>
-  if (loadStatus === 'single') {
-    return <LocalMachineView addToast={addToast} scaleOut={<ScaleOut addToast={addToast} />} extra={<SplitWorkers addToast={addToast} />} />
+  // /api/features says whether an empty list is a pool or a cluster.
+  if (loadStatus === 'ready' && nodes.length === 0 && !features) return <div className="page sw-page"><PageLoading /></div>
+  const alone = loadStatus === 'ready' && isPoolAlone(features, nodes)
+  const machineAsked = (pool || distributed) && params.get('view') === 'machine'
+  if (loadStatus === 'single' || alone || machineAsked) {
+    const back = machineAsked && !alone && loadStatus !== 'single'
+    return (
+      <LocalMachineView
+        addToast={addToast} poolReason={features?.worker_pool_reason} extra={<SplitWorkers addToast={addToast} />}
+        addWorker={alone} back={back} controller={back && distributed}
+        rule={back && pool && runsLocally(clusterSettings)}
+      />
+    )
   }
+  const controllerLink = distributed && (
+    <p className="wk-controller">
+      <Link className="dk-link" to="/app/nodes?view=machine" data-testid="controller-open">{tc('controller.link')}</Link>
+      <span>{tc('controller.sub')}</span>
+    </p>
+  )
+  // What the cluster holds now, and since Administration was opened.
+  const capacity = capacityOf({ resources: summary?.resources, nodes: summary?.nodes, distributed: true })
   if (loadStatus === 'ready' && allRows.length === 0) {
     return (
       <AdminPage
         title={t('nodes.title')} action={cta} sheet={clusterSheet} data-testid="swarm-first-run"
         supporting={<ConnectivitySupporting text={tc('page.supportingEmpty')} settings={cluster.data} />}
       >
-        {pool && <ThisMachineLine settings={clusterSettings} />}
+        {controllerLink}
         <EmptyState
           title={t('first.title')} body={pool ? t('first.poolSub') : t('first.sub')} icon="nodes"
           actions={<Button variant="primary" icon="plus" to="/app/nodes/add">{tc('page.add')}</Button>}
@@ -289,7 +323,7 @@ export default function Nodes() {
       action={cta}
       sheet={clusterSheet}
       supporting={<ConnectivitySupporting text={tc('page.supporting', { online: strip.online, total: strip.total })} settings={cluster.data} />}
-      summary={<FleetStrip summary={strip} telemetry={fleet} batch={batch} now={now} />}
+      summary={<FleetStrip pool={pool} summary={strip} telemetry={fleet} batch={batch} now={now} />}
     >
       {loadStatus === 'error' && (
         <Callout tone="error" role="alert" title={t('nodes.stale')} actions={<Button size="sm" icon="refresh" onClick={refetch}>{t('nodes.retry')}</Button>} />
@@ -308,7 +342,7 @@ export default function Nodes() {
             { id: 'history', label: tc('history.tab') },
           ]}
         />
-        {targets.pairs.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
+        {targets.entries.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
       </div>
 
       {shownView !== 'history' && (
@@ -371,7 +405,7 @@ export default function Nodes() {
             </div>
           )}
 
-          <ThisMachineLine settings={clusterSettings} />
+          {controllerLink}
           {refusal && <LocalOperatorRefusal refusal={refusal} onRetry={() => approve(refusal.id)} addToast={addToast} className="aw-refusal--page" testId="approve-refusal" />}
           <div className="wk-roster">
             <WorkerRoster
@@ -386,6 +420,7 @@ export default function Nodes() {
               batch={batch}
               cluster={evictionCluster}
               now={now}
+              local={pagination.page === 1 ? shownLocal : null}
             />
           </div>
           <div className="sw-pager">
@@ -415,7 +450,16 @@ export default function Nodes() {
 
       {shownView === 'models' && <RunningModels nodes={nodes} replicas={replicas} addToast={addToast} />}
 
-      {shownView === 'history' && <DaysHistory source="cluster" />}
+      {shownView === 'history' && (
+        <>
+          {capacity && (
+            <section data-testid="cluster-memory">
+              <CapacityChart memory={capacity} samples={summary?.samples} labelKey={capacity.kind === 'cluster-gpu' ? 'chart.titleClusterGpu' : 'chart.titleClusterRam'} />
+            </section>
+          )}
+          <DaysHistory source="cluster" />
+        </>
+      )}
 
       <SplitDialogs m={m} addToast={addToast} />
       <ConfirmDialog
@@ -447,25 +491,5 @@ function ConnectivitySupporting({ text, settings }) {
       <span>{text}</span>
       <ConnectivityPill settings={settings} />
     </span>
-  )
-}
-
-// The way to more than one machine, shown from the single-node view on request:
-// distributed mode first, then the worker steps on their own page.
-function ScaleOut({ addToast }) {
-  const { t } = useTranslation('swarm')
-  return (
-    <div className="dk-card sw-scale" data-testid="scale-out">
-      <h2 className="sw-scale__title">{t('scale.title')}</h2>
-      <p className="sw-note">{t('scale.sub')}</p>
-      <CommandBlock command={DISTRIBUTED_COMMAND} label={t('scale.title')} addToast={addToast} />
-      <p className="sw-note sw-note--quiet">
-        {t('add.distributed.docs')}{' '}
-        <a className="dk-link" href="https://localai.io/features/distributed-mode/" target="_blank" rel="noopener noreferrer">{t('add.distributed.docsLink')}</a>
-      </p>
-      <div>
-        <Button to="/app/nodes/add">{t('scale.next')}</Button>
-      </div>
-    </div>
   )
 }

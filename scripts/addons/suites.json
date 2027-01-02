@@ -1128,7 +1128,16 @@
           "bind the relay list to the credential hosts too",
           "gates new declarations and rejects unknown requirements or unsafe selectors",
           "takes runTools for agent runs, and needs feature level 40",
-          "is feature level 41"
+          "is feature level 41",
+          "writes a tag in its canonical case and refuses what is not a tag",
+          "prefers the explicit tag, then Accept-Language by quality, and takes no wildcard",
+          "travels in the context, and an invalid tag is not stored",
+          "has a feature level above the one that added the requester",
+          "means no choice when the binding chose nothing",
+          "reads a count and a size in KiB",
+          "reads unlimited as HistoryUnlimited",
+          "treats a value that does not parse or is out of range as no choice",
+          "ignores options that the kind does not declare"
         ]
       },
       {
@@ -1702,7 +1711,29 @@
       "public package depends on the index alone",
       "removed index refuses retry",
       "source disabled for combined trust",
-      "source disabled for index-only"
+      "source disabled for index-only",
+      "a new address",
+      "the same address",
+      "a scheme that is not read",
+      "the address of another source of the kind",
+      "the address of a source of another kind",
+      "a fixed source",
+      "a fixed source with its own address",
+      "reports the old address and bumps the revision on a move",
+      "answers not found for an unknown or removed source",
+      "leaves the fields that are not in the change as they are",
+      "stores nothing when one of the two changes is refused",
+      "reads the mirror first and does not touch the primary when it answers",
+      "an error status",
+      "an empty body",
+      "an error page with status 200",
+      "a document that is not a list",
+      "skips a mirror that just failed until the cooldown ends",
+      "fails the refresh, and keeps no stale rows, when both are down",
+      "keeps a source with one address as it was: that address only",
+      "never sends the mirror a source that uses a credential",
+      "orders a user's own mirrors after the address, and the official mirror before it",
+      "mirrors the two official defaults, and a saved one with the old address is read the same"
     ],
     "report": ".cache/addons/logs/catalog.json"
   },
@@ -2246,7 +2277,24 @@
       "on failed backup",
       "during startup without recovery",
       "counts from the first version of the unbroken run up to the installed one",
-      "reports each package change once and ignores runtime actions and replay"
+      "reports each package change once and ignores runtime actions and replay",
+      "the official library of the next release is the same library",
+      "a third-party library that moved is not",
+      "a third-party library that changed its signer is not",
+      "a library named official with another signer is not",
+      "a library named official at another address is not",
+      "written by 5.1.x, which did not record the signer",
+      "signed by another signer",
+      "unsigned",
+      "replaced by a package with no recorded signer",
+      "replaced by a package of another issuer",
+      "replaced by a package signed by a pattern",
+      "turns on an add-on that waits for its next restart at once",
+      "lists an add-on only once it is uninstalled, with its identity and size, for an administrator",
+      "keeps an entry until everything retained is purged",
+      "lists data the owner has no record of by its ID, and nothing that is no add-on",
+      "gives the add-on to another library once its data is purged, and not before",
+      "does not count a backup alone as data of the previous library"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2287,7 +2335,6 @@
           "rejects forged registration nonloopback and stale incarnation handshakes",
           "bounds readiness and handles exit during start and stop",
           "withdraws immediately drains boundedly and rejects stale process identities",
-          "exhausts restart budget without retaining dead registrations",
           "does not inherit secrets and exits when the private parent channel closes",
           "rejects foreign supervisor handles and numeric PID substitutions",
           "resets restart budget only after sustained authenticated health",
@@ -2305,7 +2352,6 @@
           "refuses a missing established ledger and fences failed cleanup publication",
           "withdraws and initiates every live slot before a cleanup timeout",
           "reports stopped, running, failed, starting and running again across a crash and a restart",
-          "keeps reporting failed once the restart budget is exhausted",
           "creates one private data directory per addon and passes its path in the startup object",
           "gives no data directory without a data root and refuses an unsafe root or addon ID",
           "gives an add-on that the host setting names a host endpoint of its own",
@@ -2457,7 +2503,28 @@
           "keeps the bound: 100 entries still go out",
           "is sent to an add-on of the level, on a read and a preview",
           "is not sent to an add-on of an older level",
-          "drops what a caller put in the request"
+          "drops what a caller put in the request",
+          "is sent to an add-on of the level, on a read and a preview",
+          "is sent with the apply that follows a confirmation, which writes the undo summary",
+          "is not sent to an add-on of an older level",
+          "is absent when the host does not know it, and drops what a caller put in the request",
+          "starts again after more failed restarts than the quick attempts",
+          "waits the retry interval once the quick attempts are spent",
+          "closes at once during the wait",
+          "starts at once when it is asked to retry during the wait",
+          "ignores a retry of an add-on that runs",
+          "keeps a process that does not answer for less than the grace period",
+          "kills and restarts a process that does not answer for the whole grace period",
+          "sees an exit at once while a health probe is pending",
+          "selects the defaults for times that are not set and refuses negative ones",
+          "spends the quick restarts without retaining dead registrations",
+          "reports failed while it waits for the retry interval",
+          "drops a record written before a reboot",
+          "drops a record whose writer was an init that has ended",
+          "keeps a record whose writer is the running init",
+          "keeps a record whose writer was not an init",
+          "keeps a record with no boot identity",
+          "names the writer only when the writer is an init"
         ]
       },
       {
@@ -2937,7 +3004,11 @@
           "types a file for an older host or another SDK range like the install refusal",
           "types a file for an older host or another SDK range like the install refusal",
           "gives a frontend the typed refusal of a preview for an older host or another SDK range",
-          "is covered by the signature, and refused when it is not valid"
+          "is covered by the signature, and refused when it is not valid",
+          "is covered by the signature, and refused when it is not a tag",
+          "is dropped from a request a caller sends",
+          "an approval is needed",
+          "the policy blocks an operation"
         ]
       },
       {
@@ -3340,7 +3411,8 @@
           "answers 503 without a connector service",
           "admin pins",
           "dismissals",
-          "refuses more than eight admin pins"
+          "refuses more than eight admin pins",
+          "says that an add-on item waits for an approval, not that its download failed"
         ]
       },
       {
@@ -3582,7 +3654,13 @@
           "counts the kept schemas against the limit",
           "omits data URLs in a refusal and in escaped JSON",
           "does not take a call of another tool for one that had no id yet",
-          "keeps its own copy of the tools"
+          "keeps its own copy of the tools",
+          "fails that turn only and leaves other chats and later turns working",
+          "a word straddles the cap",
+          "the cap falls on a dash",
+          "one long word is cut inside the word",
+          "a title at the cap is kept",
+          "gives the same name for the same title, so a long title stays stable"
         ]
       }
     ]
@@ -4714,7 +4792,8 @@
           "answers 503 without a connector service",
           "admin pins",
           "dismissals",
-          "refuses more than eight admin pins"
+          "refuses more than eight admin pins",
+          "says that an add-on item waits for an approval, not that its download failed"
         ]
       },
       {
@@ -5197,7 +5276,11 @@
           "types a file for an older host or another SDK range like the install refusal",
           "types a file for an older host or another SDK range like the install refusal",
           "gives a frontend the typed refusal of a preview for an older host or another SDK range",
-          "is covered by the signature, and refused when it is not valid"
+          "is covered by the signature, and refused when it is not valid",
+          "is covered by the signature, and refused when it is not a tag",
+          "is dropped from a request a caller sends",
+          "an approval is needed",
+          "the policy blocks an operation"
         ]
       },
       {
@@ -5600,7 +5683,8 @@
           "keeps the granted places through a save that clears everything, until a revoke",
           "admin pins",
           "dismissals",
-          "refuses more than eight admin pins"
+          "refuses more than eight admin pins",
+          "says that an add-on item waits for an approval, not that its download failed"
         ]
       }
     ]
@@ -6013,7 +6097,24 @@
           "on failed backup",
           "during startup without recovery",
           "counts from the first version of the unbroken run up to the installed one",
-          "reports each package change once and ignores runtime actions and replay"
+          "reports each package change once and ignores runtime actions and replay",
+          "the official library of the next release is the same library",
+          "a third-party library that moved is not",
+          "a third-party library that changed its signer is not",
+          "a library named official with another signer is not",
+          "a library named official at another address is not",
+          "written by 5.1.x, which did not record the signer",
+          "signed by another signer",
+          "unsigned",
+          "replaced by a package with no recorded signer",
+          "replaced by a package of another issuer",
+          "replaced by a package signed by a pattern",
+          "turns on an add-on that waits for its next restart at once",
+          "lists an add-on only once it is uninstalled, with its identity and size, for an administrator",
+          "keeps an entry until everything retained is purged",
+          "lists data the owner has no record of by its ID, and nothing that is no add-on",
+          "gives the add-on to another library once its data is purged, and not before",
+          "does not count a backup alone as data of the previous library"
         ]
       },
       {
@@ -6025,13 +6126,11 @@
           "rejects forged registration nonloopback and stale incarnation handshakes",
           "bounds readiness and handles exit during start and stop",
           "withdraws immediately drains boundedly and rejects stale process identities",
-          "exhausts restart budget without retaining dead registrations",
           "does not inherit secrets and exits when the private parent channel closes",
           "fails closed on ambiguous launch identities and preserves unrelated reused PIDs",
           "retains a canceled restart slot until cleanup completes and rejects duplicate supervisors",
           "rejects nonloopback endpoints and bounds oversized streams and concurrency",
           "reports stopped, running, failed, starting and running again across a crash and a restart",
-          "keeps reporting failed once the restart budget is exhausted",
           "rejects foreign supervisor handles and numeric PID substitutions",
           "resets restart budget only after sustained authenticated health",
           "kills the exact paused child of a killed owner before launching its replacement",
@@ -6195,7 +6294,28 @@
           "keeps the bound: 100 entries still go out",
           "is sent to an add-on of the level, on a read and a preview",
           "is not sent to an add-on of an older level",
-          "drops what a caller put in the request"
+          "drops what a caller put in the request",
+          "is sent to an add-on of the level, on a read and a preview",
+          "is sent with the apply that follows a confirmation, which writes the undo summary",
+          "is not sent to an add-on of an older level",
+          "is absent when the host does not know it, and drops what a caller put in the request",
+          "reports failed while it waits for the retry interval",
+          "starts again after more failed restarts than the quick attempts",
+          "waits the retry interval once the quick attempts are spent",
+          "closes at once during the wait",
+          "starts at once when it is asked to retry during the wait",
+          "ignores a retry of an add-on that runs",
+          "keeps a process that does not answer for less than the grace period",
+          "kills and restarts a process that does not answer for the whole grace period",
+          "sees an exit at once while a health probe is pending",
+          "selects the defaults for times that are not set and refuses negative ones",
+          "spends the quick restarts without retaining dead registrations",
+          "drops a record written before a reboot",
+          "drops a record whose writer was an init that has ended",
+          "keeps a record whose writer is the running init",
+          "keeps a record whose writer was not an init",
+          "keeps a record with no boot identity",
+          "names the writer only when the writer is an init"
         ]
       },
       {
@@ -6598,7 +6718,8 @@
           "answers 503 without a connector service",
           "admin pins",
           "dismissals",
-          "refuses more than eight admin pins"
+          "refuses more than eight admin pins",
+          "says that an add-on item waits for an approval, not that its download failed"
         ]
       }
     ]
@@ -6621,6 +6742,7 @@
       "unit: the installed list puts what needs a person first and filters by state",
       "unit: an add-on without an icon gets a stable letter and hue, and a dev build says so",
       "unit: app chips never turn an unknown state into running",
+      "unit: a retry is offered to an administrator for an add-on that is on and down",
       "unit: titles follow the language, then the default text, then the id",
       "unit: update status comes only from an authoritative check",
       "unit: the api sends one dispatch shape and classifies refusals",
@@ -6706,7 +6828,8 @@
       "unit: addons: the dialog names the signer of a non-official entry and keeps the warning",
       "unit: addons: the catalog entry carries the signer only as text",
       "unit: addons: every locale words the signed-by notice with the signer and no markup",
-      "unit: a library signer pattern can pin the source repository it was signed for"
+      "unit: a library signer pattern can pin the source repository it was signed for",
+      "unit: backend searches request only the selected library and keep entries out of add-ons"
     ]
   },
   "esm-ui": {
@@ -7580,7 +7703,18 @@
       "go: is not read after the build ended",
       "go: reaches the caller and clears on success",
       "go: reaches the caller and clears on failure",
-      "go: reaches the caller and clears on cancel"
+      "go: reaches the caller and clears on cancel",
+      "go: names the Undo button with the word of the interface of each language",
+      "go: keeps the English note for English, for no language and for a language the catalog lacks",
+      "go: says in the language of the request that a change cannot be undone",
+      "go: says in the language of the request that a proposal needs a person",
+      "go: writes the note of a chat output the person confirmed in the language of the request",
+      "go: uses the only resource the person has, without asking",
+      "go: does not store the choice: the next call looks again",
+      "go: several",
+      "go: none",
+      "go: the listing failed",
+      "go: writes the note in the language of the request"
     ]
   },
   "tables-admin": {
@@ -7831,6 +7965,8 @@
       "unit: portable: the passphrase hint reads the length and the list stops at the limit",
       "unit: portable: every locale carries the same portable keys as English",
       "unit: recovery: every locale carries the same recovery keys as English",
+      "unit: recovery: the words for a changed identity name the list where the data is deleted, in every locale",
+      "unit: recovery: a purge starts with what is there",
       "unit: recovery: a restore needs a stopped add-on, the typed ID and, from another mode, an account",
       "unit: recovery: a purge needs a scope and an add-on that is not running",
       "unit: recovery: the client sends the operation as the confirmation header and types the refusals",
@@ -7915,6 +8051,7 @@
       "go: upgrades an add-on with data through a backup and a migration and keeps its databases",
       "go: undoes an upgrade whose package does not start and runs the old generation on its own data",
       "go: hands retained data only to the same trusted source on a reinstall",
+      "go: lists the data an uninstall kept, purges it and then accepts the other library",
       "go: documents every route and every emitted field in the Swagger spec, the instructions and the feature registry",
       "go: backs up its guest images and restores them",
       "go: leaves the declared cache folders out of a backup, keeps everything else and verifies",
@@ -7944,6 +8081,7 @@
       "recovery: a second backup, the sole recovery copy is kept and the keyboard reaches every action",
       "recovery: the page shows a needs-recovery banner with restore and purge as the actions (status mocked)",
       "recovery: a purge needs a scope, the typed ID and a stopped add-on, and removes the data and its shares",
+      "recovery: an uninstall leaves its data in the list of the Add-ons page, for administrators only, until it is purged there",
       "go: moves all supported data directories together, remaps their SQLite owners and excludes declared work directories",
       "go: updates a frozen row and its nested undo record only on the staged copy and preserves its trigger",
       "go: transfers WAL rows, files and ownership to a fresh owner exactly once",
@@ -9347,7 +9485,10 @@
       "refuses an import and a commit into project memory",
       "refuses parents, control characters, other users and places that are no mount",
       "takes a chat folder file name with outer spaces",
-      "keeps paths literal for a call that no chat made"
+      "keeps paths literal for a call that no chat made",
+      "logs the cause of an outage and does not send it to the add-on",
+      "saves each of two different layers that one call commits",
+      "says that a commit ran out of time, and logs the cause"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },

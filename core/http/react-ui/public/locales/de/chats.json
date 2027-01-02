@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} installiert",
           "delete": "{{kind}} {{name}} entfernt",
-          "upgrade": "{{kind}} {{name}} aktualisiert"
+          "upgrade": "{{kind}} {{name}} aktualisiert",
+          "rollback": "{{kind}} {{name}} zurückgesetzt"
         },
         "failed": {
           "install": "{{kind}} {{name}}: Installation fehlgeschlagen",
           "delete": "{{kind}} {{name}}: Entfernen fehlgeschlagen",
-          "upgrade": "{{kind}} {{name}}: Update fehlgeschlagen"
+          "upgrade": "{{kind}} {{name}}: Update fehlgeschlagen",
+          "rollback": "{{kind}} {{name}}: Zurücksetzen fehlgeschlagen"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: Installation abgebrochen",
           "delete": "{{kind}} {{name}}: Entfernen abgebrochen",
-          "upgrade": "{{kind}} {{name}}: Update abgebrochen"
+          "upgrade": "{{kind}} {{name}}: Update abgebrochen",
+          "rollback": "{{kind}} {{name}}: Zurücksetzen abgebrochen"
         },
         "needsReview": {
           "install": "Add-on {{name}} braucht deine Prüfung für die Installation"
@@ -935,7 +938,7 @@
     "ops": {
       "needsAttention": "Braucht Aufmerksamkeit",
       "inProgress": "In Arbeit",
-      "seeAll": "Alle Aktivitäten anzeigen",
+      "seeAll": "Alle Änderungen ansehen",
       "waiting": "Wartet",
       "node": "Knoten {{current}} von {{total}}",
       "emptyTitle": "Nichts in Arbeit",
@@ -944,7 +947,8 @@
         "installing": "{{name}} wird installiert",
         "upgrading": "{{name}} wird aktualisiert",
         "removing": "{{name}} wird entfernt",
-        "staging": "{{name}} wird übertragen"
+        "staging": "{{name}} wird übertragen",
+        "rollingBack": "{{name}} wird zurückgesetzt"
       },
       "failedTitle": {
         "installing": "{{name}} konnte nicht installiert werden",
@@ -957,7 +961,8 @@
         "installed": "{{name}} installiert",
         "upgraded": "{{name}} aktualisiert",
         "removed": "{{name}} entfernt",
-        "staged": "{{name}} übertragen"
+        "staged": "{{name}} übertragen",
+        "rolledBack": "{{name}} zurückgesetzt"
       }
     },
     "chatsOff": "Chats sind ausgeschaltet",
@@ -966,7 +971,7 @@
     "runStarted": "Gestartet {{when}}",
     "viewProgress": "Fortschritt ansehen",
     "seeRun": "Lauf ansehen",
-    "openUpdates": "Aktualisierungen öffnen",
+    "openUpdates": "Änderungen öffnen",
     "updatesPending_one": "{{count}} Aktualisierung verfügbar",
     "updatesPending_other": "{{count}} Aktualisierungen verfügbar",
     "updatesNone": "Alles ist aktuell",
@@ -1061,7 +1066,6 @@
     }
   },
   "loops": {
-    "region": "Schleifen dieses Chats",
     "unit": {
       "seconds_one": "{{count}} Sekunde",
       "seconds_other": "{{count}} Sekunden",
@@ -1085,7 +1089,6 @@
       "cancel": "Abbrechen"
     },
     "chip": {
-      "name": "Schleife",
       "every": "alle {{every}}",
       "selfPaced": "vom Modell getaktet",
       "run_one": "Lauf {{count}}",
@@ -1126,12 +1129,8 @@
       "stopped_other": "{{count}} Schleifen gestoppt."
     },
     "wait": {
-      "name": "Wartet auf",
       "kind": "Warten",
-      "pending": "Wartet auf dein Ja",
       "paused": "Warten pausiert",
-      "stop": "Warten beenden",
-      "details": "Details des Wartens",
       "watching": "Überwacht {{source}}",
       "until": "Bis {{condition}}",
       "notChecked": "Noch nicht geprüft",
@@ -1142,7 +1141,9 @@
       "outcome": {
         "unchanged": "keine Änderung",
         "changed": "geändert",
-        "error": "fehlgeschlagen"
+        "error": "fehlgeschlagen",
+        "baseline": "Ausgangswert erfasst",
+        "not_yet": "noch nicht"
       },
       "ago": "vor {{span}}",
       "justNow": "gerade eben",
@@ -1166,12 +1167,14 @@
         "failing_other": "Beendet: Die Quelle ist {{count}} Mal in Folge ausgefallen",
         "timedOut": "Zeit abgelaufen, die Bedingung wurde nicht erfüllt",
         "stopped": "Warten beendet",
-        "jobGone": "Beendet: der Job ist mit seinem Knoten verschwunden"
+        "jobGone": "Beendet: der Job ist mit seinem Knoten verschwunden",
+        "notMet": "Beendet: Die Bedingung wurde nicht erfüllt"
       },
       "waking": {
         "met": "Die Bedingung ist erfüllt. Das Modell wird gefragt, was zu tun ist.",
         "failing": "Die Quelle ist ausgefallen. Das Modell wird gefragt, was zu tun ist.",
-        "timedOut": "Zeit abgelaufen, die Bedingung wurde nicht erfüllt. Das Modell wird gefragt, was zu tun ist."
+        "timedOut": "Zeit abgelaufen, die Bedingung wurde nicht erfüllt. Das Modell wird gefragt, was zu tun ist.",
+        "notMet": "Die Bedingung wurde nicht erfüllt. Das Modell wird gefragt, was zu tun ist."
       },
       "phase": {
         "waiting": "wartet",
@@ -1184,25 +1187,13 @@
         "condition_met": "Bedingung erfüllt",
         "source_failing": "Quelle ausgefallen",
         "timed_out": "Zeit abgelaufen",
-        "stopped": "beendet"
+        "stopped": "beendet",
+        "condition_not_met": "Bedingung nicht erfüllt"
       },
-      "group": {
-        "collapse": "Wartevorgänge ausblenden",
-        "deadline": "Nächste Frist {{time}} ({{when}})",
-        "expand": "Wartevorgänge anzeigen",
-        "lastCheck": "Zuletzt geprüft {{ago}}",
-        "paused_one": "{{count}} pausiert",
-        "paused_other": "{{count}} pausiert",
-        "stopAll": "Alle beenden",
-        "title_one": "{{count}} Wartevorgang",
-        "title_other": "{{count}} Wartevorgänge"
-      }
+      "progress": "{{matched}} von {{total}} fertig"
     },
     "job": {
       "stop": "Stoppen",
-      "details": "Details zum Job",
-      "done_one": "{{count}} beendeter Job",
-      "done_other": "{{count}} beendete Jobs",
       "runTime": "läuft seit {{span}}",
       "ranFor": "lief {{span}}",
       "lastOutput": "letzte Ausgabe vor {{ago}}",
@@ -1237,6 +1228,45 @@
         "shutdown": "Beendet: der Server wurde gestoppt",
         "start_failed": "Konnte nicht starten"
       }
+    },
+    "tray": {
+      "region": "Aktivität in diesem Chat",
+      "active": "Läuft",
+      "done": "Fertig",
+      "count_one": "{{count}} Aufgabe",
+      "count_other": "{{count}} Aufgaben",
+      "attention_one": "{{count}} zu prüfen",
+      "attention_other": "{{count}} zu prüfen",
+      "next": "nächste Prüfung {{when}}",
+      "soon": "weiter {{when}}",
+      "earlier_one": "{{count}} frühere Prüfung",
+      "earlier_other": "{{count}} frühere Prüfungen",
+      "finished_one": "{{count}} beendet",
+      "finished_other": "{{count}} beendet",
+      "stopWaits": "Alle Wartevorgänge beenden",
+      "clear": "Alle entfernen",
+      "data": "Vollständige Daten",
+      "waitedFor": "Gewartet auf: {{reason}}",
+      "again": "wartet erneut seit {{time}}",
+      "name": {
+        "tool": "Wartet auf eine Änderung",
+        "url": "Beobachtet eine Webseite",
+        "script": "Wartet auf einen Befehl",
+        "job": "Wartet auf einen Hintergrundjob",
+        "agent": "Wartet auf einen Sub-Agenten"
+      },
+      "until": {
+        "change": "Bis sich die Ausgabe ändert",
+        "match": "Bis die Ausgabe auf {{pattern}} passt",
+        "equals": "Bis {{field}} gleich {{value}} ist",
+        "exitZero": "Bis der Befehl erfolgreich ist",
+        "jobExit": "Bis der Job endet",
+        "jobStall": "Bis der Job {{span}} lang nichts schreibt",
+        "agentExit": "Bis der Sub-Agent fertig ist",
+        "agentStall": "Bis der Sub-Agent {{span}} lang nicht vorankommt",
+        "all": "Bis alle Elemente diesen Wert haben: {{field}} = {{value}}",
+        "allSelected": "Bis alle ausgewählten Elemente diesen Wert haben: {{field}} = {{value}}"
+      }
     }
   },
   "changes": {
@@ -1248,6 +1278,7 @@
       "profile": "Profil",
       "skill": "Skill",
       "page": "Seite",
+      "page_grant": "Seitenzugriff",
       "dashboard": "Dashboard",
       "knowledge": "Wissen",
       "voice_profile": "Stimmprofil",
@@ -1407,6 +1438,27 @@
         "still": "Die eigenen Einstellungen von {{addon}} können weiterhin dorthin oder anderswohin senden.",
         "stillDefault": "{{bots}} ist eine Standardverbindung von {{addon}} und erhält weiterhin seine Nachrichten. Die eigenen Einstellungen können weiterhin dorthin oder anderswohin senden."
       }
+    },
+    "pageGrant": {
+      "label": "Zugriff zum Veröffentlichen für eine Seite",
+      "page": "Seite",
+      "what": "Nutzen",
+      "runsAs": "Läuft als",
+      "runsAsYou": "Du: Die Aufrufe nutzen dein Konto und dein Kontingent",
+      "limits": "Limits pro Person",
+      "limitsValue": "{{rate}} Aufrufe pro Minute, {{tokens}} Tokens pro Tag",
+      "limitsDefault": "Die Limits, die die Seite angibt",
+      "kind": {
+        "model": "Modell",
+        "agent": "Agent"
+      },
+      "warn": "Alle, die diese Seite öffnen können, dürfen dies in deinem Namen nutzen, innerhalb dieser Limits, bis du es widerrufst.",
+      "sharedAgent": "Das ist ein gemeinsamer Agent: Alle, die die Seite nutzen, sprechen mit demselben Agenten und teilen seinen Kontext.",
+      "help": "Es gilt nur für diese Version der Seite. Eine Änderung der Seite braucht eine neue Bestätigung. Du kannst es in den KI-Zugriffseinstellungen der Seite oder mit Rückgängig widerrufen.",
+      "confirm": "Veröffentlichen",
+      "unread": "Dieser Zugriff kann nicht gelesen werden. Bestätige ihn nicht.",
+      "direct": "Alle, die angemeldet sind und die Seite öffnen können, können es direkt aufrufen, innerhalb dieser Grenzen.",
+      "agentTools": "Der Agent läuft mit seinen eigenen Werkzeugen und Skills und deinem Zugriff, für alle, die die Seite nutzen."
     }
   },
   "proposalsPage": {
@@ -1900,6 +1952,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Auf diesem Rechner ausführen",
+    "offNote": "Befehle dieses Chats laufen in der Sandbox.",
+    "onNote": "Befehle dieses Chats laufen direkt auf diesem Rechner.",
+    "warning": "Keine Isolation. Befehle können lesen, was LocalAI lesen kann, und Ihr Netzwerk erreichen. Nur dieser Chat ist betroffen.",
+    "asks": "Jeder Befehl wartet auf Ihr Ja.",
+    "inactive": "Der Server kann das für diesen Chat gerade nicht tun, daher laufen seine Befehle weiter in der Sandbox.",
+    "notAllowed": "Nur ein Administrator kann das einschalten, und nur wenn der Server Befehle auf diesem Rechner ausführt.",
+    "adminError": "Nur ein Administrator kann die Befehle eines Chats auf diesem Rechner ausführen.",
+    "offError": "Dieser Server führt keine Befehle auf diesem Rechner aus.",
+    "noSandboxError": "Es ist keine Sandbox installiert, daher gibt es nichts zu umgehen.",
+    "chatError": "Dieser Chat kann keine Befehle auf diesem Rechner ausführen.",
+    "saveError": "Die Auswahl konnte nicht gespeichert werden."
+  },
   "harness": {
     "title": "Das Kontextfenster dieses Modells ist für den Chat zu klein",
     "admin": {
@@ -2205,13 +2271,64 @@
   "pending": {
     "header_one": "1 wartende Nachricht",
     "header_other": "{{count}} wartende Nachrichten",
-    "note": "Das Modell erhält sie im nächsten Schritt gemeinsam in dieser Reihenfolge.",
-    "afterStop": "Sie haben den Turn gestoppt. Diese Nachrichten warten auf Sie.",
-    "afterFailure": "Der Turn wurde vorzeitig beendet. Diese Nachrichten warten auf Sie.",
+    "label": "Nachrichten in der Warteschlange",
+    "next_one": "Wartet · geht im nächsten Schritt ein",
+    "next_other": "{{count}} warten · gehen im nächsten Schritt gemeinsam ein",
+    "loading_one": "Wartet · geht ein, sobald das Modell läuft",
+    "loading_other": "{{count}} warten · gehen gemeinsam ein, sobald das Modell läuft",
+    "held": "Die Nachricht in Bearbeitung und alles danach wartet, bis die Bearbeitung endet",
+    "stopped_one": "Angehalten: Sie haben den Turn gestoppt",
+    "stopped_other": "{{count}} angehalten: Sie haben den Turn gestoppt",
+    "failed_one": "Angehalten: Der letzte Turn ist fehlgeschlagen",
+    "failed_other": "{{count}} angehalten: Der letzte Turn ist fehlgeschlagen",
+    "lapsed_one": "Angehalten: In {{minutes}} Minuten wurde kein Lauf dieses Agenten frei",
+    "lapsed_other": "{{count}} angehalten: In {{minutes}} Minuten wurde kein Lauf dieses Agenten frei",
+    "idle_one": "Angehalten",
+    "idle_other": "{{count}} angehalten",
+    "also_one": "Eine neue Nachricht sendet sie mit.",
+    "also_other": "Eine neue Nachricht sendet sie mit.",
+    "earlier_one": "1 frühere Nachricht",
+    "earlier_other": "{{count}} frühere Nachrichten",
+    "showAll": "Alles anzeigen",
+    "showLess": "Weniger anzeigen",
     "edit": "Bearbeiten",
-    "cancel": "Abbrechen",
+    "editLabel": "Wartende Nachricht bearbeiten",
+    "remove": "Entfernen",
+    "removeAll": "Alle entfernen",
+    "removeAllTitle": "{{count}} wartende Nachrichten entfernen?",
+    "removeAllText": "Das Modell hat sie nicht gelesen. Sie lassen sich nicht wiederherstellen.",
     "save": "Speichern",
-    "discard": "Verwerfen"
+    "discard": "Verwerfen",
+    "keys": "Eingabe speichert, Umschalt+Eingabe fügt eine Zeile ein.",
+    "filesStay": "Die Dateien bleiben bei der Nachricht.",
+    "elsewhere": "Wird in einem anderen Fenster bearbeitet",
+    "elsewhereError": "Ein anderes Fenster bearbeitet diese Nachricht. Ihr Text bleibt hier; speichern Sie ihn, wenn die andere Bearbeitung beendet ist.",
+    "saveFailed": "Nicht gespeichert: {{message}}",
+    "taken": {
+      "boxed": "Das Modell hat diese Nachricht übernommen, während Sie sie bearbeitet haben. Ihre Version steht unten, bereit zum Senden.",
+      "kept": "Das Modell hat diese Nachricht übernommen, während Sie sie bearbeitet haben. Ihre Version wurde nicht gesendet:",
+      "same": "Das Modell hat diese Nachricht übernommen, bevor Sie sie geändert haben."
+    },
+    "removed": {
+      "boxed": "Diese Nachricht wurde entfernt, während Sie sie bearbeitet haben. Ihre Version steht unten, bereit zum Senden.",
+      "kept": "Diese Nachricht wurde entfernt, während Sie sie bearbeitet haben. Ihre Version wurde nicht gesendet:",
+      "same": "Diese Nachricht wurde entfernt."
+    },
+    "filesWent": "Ihre Dateien gingen mit der ersten Version mit.",
+    "addToBox": "In das Nachrichtenfeld übernehmen",
+    "jump_one": "1 wartet",
+    "jump_other": "{{count}} warten",
+    "jumpHold_one": "1 angehalten",
+    "jumpHold_other": "{{count}} angehalten",
+    "placeholder": "Schreiben Sie weiter, oder senden Sie, was wartet.",
+    "line": {
+      "next": "Als Nächstes an der Reihe, seit {{since}}",
+      "place": "Platz {{place}} in der Reihe, seit {{since}}",
+      "agent": "{{going}} von {{limit}} Läufen dieses Agenten sind aktiv",
+      "server": "{{going}} von {{limit}} Agentenläufen auf diesem Server sind aktiv",
+      "stop": "Warten beenden",
+      "placeholder": "Ihre Nachricht ist in der Reihe. Sie können weiterschreiben."
+    }
   },
   "status": {
     "working": "Arbeitet…",

@@ -59,14 +59,12 @@
     "system": "Sistem",
     "settings": "Ayarlar",
     "api": "API",
-    "activity": "Etkinlik",
     "overview": "Genel Bakış",
     "thisMachine": "Bu makine",
     "failover": "Yük devretme",
     "logs": "Günlükler",
     "p2p": "Paylaşım",
     "trafficModels": "Modeller",
-    "gpuHost": "GPU ve ana makine",
     "prometheus": "Prometheus",
     "addons": "Eklentiler",
     "chats": "Sohbetler",
@@ -77,7 +75,8 @@
     "pages": "Sayfalar",
     "allChats": "Tüm sohbetler",
     "inbox": "Bildirimler",
-    "apiKeys": "API anahtarları"
+    "apiKeys": "API anahtarları",
+    "changes": "Değişiklikler"
   },
   "footer": {
     "github": "GitHub",
@@ -112,11 +111,12 @@
       "addons": "Eklentileri kur, aç ve etkinleştir.",
       "triggers": "Bir sohbeti kendiliğinden, bir zamanlamayla veya bir dosya geldiğinde başlat."
     },
-    "operateSupporting": "Bu sunucuda neyin çalıştığı, nasıl kullanıldığı ve nasıl kurulduğu.",
-    "updates": "Güncellemeler"
+    "operateSupporting": "Bu sunucuda neyin çalıştığı, nasıl kullanıldığı ve nasıl kurulduğu."
   },
   "pinnedPages": "Sabitlenmiş sayfalar",
   "new": "Yeni",
+  "pinChat": "{{title}} sohbetini sabitle",
+  "unpinChat": "{{title}} sohbetinin sabitlemesini kaldır",
   "recentChats": "Son sohbetler",
   "newChat": "Yeni sohbet",
   "untitledChat": "Adsız sohbet",
@@ -151,10 +151,9 @@
       "crumbs": "Gezinti yolu"
     },
     "groups": {
-      "machine": "Bu makine",
       "cluster": "Küme",
-      "runtime": "Modeller ve çalışma zamanı",
-      "access": "Erişim"
+      "access": "Erişim",
+      "server": "Sunucu"
     },
     "palette": {
       "label": "Yönetimde ara",
@@ -180,6 +179,7 @@
   "groups": {
     "workspace": "Çalışma alanı",
     "build": "Oluştur",
+    "pinned": "Sabitlenenler",
     "recent": "Son kullanılanlar"
   }
 }

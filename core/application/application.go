@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	addonendpoints "github.com/mudler/LocalAI/core/http/endpoints/addons"
 	mcpTools "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/library"
@@ -53,6 +54,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/failover/distsync"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/instancejoin"
 	"github.com/mudler/LocalAI/core/services/loadoutcome"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	localaiInproc "github.com/mudler/LocalAI/core/services/localaitools/inproc"
@@ -64,6 +66,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	pccluster "github.com/mudler/LocalAI/core/services/promptcachesvc/cluster"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/core/services/routing/admission"
@@ -138,6 +141,10 @@ type Application struct {
 	promptCacheNodes promptcachesvc.Nodes
 	// promptCacheDist is the worker sync of distributed mode, nil otherwise.
 	promptCacheDist *promptcachesvc.Distributed
+	// promptCacheStore and promptCacheRunner are the cluster copy (see
+	// prompt_cache_cluster.go), nil outside distributed mode.
+	promptCacheStore  *pccluster.Service
+	promptCacheRunner *pccluster.Runner
 
 	// shareKinds are the services whose resource kinds are shared through
 	// the policy; shareKindsPolicy is the policy they were registered with
@@ -363,9 +370,18 @@ type Application struct {
 	distributed *DistributedServices
 
 	// workers is the worker pool of a single-machine instance
-	// (--accept-workers), nil without it. It is never set together with
-	// distributed.
-	workers *WorkerPool
+	// (--accept-workers), nil while it is not built: without the option, or
+	// in auto mode before the first call that needs it. It is never set
+	// together with distributed. The lazy build is in worker_pool_lazy.go.
+	workers      atomic.Pointer[WorkerPool]
+	workersMu    sync.Mutex
+	workersErr   error
+	workersClose bool
+
+	// instanceJoin is the join of this instance to another one as a worker
+	// (instance_join.go); nil when this instance cannot join.
+	instanceJoin     *instancejoin.Manager
+	instanceIdentity string
 
 	// failoverSync shares failover state between frontends; nil in
 	// standalone mode or when it could not start.
@@ -442,6 +458,8 @@ type Application struct {
 	// opCache is the cache of /api/operations the HTTP layer built; see
 	// SetOperationCache.
 	opCache atomic.Pointer[galleryop.OpCache]
+	// changeLogStop ends the upkeep of the change log; nil without one.
+	changeLogStop func()
 
 	// LocalAI Assistant in-process MCP server. nil until initialised in start() after galleryService, and
 	// when that initialisation fails.
@@ -572,6 +590,10 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 		routerCorpus: corpus.NewManager(filepath.Join(
 			cmp.Or(appConfig.DataPath, appConfig.DynamicConfigsDir, "."), "router-corpus")),
 	}
+	app.backendLoader.AddOnChange(func() {
+		app.SyncPinnedModelsToWatchdog()
+		app.SyncModelGroupsToWatchdog()
+	})
 
 	// Face-recognition registry backed by LocalAI's built-in vector store.
 	// The resolver closes over the ModelLoader so the Registry stays
@@ -985,8 +1007,11 @@ func (a *Application) Distributed() *DistributedServices {
 //
 // Code that must work with workers in both forms asks for the piece it needs
 // (WorkerRegistry, WorkerControl), not for the mode.
+//
+// It never builds the pool. In auto mode it is nil until EnsureWorkers built
+// the pool.
 func (a *Application) Workers() *WorkerPool {
-	return a.workers
+	return a.workers.Load()
 }
 
 // WorkerRegistry returns the registry of the workers, of distributed mode or
@@ -995,8 +1020,8 @@ func (a *Application) WorkerRegistry() *nodes.NodeRegistry {
 	switch {
 	case a.distributed != nil:
 		return a.distributed.Registry
-	case a.workers != nil:
-		return a.workers.Registry
+	case a.Workers() != nil:
+		return a.Workers().Registry
 	}
 	return nil
 }
@@ -1008,8 +1033,8 @@ func (a *Application) WorkerControl() nodes.NodeControl {
 	switch {
 	case a.distributed != nil:
 		return a.distributed.Unloader
-	case a.workers != nil:
-		return a.workers.Unloader
+	case a.Workers() != nil:
+		return a.Workers().Unloader
 	}
 	return nil
 }
@@ -1149,12 +1174,18 @@ func (a *Application) Shutdown() error {
 		a.stopFailoverDistributed()
 		a.stopClusterSettings()
 		a.stopUpgradeRuns()
+		a.stopChangeLog()
 		// Before the database of a cluster closes: it writes what is left.
 		a.stopWorkerHistory()
+		// Before the backends of this process stop: the worker of a join
+		// drains its node on the other instance first.
+		a.stopInstanceJoin()
 		a.distributed.Shutdown()
-		a.workers.Shutdown()
+		a.shutdownWorkers()
 		if a.modelLoader != nil {
+			a.modelLoader.NoteShutdown()
 			err = errors.Join(err, a.modelLoader.StopAllGRPC())
+			a.modelLoader.BackendLogs().Close()
 		}
 		if a.voiceProfileStore != nil {
 			if closeErr := a.voiceProfileStore.Close(); err == nil {
@@ -1169,6 +1200,10 @@ func (a *Application) Shutdown() error {
 		if a.applicationConfig != nil && a.applicationConfig.DataPath != "" {
 			trace.ReleaseBackendTracePersistence(a.applicationConfig.DataPath)
 			tracepersist.CloseUnder(a.applicationConfig.DataPath)
+		}
+		// Keep recording until the server has drained its last request.
+		if a.metricsService != nil {
+			err = errors.Join(err, a.metricsService.Shutdown())
 		}
 		// Last: give the trace exporter a bounded window to flush the spans
 		// buffered during this shutdown, without holding the process open.
@@ -1250,6 +1285,7 @@ func (a *Application) start() (startErr error) {
 		a.galleryService,
 		nodeRegistry,
 	)
+	assistantClient.ModelRevisionLifecycle = a.ModelRevisionLifecycle
 	// Read at each call: the history starts after the assistant is built.
 	assistantClient.WorkerHistory = a.WorkerHistory
 	// Wire usage tracking so the assistant's get_usage_stats tool
@@ -1282,6 +1318,15 @@ func (a *Application) start() (startErr error) {
 			c.Set(galleryop.PluginOpKey(pluginID), jobID)
 		}
 	}
+	assistantClient.GalleryJobs = func(element, jobID string, backend bool) {
+		switch c := a.operationCache(); {
+		case c == nil:
+		case backend:
+			c.SetBackend(element, jobID)
+		default:
+			c.Set(element, jobID)
+		}
+	}
 	// The client tools reach the API in memory, as the acting user, with
 	// the transport the chats use. The provider is built before the
 	// assistant but is read at each call.
@@ -1295,7 +1340,7 @@ func (a *Application) start() (startErr error) {
 		return a.studioVisionModel("")
 	}
 	if a.backendLibrary != nil {
-		assistantClient.BackendLibrary = libraryInstallNoProgress{in: a.backendLibrary, jobs: a.LibraryJobs}
+		assistantClient.BackendLibrary = libraryInstallNoProgress{in: a.backendLibrary, jobs: a.LibraryJobs, gallery: a.GalleryService}
 	}
 	assistantClient.UpdatesChecker = func() localaiInproc.BackendUpdatesSource {
 		if a.upgradeChecker == nil {
@@ -1305,6 +1350,7 @@ func (a *Application) start() (startErr error) {
 	}
 	assistantClient.ModelUpdatesService = a.ModelUpdates
 	assistantClient.ModelUpgrader = a.ModelUpgrader
+	assistantClient.PreviousVersions = a.PreviousVersions
 	assistantClient.UpgradeRunService = a.UpgradeRuns
 	// The same early refusal as the backend upgrade routes.
 	assistantClient.BackendUpgradeGuard = func() *backendupdates.UpgradeGuard {
@@ -1526,9 +1572,16 @@ func (a *Application) startAddons() error {
 	if err != nil {
 		return err
 	}
-	m.SetPackageChanged(func(id string) {
+	m.SetPackageChanged(func(ch addons.PackageChange) {
 		if cache := a.operationCache(); cache != nil {
-			cache.ResolveAddonFailure(id)
+			cache.ResolveAddonFailure(ch.AddonID)
+		}
+		if gs := a.GalleryService(); gs != nil {
+			action := ch.Action
+			if action == "uninstall" {
+				action = galleryop.ActionRemove
+			}
+			gs.NoteAddonChange(ch.AddonID, action, ch.From, ch.To, changeorigin.OfAddonActor(ch.Actor))
 		}
 	})
 	if c.RequireVerifiedManualFiles {
@@ -1666,6 +1719,7 @@ func (a *Application) startAddons() error {
 		a.backendLibrary = &backendlib.Installer{
 			Catalog: cat, SystemState: a.applicationConfig.SystemState, ModelLoader: a.modelLoader,
 			MaxBytes: c.BackendMaxBytes, RequireIntegrity: a.applicationConfig.RequireBackendIntegrity,
+			KeepPrevious: a.keepsPreviousHere,
 		}
 	}
 	a.addonManager = m
@@ -1744,10 +1798,16 @@ func startLibraryRefresh(ctx context.Context, refresh func(context.Context) erro
 type libraryInstallNoProgress struct {
 	in   *backendlib.Installer
 	jobs func() *backendlib.JobRunner
+	// gallery keeps the change log; the install itself has no operation.
+	gallery func() *galleryop.GalleryService
 }
 
 func (l libraryInstallNoProgress) Install(ctx context.Context, sourceID, backend, version string) error {
-	return l.jobs().Run(ctx, backendlib.Job{SourceID: sourceID, Backend: backend, Version: version})
+	return l.gallery().RecordChange(galleryop.Change{
+		Kind: galleryop.ChangeBackend, Action: galleryop.ActionInstall, Element: backend, Origin: galleryop.OriginFrom(ctx, galleryop.Origin{}),
+	}, func() error {
+		return l.jobs().Run(ctx, backendlib.Job{SourceID: sourceID, Backend: backend, Version: version})
+	})
 }
 
 func (l libraryInstallNoProgress) Updates(ctx context.Context) ([]localaitools.BackendLibraryUpdate, error) {

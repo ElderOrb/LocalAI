@@ -1,6 +1,7 @@
 package galleryop
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -49,8 +50,31 @@ func (g *GalleryService) EnqueueModelOp(op ManagementOp[gallery.GalleryModel, ga
 		g.requested[op.ID] = op.Req.Name
 		g.Unlock()
 	}
+	if op.ModelUpgrade != nil && op.Origin == (Origin{}) {
+		op.Origin = op.ModelUpgrade.Origin
+	}
+	if op.Context == nil && op.ID != "" {
+		// Queued operations say that they can be cancelled; this is what
+		// makes it true.
+		op.Context, op.CancelFunc, op.PauseFunc = NewUserCancellableContext(context.Background())
+		g.storeCancellation(op.ID, op.CancelFunc, op.PauseFunc)
+	}
 	g.rememberInstallRequest(op)
-	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade)
+	if !op.resumed {
+		c := changeOf(&op, ChangeModel)
+		c.InstalledAs = op.Req.Name
+		if c.Element == "" {
+			// An install from the URL of a model file, by the API.
+			c.Element, c.Imported = cmp.Or(op.Req.Name, op.Req.URL), true
+		}
+		if op.GalleryElement != nil && op.GalleryElement.Name != "" {
+			c.InstalledAs = op.GalleryElement.Name
+		}
+		g.StartChange(c)
+	}
+	g.markQueued(op.ID, op.GalleryElementName, OpStatus{
+		Deletion: op.Delete, Upgrade: op.Upgrade, Rollback: op.Rollback, Pausable: pausable(&op, g.changeStore()),
+	})
 	go func() {
 		select {
 		case g.ModelGalleryChannel <- op:
@@ -64,7 +88,12 @@ func (g *GalleryService) EnqueueModelOp(op ManagementOp[gallery.GalleryModel, ga
 // Same rationale — see that comment.
 func (g *GalleryService) EnqueueBackendOp(op ManagementOp[gallery.GalleryBackend, any]) {
 	resolveBrandNames(&op)
-	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade)
+	if op.Context == nil && op.ID != "" {
+		op.Context, op.CancelFunc, op.PauseFunc = NewUserCancellableContext(context.Background())
+		g.storeCancellation(op.ID, op.CancelFunc, op.PauseFunc)
+	}
+	g.StartChange(changeOf(&op, ChangeBackend))
+	g.markQueued(op.ID, op.GalleryElementName, OpStatus{Deletion: op.Delete, Upgrade: op.Upgrade, Rollback: op.Rollback})
 	go func() {
 		select {
 		case g.BackendGalleryChannel <- op:
@@ -97,18 +126,15 @@ func enqueueContext(ctx context.Context) context.Context {
 // becomes impossible, because DeleteModel and DeleteBackend take no context.
 // Reporting a queued removal as uncancellable hid the Cancel button in the one
 // window where it would have worked.
-func (g *GalleryService) markQueued(id, elementName string, deletion, upgrade bool) {
+//
+// st says what the operation is: a removal, an upgrade, a roll back, and
+// whether it can be paused.
+func (g *GalleryService) markQueued(id, elementName string, st OpStatus) {
 	if id == "" {
 		return
 	}
-	g.UpdateStatus(id, &OpStatus{
-		Message:            PhaseQueued,
-		Phase:              PhaseQueued,
-		GalleryElementName: elementName,
-		Deletion:           deletion,
-		Upgrade:            upgrade,
-		Cancellable:        true,
-	})
+	st.Message, st.Phase, st.GalleryElementName, st.Cancellable = PhaseQueued, PhaseQueued, elementName, true
+	g.UpdateStatus(id, &st)
 }
 
 // abandonQueued turns a queued operation that the worker never accepted into a
@@ -151,7 +177,7 @@ func (g *GalleryService) EnqueueModelUpgrade(name string, opts ModelUpgradeOptio
 	ctx, cancel, pause := NewUserCancellableContext(context.Background())
 	g.StoreCancellationActions(uid, cancel, pause)
 	g.EnqueueModelOp(ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
-		ID: uid, GalleryElementName: name, Upgrade: true, InRun: opts.InRun, Context: ctx, CancelFunc: cancel, PauseFunc: pause,
+		ID: uid, GalleryElementName: name, Upgrade: true, Rollback: opts.Rollback, InRun: opts.InRun, Context: ctx, CancelFunc: cancel, PauseFunc: pause,
 		ModelUpgrade: &opts,
 	})
 	return uid, nil

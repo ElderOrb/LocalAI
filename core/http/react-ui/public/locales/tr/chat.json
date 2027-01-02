@@ -152,7 +152,9 @@
     "imported": "\"{{title}}\" içe aktarıldı.",
     "importFailed": "Sohbet içe aktarılamadı: {{message}}",
     "modelChanged": "Sonraki tur {{model}} modelini kullanır.",
-    "windowSet": "{{model}} modelinin bağlam penceresi artık {{window}} token."
+    "windowSet": "{{model}} modelinin bağlam penceresi artık {{window}} token.",
+    "focusModeAutoCollapsed": "Odak modu kenar çubuğunu daralttı.",
+    "dontShowAgain": "Bir daha gösterme"
   },
   "menu": {
     "trigger": "Sohbetler",
@@ -252,7 +254,8 @@
   "message": {
     "you": "Sen",
     "assistant": "Asistan",
-    "loopRun": "Döngü çalıştırması {{run}}"
+    "loopRun": "Döngü çalıştırması {{run}}",
+    "wake": "Bir bekleme bitti"
   },
   "error": {
     "title": "Yanıt başarısız oldu",
@@ -294,7 +297,7 @@
       "timeout": "Yeniden dene veya daha küçük ya da daha hızlı bir model kullan.",
       "cancelled": "Hazır olduğunda yeniden dene.",
       "model_backend_outdated": "Bir yöneticiden backend'i güncellemesini iste, ardından yeniden dene.",
-      "model_backend_outdated_admin": "Backend'i Güncellemeler sayfasından güncelle, ardından yeniden dene.",
+      "model_backend_outdated_admin": "Backend'i Değişiklikler sayfasından güncelle, ardından yeniden dene.",
       "model_loading": "Büyük bir modelin yüklenmesi dakikalar sürebilir. Birkaç dakika sonra yeniden dene."
     },
     "openBackends": "Backend'leri aç",
@@ -310,7 +313,7 @@
     "updateBackendBusy": "Güncelleniyor...",
     "updateBackendStarted": "{{backend}} güncellemesi başladı. Bittiğinde yeniden dene.",
     "updateBackendFailed": "Güncelleme başlatılamadı.",
-    "openUpdates": "Güncellemeleri aç"
+    "openUpdates": "Değişiklikler’i aç"
   },
   "slash": {
     "group": {
@@ -617,6 +620,8 @@
       "fetch": "Getirildi",
       "websearch": "Web'de arandı:",
       "webfetch": "Okundu",
+      "recall": "Önceki mesajlar okundu",
+      "recallsearch": "Önceki mesajlarda arandı:",
       "delegate": "Bir ajana soruldu",
       "used": "Kullanıldı"
     },
@@ -632,6 +637,7 @@
     "minutes": "{{min}} dk {{sec}} sn",
     "tool": "Araç",
     "input": "Girdi",
+    "confirmed": "onaylandı",
     "showLess": "Daha az göster",
     "running": "Çalışıyor",
     "failed": "Başarısız",
@@ -739,6 +745,8 @@
       "search": "Arıyor",
       "list": "Listeliyor",
       "read": "Okuyor",
+      "recall": "Önceki mesajları okuyor",
+      "recallsearch": "Önceki mesajlarda arıyor",
       "create": "Oluşturuyor",
       "write": "Yazıyor",
       "change": "Değiştiriyor",
@@ -1240,14 +1248,5 @@
     "closed": "Bu eylemler sona erdi.",
     "gone": "Bu eylem artık kullanılamıyor.",
     "failed": "Seçim kaydedilemedi."
-  },
-  "wait": {
-    "agent": "<b>Bekleniyor:</b> Bu ajanın {{going}} / {{limit}} çalıştırması etkin. Sizinki biri bittiğinde başlar.",
-    "server": "<b>Bekleniyor:</b> Bu sunucudaki {{going}} / {{limit}} ajan çalıştırması etkin. Sizinki biri bittiğinde başlar.",
-    "next": "Sırada bir sonraki. {{since}} beri bekleniyor.",
-    "place": "Sırada {{place}} sıra. {{since}} beri bekleniyor.",
-    "stop": "Beklemeyi durdur",
-    "placeholder": "Mesajınız sırada. Yine de yazabilirsiniz; bu mesajdan sonra gönderilir.",
-    "lapsed": "Başlamadı: Bu ajanın boş çalıştırması için {{minutes}} dakika bekledi ve vazgeçti. Mesajınız saklandı."
   }
 }

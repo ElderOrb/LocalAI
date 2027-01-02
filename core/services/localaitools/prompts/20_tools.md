@@ -14,6 +14,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `backend_updates` — Gallery and library backends that have a newer build, with when each source was last checked and whether it failed. `action` is `list` (cached, default) or `check` (contacts the registries and waits). Never say there are no updates while a source failed or was never checked. To take one, confirm, then call `upgrade_backend` or `install_library_backend`.
 - `model_updates` — Installed gallery models by state: `update-available`, `edited` (with the changed keys), `held`, `failed`, `gone`, `unknown`. `action` `list` (last check, default) or `check` (reads the galleries now). Never automatic.
 - `list_known_backends` — List backends available to install from configured backend galleries.
+- `list_model_files` — List files under the models directory with size and `lora` status read from their content. Filters: `folder`, `extension`, `name`, `lora`; `offset` pages.
 - `get_job_status` — Poll the status of an install/delete/upgrade job by id.
 - `get_model_config` — Read the YAML/JSON config of an installed model.
 - `vram_estimate` — Estimate VRAM use for a model under a given config: context size, GPU layers, KV cache types and batch sizes. Its `runtime` part splits out the KV cache and the compute buffers.
@@ -33,7 +34,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `get_branding` — Read the resolved instance name, tagline, and branding asset URLs.
 - `storage_status` — Read the storage reclaim state of models, outputs and staging, or (`action` `plan`) a dry run of what it would delete.
 - `node_storage_status` — Distributed mode: read the storage reclaim of one worker node, or (`action` `plan`) a dry run on it.
-- `get_prompt_cache` — Read the size, free disk, effective cap and state of the disk prompt cache of each node.
+- `get_prompt_cache` — Read the size, free disk, effective cap and state of the disk prompt cache of each node, and of its cluster copy.
 - `get_usage_stats` — Read token/request usage aggregates when usage tracking is enabled.
 - `get_pii_events` — Inspect recent PII-filter events without returning redacted request bodies.
 - `get_middleware_status` — Inspect middleware configuration and health.
@@ -57,12 +58,14 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 
 - `set_user_addons` — Replace which add-ons one user may use: all of them, or only a list (empty means none).
 - `install_model` — Install a model from a gallery. Returns a job id; poll with `get_job_status`.
+- `install_model_file` — Download one weight file (a LoRA `.safetensors`, for example) from an https URL into a relative path under the models directory. Waits for the download; refuses absolute paths, `..`, config files and an existing target unless `overwrite` is true.
 - `import_model_uri` — Install a model from an arbitrary URI (HuggingFace, OCI, http(s), file://). May return `ambiguous_backend` when several backends apply; call again with `backend_preference` to disambiguate.
 - `delete_model` — Delete an installed model.
 - `install_backend` — Install a backend. Fails with "backend installation is disabled" on servers that manage backends outside LocalAI; report that rather than retrying.
 - `install_library_backend` — Install a backend from an add-on library entry by `source_id`, `name` and `version`. The call returns when the install is done, with no job id. The backend gallery is not changed.
 - `upgrade_backend` — Upgrade an installed backend by name. Same refusal as `install_backend` on such servers.
 - `upgrade_model` — One `action` on a gallery model: `upgrade`, `config_only`, `retry`, `remove_old`, `hold`, `unhold`, `adopt`. An upgrade is a job: poll `get_job_status`.
+- `roll_back` — One `action` on the kept previous version of a backend or model: `roll_back` (a job: poll `get_job_status`), `delete`, `release_hold`.
 - `upgrade_run_start` — Update several backends and gallery models in one server-owned run (backends first, then models one at a time). Items are `{kind, name, expected_to}` with kind `gallery`, `library` or `model`. Never add-ons.
 - `upgrade_run_status` — One run by `id`, or the running and recent runs: phase, progress and error of each item. Treat resolved failures as history.
 - `upgrade_run_cancel` — Cancel a run, or one item of it (`key`).
@@ -89,7 +92,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `remove_shared_folder_member` — Take a member's access to a shared folder away.
 - `set_node_vram_budget` — Set or clear a federated node's VRAM budget override.
 - `set_node_limits` — Override one node's memory settings (models kept loaded, GPU budget, threshold, model swap), or reset them.
-- `set_model_memory_policy` — Change Settings > Models in memory (model limit, model swap, eviction, idle unload, reclaimer, GPU budget).
+- `set_model_memory_policy` — Change Settings > Models in memory (model limit, model swap, eviction, idle unload, reclaimer, GPU budget) and the cluster copy of the disk prompt cache.
 - `set_scheduling` — Create or update a distributed per-model scheduling config.
 - `delete_scheduling` — Remove a distributed per-model scheduling config.
 - `pin_failover_target` — Force a failover chain to one target.

@@ -39,7 +39,15 @@
     "loadFailed": "{{name}} başlamadı",
     "loadFailedOn": "{{name}}, {{worker}} üzerinde başlamadı",
     "loadFailing_one": "{{name}}, {{count}} worker'dan {{failed}} tanesinde başarısız",
-    "loadFailing_other": "{{name}}, {{count}} worker'dan {{failed}} tanesinde başarısız"
+    "loadFailing_other": "{{name}}, {{count}} worker'dan {{failed}} tanesinde başarısız",
+    "updateHeld": "{{name}} {{version}} yeni erişim istiyor",
+    "updateHeldBody": "Güncelleme yanıtınızı bekliyor.",
+    "runAttention_one": "{{count}} güncelleme tamamlanmadı",
+    "runAttention_other": "{{count}} güncelleme tamamlanmadı",
+    "crashed": "{{name}} çöktü",
+    "crashedOn": "{{name}}, {{worker}} üzerinde çöktü",
+    "crashedRepeated_one": "{{name}} son bir saatte {{count}} kez çöktü",
+    "crashedRepeated_other": "{{name}} son bir saatte {{count}} kez çöktü"
   },
   "capacity": {
     "unavailable": "Bu ana makine kapasite bilgisi vermiyor.",
@@ -113,9 +121,7 @@
     "dataTable": "Veri tablosu",
     "time": "Zaman",
     "inUse": "Kullanımda",
-    "capacityColumn": "Kapasite",
-    "scopeHost": "Bu sayfayı açtığından beri. LocalAI bellek geçmişi tutmaz.",
-    "waitingHost": "Grafik ikinci okumayla başlar, yani bu sayfayı açtıktan yaklaşık 5 saniye sonra. Yalnızca bu sayfa açıkken alınan okumaları gösterir."
+    "capacityColumn": "Kapasite"
   },
   "unload": {
     "title": "{{name}} durdurulsun mu?",
@@ -131,8 +137,6 @@
   "machine": {
     "title": "Bu makine",
     "subtitle": "Bu LocalAI örneğinde yüklü modeller ve kullandıkları ana makine kapasitesi.",
-    "scaleOut": "Makine ekle",
-    "hideScaleOut": "Kurulumu gizle",
     "hostOverview": "Ana makine özeti",
     "gpuMemory": "GPU belleği",
     "gpuMemoryUsed": "GPU belleği, {{used}} / {{total}} kullanımda",
@@ -188,11 +192,12 @@
     "cpuNone": "CPU bilgisi yok",
     "viewLogs": "Günlükleri gör",
     "stopModel": "Modeli durdur…",
-    "stopping": "Durduruluyor…"
+    "stopping": "Durduruluyor…",
+    "poolUnavailable": "Worker'lar kullanılamıyor: {{reason}}",
+    "controllerTitle": "Bu denetleyici",
+    "controllerSubtitle": "Çalışanları zamanlayan sunucu. Kendisi bir çalışan değildir; bunlar kendi değerleridir."
   },
   "activity": {
-    "title": "Etkinlik",
-    "filterLabel": "İşlemleri filtrele",
     "hideNodes": "Düğüm ayrıntısını gizle",
     "showNodes": "{{count}} düğümü göster",
     "moveToHistory": "Geçmişe taşı",
@@ -208,6 +213,9 @@
     "undo": "Geri al",
     "pause": "Duraklat",
     "pauseLabel": "{{name}} işlemini duraklat ve indirilen veriyi sakla",
+    "resume": "Sürdür",
+    "resumeLabel": "{{name}} işlemini sürdür",
+    "resumeFailed": "Sürdürülemedi: {{message}}",
     "retry": "Yeniden dene",
     "retryLabel": "{{name}} işlemini yeniden dene",
     "dismiss": "Gizle",
@@ -237,7 +245,10 @@
       "failedStaging": "Model hazırlanamadı",
       "upgrading": "{{kind}} güncelleniyor",
       "failedUpgrade": "{{kind}} güncellenemedi",
-      "needsReview": "İncelemeni bekliyor"
+      "needsReview": "İncelemeni bekliyor",
+      "paused": "Duraklatıldı",
+      "rollingBack": "{{kind}} geri döndürülüyor",
+      "failedRollback": "{{kind}} geri döndürülemedi"
     },
     "phase": {
       "resolving": "Dosyalar çözümleniyor",
@@ -246,46 +257,12 @@
       "committing": "Tamamlanıyor",
       "persisting": "Yapılandırma kaydediliyor"
     },
-    "clearHistory": "Geçmişi temizle",
-    "inProgress": "Sürüyor",
-    "needsAttention": "İlgi bekliyor",
-    "record": "Kayıt",
-    "historyNote": "Son 50 işlemi tutar. Geçmiş bellekte durur ve LocalAI yeniden başladığında sıfırlanır.",
-    "emptyTitle": "Başlangıçtan beri işlem yok",
-    "emptyBody": "Model ve backend kurulumları çalışırken burada görünür, sonra kayıt olarak kalır. Geçmiş bellekte tutulur, bu yüzden LocalAI yeniden başladığında sıfırlanır.",
     "browseModels": "Modellere göz at",
-    "viewInModels": "Modeller'de gör",
-    "viewInBackends": "Backend'lerde gör",
     "startAgain": "Yeniden başlat",
-    "startAgainTitle": "Kurulumu yeniden başlatır. Duraklatılmış bir indirme kaldığı yerden devam eder; iptal edilen baştan başlar.",
-    "startAgainNode": "Düğüm kurulumu buradan yeniden başlatılamaz",
+    "startAgainTitle": "Kurulumu yeniden başlatır.",
     "startedAgain": "{{name}} yeniden başlatıldı",
-    "rowInstalled": "{{duration}} içinde kuruldu",
-    "rowFailed": "başarısız: {{error}}",
-    "rowCancelled": "iptal edildi",
-    "rowRemoved": "kaldırıldı",
-    "rowInstalledPlain": "kuruldu",
     "retryFailed": "Yeniden deneme başarısız: {{message}}",
-    "filter": {
-      "all": "Tümü",
-      "models": "Modeller",
-      "backends": "Backend'ler",
-      "cluster": "Küme",
-      "addons": "Eklentiler"
-    },
-    "summaryRunning_one": "{{count}} işlem çalışıyor.",
-    "summaryRunning_other": "{{count}} işlem çalışıyor.",
-    "summaryFailed_one": "{{count}} işlem ilgi bekliyor.",
-    "summaryFailed_other": "{{count}} işlem ilgi bekliyor.",
-    "summaryQuiet_one": "Çalışan bir şey yok. Başlangıçtan beri {{count}} işlem.",
-    "summaryQuiet_other": "Çalışan bir şey yok. Başlangıçtan beri {{count}} işlem.",
-    "summaryIdle": "Çalışan bir şey yok.",
-    "emptyFiltered": "Bu filtreyle eşleşen işlem yok.",
-    "showAll": "Tümünü göster",
     "upgradeVersions": "{{from}} sürümünden {{to}} sürümüne",
-    "rowUpgraded": "{{duration}} içinde güncellendi",
-    "rowUpgradedPlain": "Güncellendi",
-    "viewInAddons": "Eklentiler'de gör",
     "upgradeWaiting": "Eklenti hizmetinin başlaması bekleniyor. Sonraki kontrol {{seconds}} sn sonra.",
     "addonStage": {
       "submitting": "Güncelleme gönderiliyor",
@@ -510,7 +487,7 @@
     "supportingCluster": "Her modelin her worker'da yazdıkları ve bir modelin neden başlamadığı.",
     "listFailed": "Günlükler yüklenemedi.",
     "noProcessesTitle": "Hiçbir model bir şey yazmadı",
-    "noProcessesBody": "Günlük, bir model yüklendiğinde başlar. Sunucu durana kadar onu saklar.",
+    "noProcessesBody": "Günlük, bir model yüklendiğinde başlar.",
     "noProcessesLink": "Yüklü modelleri aç",
     "find": "Model bul",
     "findNone": "Bu adda bir günlük yok.",
@@ -518,14 +495,16 @@
     "group": {
       "failed": "Başlamadı",
       "loaded": "Yüklendi",
-      "stopped": "Yüklü değil, çıktı saklandı"
+      "stopped": "Yüklü değil, çıktı saklandı",
+      "crashed": "Çöktü"
     },
     "state": {
       "failed": "Başlamadı",
       "loaded": "Yüklendi",
       "stopped": "Durduruldu",
       "idle": "Yüklü değil",
-      "offline": "Yanıt vermiyor"
+      "offline": "Yanıt vermiyor",
+      "crashed": "Çöktü"
     },
     "thisServer": "Bu sunucu",
     "workers_one": "{{count}} worker",
@@ -545,7 +524,7 @@
     "offlineTitle_other": "{{workers}} yanıt vermiyor",
     "offlineBody": "Bir worker kendi günlüğünü saklar. Worker geri geldiğinde okuyabilirsiniz.",
     "noneTitle": "Bu modelden çıktı yok",
-    "noneBody": "{{model}} sunucu başladığından beri bir şey yazmadı.",
+    "noneBody": "Sunucuda {{model}} çıktısı yok.",
     "failure": {
       "label": "Neden başlamadı",
       "title": "{{model}} başlamadı ({{time}})",
@@ -560,7 +539,8 @@
       "worker": "Worker'ı aç",
       "machine": "Bu makineyi aç",
       "reported": "Bildirilen hata: {{message}}",
-      "noReason": "Sunucu nedenini bilmiyor."
+      "noReason": "Sunucu nedenini bilmiyor.",
+      "process": "Backend süreci: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Model GPU belleğine sığmıyor gibi görünüyor. Başka bir modeli bellekten kaldırın ya da daha küçük bir varyant veya daha kısa bir bağlam kullanın.",
@@ -639,7 +619,59 @@
     "clearing": "Günlük temizleniyor",
     "clearNow": "Şimdi temizle",
     "cleared": "Günlükler temizlendi",
-    "clearFailed": "Temizlenemedi: {{message}}"
+    "clearFailed": "Temizlenemedi: {{message}}",
+    "offlineReport": "Worker süreçlerini en son {{time}} saatinde bildirdi.",
+    "lastKnown": "Canlı değil: bunlar bu sunucunun {{worker}} üzerinden {{time}} saatinde okuduğu son satırlar. Modelin sonradan yazdıkları burada yok.",
+    "unread": "Bu günlük okunamadı.",
+    "storage": {
+      "kept_one": "Günlükler bu sunucunun diskinde {{count}} gün kalır, en fazla {{size}} MiB.",
+      "kept_other": "Günlükler bu sunucunun diskinde {{count}} gün kalır, en fazla {{size}} MiB.",
+      "memory": "Günlükler yalnızca bellekte. Sunucu yeniden başlarsa kaybolur.",
+      "workers": "Her worker kendi modellerinin günlüklerini saklar. Ne kadar süreyle saklanacağını kendi seçenekleri belirler.",
+      "error": "Günlükler kaydedilemedi: {{message}}. Sunucu yeniden başlarsa kaybolabilir."
+    },
+    "crash": {
+      "label": "Nasıl çöktü",
+      "title": "{{model}} çöktü ({{time}})",
+      "titleOn": "{{model}}, {{worker}} üzerinde çöktü ({{time}})",
+      "crashedCode": "Backend süreci {{code}} çıkış koduyla sona erdi. LocalAI onu durdurmadı.",
+      "crashedSignalName": "{{signal}} backend sürecini sonlandırdı. Bu sinyali LocalAI göndermedi.",
+      "crashedSignal": "Bir sinyal backend sürecini sonlandırdı. Sinyali LocalAI göndermedi.",
+      "crashed": "Backend süreci bir hatayla sona erdi. LocalAI onu durdurmadı.",
+      "lastError": "Yazdığı son hata:",
+      "load": "Yeniden yükle"
+    },
+    "run": {
+      "pick": "Süreç",
+      "all": "Son satırların tümü",
+      "noLines": "Bu sürecin saklanan satırı yok.",
+      "earlier": "Önceki çalışma",
+      "started": "Süreç başladı",
+      "running": "Çalışıyor",
+      "crashed": "Çöktü",
+      "crashedCode": "Çöktü, çıkış kodu {{code}}",
+      "crashedSignalName": "Çöktü, {{signal}}",
+      "crashedSignal": "Çöktü, bir sinyal sonlandırdı",
+      "exited": "Kendiliğinden sona erdi, çıkış kodu 0",
+      "exitedSignal": "LocalAI dışından sonlandırılması istendi, {{signal}}",
+      "unknown": "Nasıl sona erdiği bilinmiyor",
+      "lastReport": "Worker'ın son bildiriminde çalışıyordu. Sonrası bilinmiyor.",
+      "stopped": {
+        "unload": "Durduruldu: model bellekten kaldırıldı",
+        "idle": "Durduruldu: model boştaydı",
+        "busy": "Durduruldu: model çok uzun süre meşguldü",
+        "memory": "Bellek boşaltmak için durduruldu",
+        "limit": "Durduruldu: çok fazla model yüklüydü",
+        "group": "Grubundaki başka bir model için durduruldu",
+        "evicted": "Worker üzerinde yer açmak için durduruldu",
+        "failed_load": "Durduruldu: yükleme başarısız oldu",
+        "replaced": "Durduruldu: yerini yeni bir süreç aldı",
+        "backend_change": "Backend'i değiştirmek için durduruldu",
+        "worker_serves": "Durduruldu: modeli bir worker çalıştırıyor",
+        "shutdown": "Durduruldu: LocalAI kapandı",
+        "other": "LocalAI durdurdu"
+      }
+    }
   },
   "overview": {
     "title": "Genel Bakış",
@@ -659,7 +691,6 @@
     "ofTotal": "/ {{total}}",
     "loaded": "Yüklü",
     "inFlight": "Süren",
-    "memory": "Bellek",
     "disk": "Disk",
     "diskFree": "{{total}} içinden {{free}} boş",
     "traffic": "Trafik, {{hours}} sa",
@@ -668,25 +699,47 @@
     "failed": "Başarısız",
     "p95": "P95",
     "barsLabel": "Son {{hours}} saatteki istekler",
-    "access": "Erişim",
-    "users": "Kullanıcılar",
-    "waiting": "Bekleyen",
-    "admins": "Yöneticiler",
-    "openUsers": "Kullanıcıları aç",
     "needsUnknown": "Neyin ilginizi beklediği bilinemiyor.",
     "needsUnread": "Okunamayanlar: {{sources}}. {{message}}. Burada listelenmeyen sorunlar olabilir.",
     "workersFailed": "Worker'lar yüklenemedi.",
     "machineFailed": "Bu makine yüklenemedi.",
     "trafficFailed": "Trafik yüklenemedi.",
-    "usersFailed": "Kullanıcılar yüklenemedi.",
     "sources": {
       "nodes": "worker'lar",
       "operations": "işlemler",
       "updates": "güncellemeler",
       "users": "kayıtlar",
-      "loads": "model yüklemeleri"
+      "loads": "model yüklemeleri",
+      "runs": "güncelleme çalıştırmaları",
+      "crashes": "backend süreçleri"
     },
     "openLog": "Günlüğü aç",
-    "dismissFailed": "Kapatılamadı: {{message}}"
+    "dismissFailed": "Kapatılamadı: {{message}}",
+    "running_one": "{{count}} değişiklik çalışıyor.",
+    "running_other": "{{count}} değişiklik çalışıyor.",
+    "happening": "Şu anda olanlar",
+    "seeRunning": "Çalışanları göster",
+    "nothingRunning": "Çalışan bir şey yok.",
+    "canStart_one": "{{count}} güncelleme başlayabilir.",
+    "canStart_other": "{{count}} güncelleme başlayabilir.",
+    "automatic": "Otomatik kurulacak: {{names}}.",
+    "waitForYou": "Başlatmanızı bekliyor: {{names}}.",
+    "seeUpdates": "Güncellemeleri göster",
+    "models": "Modeller",
+    "openModels": "Modelleri aç",
+    "installed": "Kurulu",
+    "modelsFailed": "Modeller yüklenemedi.",
+    "onWorkers_one": "{{count}} worker",
+    "onWorkers_other": "{{count}} worker",
+    "onMachines_one": "{{count}} makinede",
+    "onMachines_other": "{{count}} makinede",
+    "more": "{{count}} tane daha",
+    "gpu": "GPU",
+    "ram": "RAM",
+    "down": "kapalı",
+    "recent": "Son değişiklikler",
+    "allChanges": "Tüm değişiklikler",
+    "recentFailed": "Son değişikliklerin tümü okunamadı.",
+    "recentNone": "Henüz bir şey değişmedi."
   }
 }

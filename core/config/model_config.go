@@ -1626,6 +1626,26 @@ type PipelineStreaming struct {
 // on one model through AudioToAudioStream (pipeline.any_to_any: true).
 func (p Pipeline) IsAnyToAny() bool { return p.AnyToAny != nil && *p.AnyToAny }
 
+// RealtimeAnyToAny reports whether a realtime session on this model runs on one
+// AudioToAudioStream. pipeline.any_to_any decides when it is set. When it is
+// not set, a model that declares the realtime_audio use case and audio in
+// known_output_modalities, and that names no transcription, LLM or TTS slot,
+// is taken as any-to-any: such a model says it produces speech itself, and
+// nothing else in its config could answer a realtime turn. Set
+// pipeline.any_to_any: false to keep the chained pipeline for such a model.
+func (c *ModelConfig) RealtimeAnyToAny() bool {
+	if c == nil {
+		return false
+	}
+	p := c.Pipeline
+	if p.AnyToAny != nil {
+		return *p.AnyToAny
+	}
+	return c.HasUsecases(FLAG_REALTIME_AUDIO) &&
+		slices.Contains(c.KnownOutputModalities, ModalityAudio) &&
+		p.Transcription == "" && p.LLM == "" && p.TTS == ""
+}
+
 // StreamLLM reports whether LLM tokens should be streamed for this pipeline.
 func (p Pipeline) StreamLLM() bool { return p.Streaming.LLM != nil && *p.Streaming.LLM }
 
@@ -2041,7 +2061,7 @@ func (c *ModelConfig) UnmarshalYAML(value *yaml.Node) error {
 
 	mc := ModelConfig(aux)
 	*c = mc
-	c.Backend = model.ResolveBrandName(c.Backend)
+	c.Backend = model.ResolveModelBackend(c.Backend)
 	c.syncKnownUsecasesFromString()
 	return nil
 }
@@ -2140,7 +2160,7 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 
 	// Before anything reads the name. A config built in code or decoded from
 	// JSON does not pass through UnmarshalYAML.
-	cfg.Backend = model.ResolveBrandName(cfg.Backend)
+	cfg.Backend = model.ResolveModelBackend(cfg.Backend)
 
 	// Cloud-proxy: normalise empty Mode so downstream consumers
 	// switch on two concrete values only. Validate accepts empty too,
@@ -2277,7 +2297,7 @@ func (c *ModelConfig) directModelURLError() error {
 
 func (c *ModelConfig) Validate() (bool, error) {
 	// A brand name has a dot, which the backend name check below refuses.
-	c.Backend = model.ResolveBrandName(c.Backend)
+	c.Backend = model.ResolveModelBackend(c.Backend)
 	if c.LoadTimeout != "" {
 		if d, err := time.ParseDuration(c.LoadTimeout); err != nil || d <= 0 {
 			return false, fmt.Errorf("load_timeout: %q is not a positive duration such as \"40m\"", c.LoadTimeout)
@@ -2919,7 +2939,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	nonTextGenBackends := []string{
 		"whisper", "piper", "kokoro",
 		"diffusers", "stablediffusion", "stablediffusion-ggml",
-		"rerankers", "silero-vad", "rfdetr", "insightface", "speaker-recognition",
+		"rerankers", "silero-vad", "rfdetr-cpp", "insightface", "speaker-recognition",
 		"transformers-musicgen", "acestep-cpp", "timestral-cpp",
 	}
 
@@ -3016,7 +3036,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 
 	if (u & FLAG_DETECTION) == FLAG_DETECTION {
-		detectionBackends := []string{"rfdetr", "sam3-cpp", "insightface"}
+		detectionBackends := []string{"rfdetr-cpp", "sam3-cpp", "insightface"}
 		if !slices.Contains(detectionBackends, backend) {
 			return false
 		}

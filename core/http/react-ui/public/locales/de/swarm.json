@@ -488,15 +488,14 @@
   },
   "localMachine": {
     "name": "Diese Maschine",
-    "running_one": "führt jetzt {{count}} Modell aus.",
-    "running_other": "führt jetzt {{count}} Modelle aus.",
-    "idle": "führt jetzt kein Modell aus.",
+    "chip": "Im selben Prozess",
     "rule": "Sie lädt ein Modell nur, wenn kein Worker es bedienen kann.",
     "workers_one": "{{healthy}} von {{count}} Worker fehlerfrei",
     "workers_other": "{{healthy}} von {{count}} Workern fehlerfrei",
     "noWorkers": "Kein Worker ist verbunden",
     "openWorkers": "Worker öffnen",
-    "addWorker": "Worker hinzufügen"
+    "addWorker": "Worker hinzufügen",
+    "host": "Läuft im LocalAI-Prozess. Kein Worker."
   },
   "attention": {
     "connection": "Verbindungsproblem",
@@ -608,8 +607,8 @@
     "named_other": "Update {{backend}} auf {{count}} Knoten",
     "many_one": "Backends auf {{count}} Knoten aktualisieren",
     "many_other": "Backends auf {{count}} Knoten aktualisieren",
-    "started_one": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
-    "started_other": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
+    "started_one": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Änderungen“.",
+    "started_other": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Änderungen“.",
     "partial": "{{failed}} von {{total}} Updates konnten nicht gestartet werden."
   },
   "map": {
@@ -679,11 +678,6 @@
     "unloaded": "Modell „{{name}}“ entladen",
     "backendDeleted": "Backend „{{name}}\" gelöscht",
     "loadFailed": "Fehler beim Laden des Knotens: {{message}}"
-  },
-  "scale": {
-    "title": "Der Verteilungsmodus ist nicht aktiviert",
-    "sub": "Der Verteilungsmodus verteilt Modelle auf Worker-Maschinen und routet Anfragen darüber. Starten Sie LocalAI mit aktiviertem Verteilungsmodus und registrieren Sie dann einen Worker.",
-    "next": "Einen Worker einrichten"
   },
   "command": {
     "copy": "Kopieren",

@@ -24,6 +24,8 @@ LOCALAI_API_KEY=sk-my-secret-key localai run
 LOCALAI_API_KEY=key1,key2,key3 localai run
 ```
 
+Spaces around each key are ignored, so `"key1, key2"` sets the same two keys.
+
 Clients provide the key via any of these methods:
 
 - `Authorization: Bearer <key>` header
@@ -238,6 +240,7 @@ trigger and the binding stay, and work again when the feature is given back.
 |---|---|---|
 | `LOCALAI_AUTH` | `false` | Enable user authentication and authorization |
 | `LOCALAI_AUTH_DATABASE_URL` | `{DataPath}/database.db` | Database URL - `postgres://...` for PostgreSQL, or a file path for SQLite |
+| `LOCALAI_AUTH_DATABASE_MAX_CONNS` | `40` | Most connections LocalAI opens to PostgreSQL. Further requests wait for a free one. A quarter of them, at most 10, serves only database locks. In distributed mode keep it at 30 or more, because background jobs hold connections while they run. SQLite ignores it |
 | `GITHUB_CLIENT_ID` | | GitHub OAuth App Client ID (auto-enables auth when set) |
 | `GITHUB_CLIENT_SECRET` | | GitHub OAuth App Client Secret |
 | `LOCALAI_GITHUB_ALLOWED_ORGS` | | Comma-separated GitHub org logins (`--github-allowed-orgs`). When set, GitHub sign-in needs an active membership of at least one of them, checked at every sign-in. Adds the `read:org` scope. See [Limit GitHub sign-in to organizations](#limit-github-sign-in-to-organizations) |
@@ -391,6 +394,22 @@ model gets a default model, and that model must also be in the list. A request
 is refused when it names a model outside the list in the path, the query or the
 body.
 
+A quota on a model counts a request when that model is the name the client
+asked for, such as a router, an alias or a failover chain, or the model that
+served it. One request counts once per rule.
+
+Quotas are managed with `PUT /api/auth/admin/users/{id}/quotas`, using a
+`window` string. The shortest window is `1s`. Existing aliases (`1m`, `5m`,
+`1h`, `6h`, `1d`, `7d`, `30d`) and Go duration strings such as `90m` are
+accepted. Fractional durations are rounded down to whole seconds when saved
+(`1.5s` becomes `1s`). Zero, negative and sub-second windows answer `400`.
+
+Upgrade note: earlier versions saved zero or negative windows without an
+error, and such rules do not enforce their window reliably. Check
+`quota_rules` for rows with `window_seconds <= 0` and re-save each rule with
+the intended window. The stored rows hold only seconds, so the original input
+cannot be recovered automatically.
+
 ### Add-on access
 
 An administrator chooses, for each user, which [add-ons]({{% relref "/addons" %}}) that user may use. There are two modes:
@@ -484,7 +503,7 @@ When authentication is enabled, the following endpoints require admin role:
 **Model & Backend Management:**
 - `GET /api/models`, `POST /api/models/install/*`, `POST /api/models/delete/*`
 - `GET /api/backends`, `POST /api/backends/install/*`, `POST /api/backends/delete/*`
-- `GET /api/operations`, `POST /api/operations/*/cancel`, `POST /api/operations/*/pause`, `POST /api/operations/*/dismiss`
+- `GET /api/operations`, `POST /api/operations/*/cancel`, `POST /api/operations/*/pause`, `POST /api/operations/*/resume`, `POST /api/operations/*/dismiss`
 - `GET /api/operations/history`, `DELETE /api/operations/history`
 - `GET /models/available`, `GET /models/galleries`, `GET /models/jobs/*`
 - `GET /backends`, `GET /backends/available`, `GET /backends/galleries`
@@ -494,6 +513,7 @@ When authentication is enabled, the following endpoints require admin role:
 - `GET /api/backend-traces`, `GET /api/backend-traces/{id}`, `POST /api/backend-traces/clear`
 - `GET /api/backend-logs/*`, `POST /api/backend-logs/*/clear`
 - `GET /api/load-outcomes`, `POST /api/load-outcomes/dismiss`
+- `GET /api/backend-runs`, `POST /api/backend-runs/dismiss`
 - `GET /api/resources`, `GET /api/settings`, `POST /api/settings`
 - `GET /system`, `GET /backend/monitor`, `POST /backend/shutdown`, `POST /backend/load`
 - `POST /v1/slots/save`, `POST /v1/slots/restore` (write and read prompt-cache files on the host)

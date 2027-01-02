@@ -56,6 +56,8 @@ type Handlers struct {
 	models ModelChecker
 	pages  *pages.Service
 	trust  *pages.Trust
+	// meter bounds the author-mode calls of the page SDK (see pageai.go).
+	meter *pages.Meter
 	// previews keeps the recent file previews of this frontend.
 	previews *previewCache
 	// oauth wires the OAuth routes of the connections to the add-on owner.
@@ -83,6 +85,7 @@ func New(svc *studiosvc.Service, models ModelChecker) *Handlers {
 			store, _ = pages.NewJSONConsents("")
 		}
 		h.trust = pages.NewTrust(h.pages, store)
+		h.meter = pages.NewMeter(svc.PageUsage())
 	}
 	return h
 }
@@ -174,6 +177,7 @@ var chatRules = []errRule{
 	fixed(http.StatusConflict, "action_gone", "This action is no longer available", studiosvc.ErrAddonActionGone),
 	fixed(http.StatusNotFound, typeNotFound, "conversation not found", session.ErrNotFound),
 	fixed(http.StatusConflict, typeConflict, "the message was already delivered to the model", store.ErrDelivered),
+	fixed(http.StatusConflict, "message_held", "the message is being edited somewhere else", store.ErrHeld),
 	fixed(http.StatusNotFound, typeNotFound, "agent template not found", studiosvc.ErrNoTemplate),
 	fixed(http.StatusConflict, typeConflict, "a turn is running; stop it first", studiosvc.ErrChatBusy),
 	fixed(http.StatusTooManyRequests, "rate_limit_error", "too many open event streams on this chat; close one first", studiosvc.ErrTooManyStreams),
@@ -364,7 +368,7 @@ func (h *Handlers) Create(c echo.Context) error {
 	}
 	user := userID(c)
 	in := studiosvc.CreateInput{Title: req.Title, Model: req.Model, AgentID: req.AgentID, Assistant: req.Assistant, ProjectID: req.ProjectID, Collections: req.Collections,
-		SandboxProfile: req.SandboxProfile, Network: egress.Preset(req.Network)}
+		SandboxProfile: req.SandboxProfile, Network: egress.Preset(req.Network), HostCommands: req.HostCommands}
 	if sw := req.Switches; sw != nil {
 		in.Switches = studiosvc.Switches{AddonsOff: sw.AddonsOff, McpOff: sw.McpOff, BuiltinsOff: sw.BuiltinsOff, BuiltinsOn: sw.BuiltinsOn, SkillsOff: sw.SkillsOff, PluginsOff: sw.PluginsOff, Connections: sw.Connections}
 	}
@@ -528,7 +532,7 @@ func attachmentsOf(atts []session.Attachment) []schema.ChatsAttachment {
 // the model will get, so the files are split out of it.
 func pendingOf(p store.Pending) schema.ChatsPending {
 	text, _, atts := session.SplitMessage(p.Text)
-	return schema.ChatsPending{ID: p.ID, Text: text, Attachments: attachmentsOf(atts), Seq: p.Seq}
+	return schema.ChatsPending{ID: p.ID, Text: text, Attachments: attachmentsOf(atts), Seq: p.Seq, Held: p.Held, StartsAfterEdit: p.StartOwed}
 }
 
 // homePaths turns the workspace paths of a checkpoint line into paths inside
@@ -556,6 +560,9 @@ func messageList(principal string, entries []session.Entry) schema.ChatsMessageL
 		}
 		if e.Loop != nil {
 			m.Loop = &schema.ChatsLoopMark{ID: e.Loop.ID, Run: e.Loop.Run}
+			if w := e.Loop.Wait; w != nil {
+				m.Loop.Wait = &schema.ChatsWaitMark{End: w.End, Checks: w.Checks, Reason: w.Reason}
+			}
 		}
 		if e.Card != nil {
 			m.App = appJSON(e.Card.App, true)
@@ -684,6 +691,7 @@ func (h *Handlers) Send(c echo.Context) error {
 
 // EditPending changes a waiting message.
 // @Summary Edit a message that waits for the model.
+// @Description With hold (from POST .../hold) the change also ends that hold, and a turn that the edit kept back starts.
 // @Tags chats
 // @Param id path string true "conversation id"
 // @Param pid path string true "pending message id"
@@ -691,6 +699,7 @@ func (h *Handlers) Send(c echo.Context) error {
 // @Success 200 {object} map[string]bool "updated"
 // @Failure 400 {object} schema.ErrorResponse "The request is not valid"
 // @Failure 404 {object} schema.ErrorResponse "No such conversation, or it is another user's"
+// @Failure 409 {object} schema.ErrorResponse "The model has the message already, or it is being edited somewhere else (message_held)"
 // @Router /api/chats/{id}/pending/{pid} [patch]
 func (h *Handlers) EditPending(c echo.Context) error {
 	var req schema.ChatsPendingEdit
@@ -701,10 +710,56 @@ func (h *Handlers) EditPending(c echo.Context) error {
 	if h.typedAtWebUI(c) {
 		edit = h.svc.EditTypedPending
 	}
-	if err := edit(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), req.Text); err != nil {
+	if err := edit(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), req.Text, req.Hold); err != nil {
 		return failFor(c, err)
 	}
 	return c.JSON(http.StatusOK, map[string]bool{"updated": true})
+}
+
+// HoldPending keeps a waiting message from the model during an edit.
+// @Summary Hold a message that waits for the model while you edit it.
+// @Description The model takes neither the message nor the ones sent after it until the hold ends: save the edit with PATCH and the hold, or release it. The hold lapses by itself after expires_in seconds; send its value again to renew it. If the turn ends meanwhile, the next one starts when the hold ends.
+// @Tags chats
+// @Param id path string true "conversation id"
+// @Param pid path string true "pending message id"
+// @Param request body schema.ChatsPendingHoldRequest false "the hold to renew"
+// @Success 200 {object} schema.ChatsPendingHold "The hold and the message as it is now"
+// @Failure 400 {object} schema.ErrorResponse "The request is not valid"
+// @Failure 404 {object} schema.ErrorResponse "No such conversation or message, or it is another user's"
+// @Failure 409 {object} schema.ErrorResponse "The model has the message already, or it is being edited somewhere else (message_held)"
+// @Router /api/chats/{id}/pending/{pid}/hold [post]
+func (h *Handlers) HoldPending(c echo.Context) error {
+	var req schema.ChatsPendingHoldRequest
+	if err := c.Bind(&req); err != nil {
+		return fail(c, http.StatusBadRequest, "invalid_request_error", "the body is not valid JSON")
+	}
+	out, err := h.svc.HoldPending(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), req.Hold, h.typedAtWebUI(c))
+	if err != nil {
+		return failFor(c, err)
+	}
+	return c.JSON(http.StatusOK, schema.ChatsPendingHold{Hold: out.ID, ExpiresIn: int(out.For / time.Second), Message: pendingOf(out.Message)})
+}
+
+// ReleasePending ends a hold with no change of the message.
+// @Summary Release a message held for an edit.
+// @Description Nothing happens when the hold ended already.
+// @Tags chats
+// @Param id path string true "conversation id"
+// @Param pid path string true "pending message id"
+// @Param hold query string true "the hold to end"
+// @Success 200 {object} map[string]bool "released"
+// @Failure 400 {object} schema.ErrorResponse "The request is not valid"
+// @Failure 404 {object} schema.ErrorResponse "No such conversation, or it is another user's"
+// @Router /api/chats/{id}/pending/{pid}/hold [delete]
+func (h *Handlers) ReleasePending(c echo.Context) error {
+	hold := c.QueryParam("hold")
+	if hold == "" {
+		return fail(c, http.StatusBadRequest, "invalid_request_error", "hold is required")
+	}
+	if err := h.svc.ReleasePending(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), hold); err != nil {
+		return failFor(c, err)
+	}
+	return c.JSON(http.StatusOK, map[string]bool{"released": true})
 }
 
 // CancelPending removes a waiting message.
@@ -748,17 +803,18 @@ func (h *Handlers) StopWaiting(c echo.Context) error {
 
 // SendNow starts a turn from the waiting messages.
 // @Summary Send the waiting messages now.
-// @Description After a stop or a failed turn the waiting messages stay put. This starts a turn from them.
+// @Description After a stop or a failed turn the waiting messages stay put. This starts a turn from them. While the first of them is being edited (POST .../hold) the answer is held: the turn starts when the edit ends.
 // @Tags chats
 // @Param id path string true "conversation id"
-// @Success 200 {object} map[string]bool "sent"
+// @Success 200 {object} schema.ChatsSendNowResponse "Whether they went, or wait for an edit"
 // @Failure 404 {object} schema.ErrorResponse "No such conversation, or it is another user's"
 // @Router /api/chats/{id}/send-now [post]
 func (h *Handlers) SendNow(c echo.Context) error {
-	if err := h.svc.SendNow(c.Request().Context(), userID(c), c.Param("id")); err != nil {
+	held, err := h.svc.SendNow(c.Request().Context(), userID(c), c.Param("id"))
+	if err != nil {
 		return failFor(c, err)
 	}
-	return c.JSON(http.StatusOK, map[string]bool{"sent": true})
+	return c.JSON(http.StatusOK, schema.ChatsSendNowResponse{Sent: !held, Held: held})
 }
 
 // Stop ends the running turn.
@@ -777,7 +833,7 @@ func (h *Handlers) Stop(c echo.Context) error {
 
 // Events streams the conversation's live events.
 // @Summary Stream a chat's events.
-// @Description Server-sent events: text, reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error, pending_delivered, sub_agent_done, compacted (the context was compacted, by the chat or by POST compact; before and after are token counts), cleared (the context was cleared; read the transcript again), paused (the tool loop reached its step limit, chats_max_iterations; steps is the limit), goal (the chat's goal changed; text is its state, empty when cleared: read the chat again), files and loops (the loops of the chat changed; read GET /api/chats/{id}/loops). The events of a running turn carry an id ("<run>.<n>"). Send the last id back as the Last-Event-ID header or the after query parameter to get the events you missed, then the live ones. A "resync" event means the server cannot give them (the id is of another run, is too old, or the server that runs the turn is gone or does not answer): read the transcript, and go on from the id of the resync event. Without an id the stream starts from now; read the transcript for what came before. The transcript does not hold a tool call that still runs: such a stream (and one after a resync) first gets the tool_start and the latest tool_progress of each running call, with no id, so a start can arrive twice for one call_id.
+// @Description Server-sent events: text, reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error, pending_delivered, pending (a waiting message is being edited, was edited or was removed: read the chat again), sub_agent_done, compacted (the context was compacted, by the chat or by POST compact; before and after are token counts), cleared (the context was cleared; read the transcript again), paused (the tool loop reached its step limit, chats_max_iterations; steps is the limit), goal (the chat's goal changed; text is its state, empty when cleared: read the chat again), files and loops (the loops of the chat changed; read GET /api/chats/{id}/loops). The events of a running turn carry an id ("<run>.<n>"). Send the last id back as the Last-Event-ID header or the after query parameter to get the events you missed, then the live ones. A "resync" event means the server cannot give them (the id is of another run, is too old, or the server that runs the turn is gone or does not answer): read the transcript, and go on from the id of the resync event. Without an id the stream starts from now; read the transcript for what came before. The transcript does not hold a tool call that still runs: such a stream (and one after a resync) first gets the tool_start and the latest tool_progress of each running call, with no id, so a start can arrive twice for one call_id.
 // @Tags chats
 // @Param id path string true "conversation id"
 // @Param after query string false "resume after this event id"

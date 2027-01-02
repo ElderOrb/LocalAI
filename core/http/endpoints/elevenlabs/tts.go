@@ -3,6 +3,7 @@ package elevenlabs
 import (
 	"net/http"
 	"path/filepath"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
@@ -45,9 +46,20 @@ func TTSEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig 
 			return echo.ErrBadRequest
 		}
 
+		if strings.TrimSpace(input.Text) == "" {
+			return echo.NewHTTPError(http.StatusBadRequest, "text is required")
+		}
+
 		xlog.Debug("elevenlabs TTS request received", "modelName", input.ModelID)
 
-		filePath, _, err := backend.ModelTTS(c.Request().Context(), input.Text, voiceID, input.LanguageCode, "", nil, ml, appConfig, *cfg)
+		// language_code is optional: without it the model speaks the
+		// language its config sets, as on /tts and /v1/audio/speech.
+		language := input.LanguageCode
+		if language == "" {
+			language = cfg.Language
+		}
+
+		filePath, _, err := backend.ModelTTS(c.Request().Context(), input.Text, voiceID, language, "", nil, ml, appConfig, *cfg)
 		if err != nil {
 			return err
 		}

@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'common'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'common'))
 from grpc_auth import get_auth_interceptors
 from model_utils import resolve_model_reference
+from python_utils import messages_to_dicts
 
 import torch
 import torch.cuda
@@ -398,7 +399,7 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
 
         prompt = request.Prompt
         if not request.Prompt and request.UseTokenizerTemplate and request.Messages:
-            prompt = self.tokenizer.apply_chat_template(request.Messages, tokenize=False, add_generation_prompt=True)
+            prompt = self.tokenizer.apply_chat_template(messages_to_dicts(request.Messages), tokenize=False, add_generation_prompt=True)
 
         inputs = self.tokenizer(prompt, return_tensors="pt")
 
@@ -647,9 +648,13 @@ async def serve(address):
     # Gracefully shutdown the server on SIGTERM or SIGINT
     loop = asyncio.get_event_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(
-            sig, lambda: asyncio.ensure_future(server.stop(5))
-        )
+        try:
+            loop.add_signal_handler(
+                sig, lambda: asyncio.ensure_future(server.stop(5))
+            )
+        except NotImplementedError:
+            # Windows' ProactorEventLoop has no add_signal_handler.
+            signal.signal(sig, lambda *_: asyncio.ensure_future(server.stop(5)))
 
     # Start the server
     await server.start()

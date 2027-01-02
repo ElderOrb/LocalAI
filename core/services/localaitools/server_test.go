@@ -89,12 +89,14 @@ var expectedReadOnlyCatalog = sortedStrings(
 	ToolGetWorkerHistory,
 	ToolListBackends,
 	ToolListGalleries,
+	ToolListModelFiles,
 	ToolListAliases,
 	ToolListInstalledModels,
 	ToolListKnownBackends,
 	ToolListBackendLibraryUpdates,
 	ToolBackendUpdates,
 	ToolModelUpdates,
+	ToolListPreviousVersions,
 	ToolUpgradeRunStatus,
 	ToolListNodes,
 	ToolListScheduling,
@@ -155,6 +157,24 @@ var _ = Describe("Server tool catalog", func() {
 
 		Expect(listToolNames(ctx, sess)).To(Equal(expectedReadOnlyCatalog))
 	})
+
+	// A chat loads a recipe only when the model asks for it, so a model that
+	// just lists files never sees the lora_dir rule unless the tool says it.
+	It("tells the model in list_model_files that a LoRA must be under lora_dir", func() {
+		ctx, sess, done := connectInMemory(&fakeClient{}, Options{})
+		DeferCleanup(done)
+
+		res, err := sess.ListTools(ctx, nil)
+		Expect(err).ToNot(HaveOccurred())
+		var description string
+		for _, tl := range res.Tools {
+			if tl.Name == ToolListModelFiles {
+				description = tl.Description
+			}
+		}
+		Expect(description).To(ContainSubstring("lora_dir"))
+		Expect(description).To(ContainSubstring("relative to that folder"))
+	})
 })
 
 var _ = Describe("Tool dispatch", func() {
@@ -172,6 +192,7 @@ var _ = Describe("Tool dispatch", func() {
 		{ToolListInstalledModels, map[string]any{"capability": "chat"}, "ListInstalledModels"},
 		{ToolListModels, ListModelsRequest{Capability: "image"}, "ListModels"},
 		{ToolListGalleries, struct{}{}, "ListGalleries"},
+		{ToolListModelFiles, ListModelFilesRequest{Folder: "loras"}, "ListModelFiles"},
 		{ToolListBackends, struct{}{}, "ListBackends"},
 		{ToolListKnownBackends, struct{}{}, "ListKnownBackends"},
 		{ToolListBackendLibraryUpdates, struct{}{}, "ListBackendLibraryUpdates"},
@@ -185,6 +206,11 @@ var _ = Describe("Tool dispatch", func() {
 		{ToolUpgradeModel, UpgradeModelRequest{Action: "remove_old", Name: "tiny"}, "RemoveOldModelVersion"},
 		{ToolUpgradeModel, UpgradeModelRequest{Action: "hold", Name: "tiny"}, "SetModelHold"},
 		{ToolUpgradeModel, UpgradeModelRequest{Action: "unhold", Name: "tiny"}, "SetModelHold"},
+		{ToolListPreviousVersions, map[string]any{}, "ListPreviousVersions"},
+		{ToolRollBack, RollBackRequest{Action: "roll_back", Kind: "backend", Name: "tiny"}, "RollBack"},
+		{ToolRollBack, RollBackRequest{Action: "delete", Kind: "model", Name: "tiny"}, "DeletePreviousVersion"},
+		{ToolRollBack, RollBackRequest{Action: "release_hold", Kind: "backend", Name: "tiny"}, "ReleaseBackendHold"},
+		{ToolRollBack, RollBackRequest{Action: "release_hold", Kind: "model", Name: "tiny"}, "SetModelHold"},
 		{ToolUpgradeModel, UpgradeModelRequest{Action: "adopt", Name: "tiny", Gallery: "localai"}, "AdoptModel"},
 		{ToolSystemInfo, struct{}{}, "SystemInfo"},
 		{ToolListNodes, struct{}{}, "ListNodes"},
@@ -195,6 +221,7 @@ var _ = Describe("Tool dispatch", func() {
 		{ToolDeleteScheduling, DeleteSchedulingRequest{ModelName: "qwen"}, "DeleteScheduling"},
 		{ToolInstallModel, InstallModelRequest{ModelName: "test/foo"}, "InstallModel"},
 		{ToolImportModelURI, ImportModelURIRequest{URI: "Qwen/Qwen3-4B-GGUF"}, "ImportModelURI"},
+		{ToolInstallModelFile, InstallModelFileRequest{URI: "https://huggingface.co/o/r/resolve/main/l.safetensors", Path: "loras/l.safetensors"}, "InstallModelFile"},
 		{ToolDeleteModel, map[string]any{"name": "foo"}, "DeleteModel"},
 		{ToolInstallBackend, InstallBackendRequest{BackendName: "llama-cpp"}, "InstallBackend"},
 		{ToolInstallLibraryBackend, InstallLibraryBackendRequest{SourceID: "official", Name: "demo", Version: "1.0.0"}, "InstallLibraryBackend"},
@@ -381,6 +408,11 @@ var _ = Describe("Argument validation", func() {
 	// generated input schema marks name as required), not our handler.
 	cases := []validationCase{
 		{"install_model rejects empty model_name", ToolInstallModel, InstallModelRequest{}, "model_name is required"},
+		{"install_model_file requires a uri", ToolInstallModelFile, InstallModelFileRequest{Path: "loras/l.safetensors"}, "uri is required"},
+		{"install_model_file rejects http", ToolInstallModelFile, InstallModelFileRequest{URI: "http://example.com/l.safetensors", Path: "loras/l.safetensors"}, "must use https"},
+		{"install_model_file rejects an absolute path", ToolInstallModelFile, InstallModelFileRequest{URI: "https://example.com/l.safetensors", Path: "/etc/l.safetensors"}, "not absolute"},
+		{"install_model_file rejects a parent segment", ToolInstallModelFile, InstallModelFileRequest{URI: "https://example.com/l.safetensors", Path: "../l.safetensors"}, "must not contain .."},
+		{"install_model_file rejects a config file", ToolInstallModelFile, InstallModelFileRequest{URI: "https://example.com/l.yaml", Path: "evil.yaml"}, "must end in one of"},
 		{"delete_model rejects missing name (schema)", ToolDeleteModel, map[string]any{}, "missing properties"},
 		{"toggle_model_state rejects unknown action", ToolToggleModelState, map[string]any{"name": "foo", "action": "noop"}, "action must be one of"},
 		{"edit_model_config rejects empty patch", ToolEditModelConfig, map[string]any{"name": "foo", "patch": map[string]any{}}, "patch is required"},
@@ -394,6 +426,8 @@ var _ = Describe("Argument validation", func() {
 		{"upgrade_run_start rejects an unknown kind", ToolUpgradeRunStart, UpgradeRunStartRequest{Items: []UpgradeRunItemRef{{Kind: "plugin", Name: "x"}}}, "kind must be gallery, library or model"},
 		{"upgrade_run_cancel requires an id", ToolUpgradeRunCancel, map[string]any{"id": ""}, "id is required"},
 		{"upgrade_model requires a name", ToolUpgradeModel, UpgradeModelRequest{Action: "upgrade"}, "name is required"},
+		{"roll_back rejects an unknown action", ToolRollBack, RollBackRequest{Action: "undo", Kind: "backend", Name: "tiny"}, "action must be one of"},
+		{"roll_back rejects an unknown kind", ToolRollBack, RollBackRequest{Action: "roll_back", Kind: "addon", Name: "tiny"}, "kind must be backend or model"},
 		{"upgrade_model rejects an unknown action", ToolUpgradeModel, UpgradeModelRequest{Action: "downgrade", Name: "tiny"}, "action must be one of"},
 		{"upgrade_model takes choices only for an upgrade", ToolUpgradeModel, UpgradeModelRequest{Action: "hold", Name: "tiny", Choices: map[string]string{"k": "mine"}}, "choices apply only to upgrade and config_only"},
 		{"upgrade_model takes a gallery only for adopt", ToolUpgradeModel, UpgradeModelRequest{Action: "upgrade", Name: "tiny", Gallery: "localai"}, "gallery and entry apply only to adopt"},

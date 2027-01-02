@@ -524,9 +524,11 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		// A package from another library or signer must not inherit the
 		// grants without a person looking at it: it is held like an upgrade
 		// that asks for more. Under a lock the existing grants are the only
-		// authority, so a changed library URL or signer counts too.
+		// authority, so a changed library URL or signer counts too. The
+		// address and signer of the official library name the LocalAI release,
+		// so they change with every release and are not another library.
 		if cmd.Approval == nil && (prev.SourceID != r.SourceID || prev.Verification != r.Verification ||
-			(m.grantsLocked.Load() && (prev.SourceURL != r.SourceURL || prev.Signer != r.Signer))) {
+			(m.grantsLocked.Load() && (prev.SourceURL != r.SourceURL || prev.Signer != r.Signer) && !prev.SameOfficialLibrary(r))) {
 			return nil, "", &HostRequirementsRefusal{Summary: s, SourceChanged: true}
 		}
 		// A package of another grant key loses the privileged grants of this
@@ -616,7 +618,9 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 // operation of the package off. There is then no control to confirm, and
 // nobody who could confirm it.
 func (m *Manager) lockedOut(r packages.PackageReceipt) bool {
-	if !m.grantsLocked.Load() {
+	// A theme holds no privileged operation, so a lock of the grants leaves
+	// nothing off: the acknowledgement stays.
+	if !m.grantsLocked.Load() || r.Manifest.IsTheme() {
 		return false
 	}
 	auth := hostops.ForPackage(m.hostAuthority(), r.HostPackage())

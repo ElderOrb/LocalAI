@@ -25,7 +25,12 @@ import (
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/xlog"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
+
+// releaseFileMarker names the file whose creation ends a MOCK_LONG_STREAM.
+var releaseFileMarker = regexp.MustCompile(`MOCK_RELEASE_FILE=(\S+)`)
 
 var (
 	addr = flag.String("addr", "localhost:50051", "the address to connect to")
@@ -165,6 +170,7 @@ func (m *MockBackend) LoadModel(ctx context.Context, in *pb.ModelOptions) (*pb.R
 		"draft_model", in.DraftModel,
 		"mmproj", in.MMProj)
 	recordLoadParams(in)
+	noteS2SOptions(in)
 	// Lets e2e specs build a failover target whose backend cannot load.
 	if strings.HasPrefix(in.Model, "fail-load") {
 		return &pb.Result{Message: "mock: load failure", Success: false}, nil
@@ -178,10 +184,25 @@ func (m *MockBackend) LoadModel(ctx context.Context, in *pb.ModelOptions) (*pb.R
 			return nil, ctx.Err()
 		}
 	}
+	if c := openPromptCache(in); c != nil {
+		if err := c.writeManifest(); err != nil {
+			xlog.Warn("mock prompt cache: cannot write the manifest", "error", err)
+		}
+		loadedPromptCache.Store(c)
+	}
 	return &pb.Result{
 		Message: "Model loaded successfully (mocked)",
 		Success: true,
 	}, nil
+}
+
+// Free keeps the last prompt before the process is stopped, and like llama.cpp
+// leaves the rest to the stop.
+func (m *MockBackend) Free(context.Context, *pb.HealthMessage) (*pb.Result, error) {
+	if c := loadedPromptCache.Load(); c != nil {
+		c.flush()
+	}
+	return nil, status.Error(codes.Unimplemented, "the memory is free when the process stops")
 }
 
 func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.Reply, error) {
@@ -198,6 +219,15 @@ func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.R
 	xlog.Debug("Predict called", "prompt", in.Prompt)
 	if strings.Contains(in.Prompt, "MOCK_ERROR_CONTEXT_OVERFLOW") {
 		return nil, errMockContextOverflow
+	}
+	if wantsAudioOutput(in) {
+		return &pb.Reply{
+			Message:         []byte(mockAudioReplyText),
+			Tokens:          10,
+			PromptTokens:    5,
+			Audio:           mockSpeechPCM(mockAudioReplyMs),
+			AudioSampleRate: mockAudioReplyRate,
+		}, nil
 	}
 	if strings.Contains(in.Prompt, "MOCK_ERROR") {
 		return nil, fmt.Errorf("mock backend predict error: simulated failure")
@@ -376,6 +406,32 @@ func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.R
 	}, nil
 }
 
+// A chat request for speech output reaches the backend with the metadata key
+// output_modalities set to "text,audio". The mock then answers like an
+// any-to-any model: text and raw 16-bit mono PCM in Reply.audio, with the rate
+// in Reply.audio_sample_rate.
+const (
+	mockAudioReplyText = "This is a spoken mock reply."
+	mockAudioReplyRate = 24000
+	mockAudioReplyMs   = 200
+)
+
+func wantsAudioOutput(in *pb.PredictOptions) bool {
+	return in.GetMetadata()["output_modalities"] == "text,audio"
+}
+
+// mockSpeechPCM is ms milliseconds of a 440 Hz tone as 16-bit little-endian
+// mono PCM at mockAudioReplyRate.
+func mockSpeechPCM(ms int) []byte {
+	n := mockAudioReplyRate * ms / 1000
+	out := make([]byte, 2*n)
+	for i := 0; i < n; i++ {
+		v := int16(8000 * math.Sin(2*math.Pi*440*float64(i)/mockAudioReplyRate))
+		binary.LittleEndian.PutUint16(out[2*i:], uint16(v))
+	}
+	return out
+}
+
 // errMockContextOverflow is llama.cpp's error for a prompt that does not fit
 // the slot's context (tools/server/server-context.cpp).
 var errMockContextOverflow = fmt.Errorf("request (9739 tokens) exceeds the available context size (8192 tokens), try increasing it")
@@ -390,6 +446,22 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 	xlog.Debug("PredictStream called", "prompt", in.Prompt)
 	if strings.Contains(in.Prompt, "MOCK_ERROR_CONTEXT_OVERFLOW") {
 		return errMockContextOverflow
+	}
+	if wantsAudioOutput(in) {
+		// Two slices, as llama-cpp-omni streams: text with the audio made
+		// while it was written.
+		for i, word := range strings.SplitAfter(mockAudioReplyText, " ") {
+			if err := stream.Send(&pb.Reply{
+				Message:         []byte(word),
+				Tokens:          int32(i + 1), // #nosec G115 -- a small loop counter
+				PromptTokens:    5,
+				Audio:           mockSpeechPCM(mockAudioReplyMs / 2),
+				AudioSampleRate: mockAudioReplyRate,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	if strings.Contains(in.Prompt, "MOCK_ERROR_IMMEDIATE") {
 		return fmt.Errorf("mock backend stream error: simulated failure")
@@ -415,7 +487,10 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 	// seconds, and the end of the request ends it at once. A prompt that also
 	// holds MOCK_LONG_STREAM_SHORT lasts about 3 seconds, one with
 	// MOCK_LONG_STREAM_MEDIUM about 10: long enough to outlast a page load on
-	// a busy machine, short enough for a spec to wait for its end.
+	// a busy machine, short enough for a spec to wait for its end. A spec that
+	// must see the turn still running however slow the machine is adds
+	// MOCK_RELEASE_FILE=<path>: the turn then ends when that file exists, or
+	// after 2 minutes.
 	if strings.Contains(in.Prompt, "MOCK_LONG_STREAM") {
 		words := 150
 		switch {
@@ -423,6 +498,10 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 			words = 15
 		case strings.Contains(in.Prompt, "MOCK_LONG_STREAM_MEDIUM"):
 			words = 50
+		}
+		release := ""
+		if m := releaseFileMarker.FindStringSubmatch(in.Prompt); m != nil {
+			release, words = m[1], 600
 		}
 		for i := 0; i < words; i++ {
 			select {
@@ -432,6 +511,12 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 			}
 			if err := stream.Send(&pb.Reply{Message: []byte("tick "), Tokens: int32(i + 1)}); err != nil { // #nosec G115 -- a small loop counter
 				return err
+			}
+			// Checked after a word, so a released turn still has an answer.
+			if release != "" {
+				if _, err := os.Stat(release); err == nil { // #nosec G304 G703 -- a test double, the spec names its own file
+					return nil
+				}
 			}
 		}
 		return nil
@@ -565,6 +650,12 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 	default:
 		toStream = "This is a mocked streaming response."
 	}
+	promptTokens, cachedTokens := int32(5), int32(0)
+	if c := loadedPromptCache.Load(); c != nil {
+		if total, cached := c.use(in); total >= c.min {
+			promptTokens, cachedTokens = int32(total), int32(cached) // #nosec G115 -- the words of a test prompt
+		}
+	}
 	if wholeChunk {
 		return stream.Send(&pb.Reply{Message: []byte(toStream), Tokens: int32(len(toStream)), PromptTokens: 5}) // #nosec G115 -- the length of a short fixed string
 	}
@@ -572,7 +663,8 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 		if err := stream.Send(&pb.Reply{
 			Message:      []byte(string(r)),
 			Tokens:       int32(i + 1),
-			PromptTokens: 5,
+			PromptTokens: promptTokens,
+			CachedTokens: cachedTokens,
 		}); err != nil {
 			return err
 		}
@@ -1181,6 +1273,19 @@ func (m *MockBackend) VAD(ctx context.Context, in *pb.VADRequest) (*pb.VADRespon
 	if err := checkModelIdentity(in); err != nil {
 		return nil, err
 	}
+	// A file upload arrives as a path. The mock does not decode it: a non-empty
+	// file is one segment, an empty file is silence. Sample arrays keep the RMS path.
+	if len(in.Audio) == 0 && in.GetDst() != "" {
+		info, err := os.Stat(in.GetDst())
+		if err != nil {
+			return nil, err
+		}
+		if info.Size() == 0 {
+			return &pb.VADResponse{}, nil
+		}
+		return &pb.VADResponse{Segments: []*pb.VADSegment{{Start: 0, End: 1}}}, nil
+	}
+
 	// Compute RMS of the received float32 audio to decide whether speech is present.
 	var sumSq float64
 	for _, s := range in.Audio {
@@ -1410,6 +1515,36 @@ func (m *MockBackend) VoiceVerify(ctx context.Context, in *pb.VoiceVerifyRequest
 	}, nil
 }
 
+// With MOCK_BACKEND_PRINT_REQUESTS the backend prints what it receives, as a
+// backend with a verbose setting does.
+var printRequests = os.Getenv("MOCK_BACKEND_PRINT_REQUESTS") != "" //nolint:forbidigo // a separate process, which gets its settings from the environment
+
+func printRequest(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	if printRequests {
+		fmt.Fprintln(os.Stderr, "request", info.FullMethod, req)
+		fmt.Println("request", info.FullMethod, req)
+	}
+	return handler(ctx, req)
+}
+
+type printingStream struct{ grpc.ServerStream }
+
+func (s printingStream) RecvMsg(m any) error {
+	err := s.ServerStream.RecvMsg(m)
+	if err == nil {
+		fmt.Fprintln(os.Stderr, "stream request", m)
+		fmt.Println("stream request", m)
+	}
+	return err
+}
+
+func printStreamRequests(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	if printRequests {
+		ss = printingStream{ss}
+	}
+	return handler(srv, ss)
+}
+
 func main() {
 	xlog.SetLogger(xlog.NewLogger(xlog.LogLevel(os.Getenv("LOCALAI_LOG_LEVEL")), os.Getenv("LOCALAI_LOG_FORMAT")))
 
@@ -1423,6 +1558,8 @@ func main() {
 	s := grpc.NewServer(
 		grpc.MaxRecvMsgSize(50*1024*1024), // 50MB
 		grpc.MaxSendMsgSize(50*1024*1024), // 50MB
+		grpc.ChainUnaryInterceptor(printRequest),
+		grpc.ChainStreamInterceptor(printStreamRequests),
 	)
 	pb.RegisterBackendServer(s, &MockBackend{})
 

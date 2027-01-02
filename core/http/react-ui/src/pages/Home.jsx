@@ -16,8 +16,11 @@ import BrandName from '../components/BrandName'
 // eslint-disable-next-line no-unused-vars
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
+import { useChatDeleted } from '../hooks/useChatDelete'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { useChatHostCommands } from '../hooks/useChatHostCommands'
 import { errorKey as sandboxProfileErrorKey } from '../utils/chatSandboxProfile'
+import { errorKey as hostCommandsErrorKey } from '../utils/chatHostCommands'
 import { useDraftReach } from '../hooks/useChatReach'
 import { levelOf } from '../utils/chatReach'
 // eslint-disable-next-line no-unused-vars -- used as JSX
@@ -166,6 +169,8 @@ export default function Home() {
   // The sandbox profile and the network of the new chat: picked here, and part
   // of the request that creates it (createChat).
   const sandboxProfile = useChatSandboxProfile(null, 0)
+  const hostCommands = useChatHostCommands(null, 0)
+  const { draftPick: pickedHostCommands } = hostCommands
   const egress = useChatEgress(null, 0, { model: composer.draftModel, agentId: composer.agentId, profilesApply: Boolean(sandboxProfile.applies) })
   const { draftPick: pickedProfile } = sandboxProfile
   const { draftPick: pickedNetwork } = egress
@@ -329,6 +334,7 @@ export default function Home() {
   const [conversations, setConversations] = useState([])
   // How many chats the server listed, undefined until it answered.
   const [chatCount, setChatCount] = useState(undefined)
+  const [chatListRevision, setChatListRevision] = useState(0)
   const textareaRef = useRef(null)
   const composeRef = useRef(null)
   // Send moves the composer into the new chat (useComposerTransition).
@@ -523,10 +529,12 @@ export default function Home() {
     let chat
     try {
       chat = await chatsApi.create(draftModel, undefined, agentId, false, drafted || undefined, incognito ? undefined : (projectId || undefined),
-        { sandboxProfile: pickedProfile(), network: pickedNetwork() })
+        { sandboxProfile: pickedProfile(), network: pickedNetwork(), hostCommands: pickedHostCommands() })
     } catch (e) {
       const key = sandboxProfileErrorKey(e)
-      throw key ? new Error(tc(`sandboxProfile.${key}`)) : e
+      if (key) throw new Error(tc(`sandboxProfile.${key}`))
+      const hostKey = hostCommandsErrorKey(e)
+      throw hostKey ? new Error(tc(`hostCommands.${hostKey}`)) : e
     }
     if (incognito) rememberIncognitoChat(chat.id, chat.incognito || incognito)
     // The shared projects picked in the composer are pulled into the new chat.
@@ -548,7 +556,7 @@ export default function Home() {
       }
     }
     return chat
-  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, pickedProfile, pickedNetwork, incognito])
+  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, pickedProfile, pickedHostCommands, pickedNetwork, incognito])
   const doSubmit = useCallback(async (override) => {
     const own = typeof override !== 'string'
     let text = (own ? message : override).trim()
@@ -703,6 +711,8 @@ export default function Home() {
 
   // ----- Conversations -----------------------------------------------------
 
+  useChatDeleted(() => setChatListRevision(revision => revision + 1))
+
   // The newest chats the server keeps. The widget shows five and the resume
   // list shows eight before "Show more", so ask for enough to fill them; the
   // list is best effort, a server without chats leaves the strip empty.
@@ -710,12 +720,13 @@ export default function Home() {
     let live = true
     chatsApi.list(20, 'chat', 'person').then(r => {
       if (!live) return
-      setConversations(resumeItems(r.conversations))
-      setChatCount(resumeItems(r.conversations).length)
+      const items = resumeItems(r.conversations)
+      setConversations(items)
+      setChatCount(items.length)
       setChatServer({ files: r.files !== false, filesReason: r.files_reason || '', persistent: r.persistent !== false, imageModel: r.image_model || '', incognito: r.incognito || null })
     }).catch(() => { if (live) setConversations([]) })
     return () => { live = false }
-  }, [])
+  }, [chatListRevision])
 
   const resumeConversation = useCallback((conv) => navigate(`/app/chats/${encodeURIComponent(conv.id)}`), [navigate])
   // home.json: its sections and widgets, which the Customise panel changes
@@ -993,6 +1004,7 @@ export default function Home() {
             <ChatComposer
               composer={composer}
               sandboxProfile={sandboxProfile}
+              hostCommands={hostCommands}
               egress={egress}
               filesOn={chatServer.files && incognito !== ZERO_RETENTION}
               loadedIds={loadedIds}
@@ -1136,7 +1148,7 @@ export default function Home() {
               <Callout
                 tone="error" role="alert" testId="home-staging-error" className="home-staging"
                 title={t('notice.stagingFailedTitle', { name: failedOp.name || failedOp.id })}
-                actions={<Button size="sm" onClick={() => navigate('/app/activity')}>{t('notice.openActivity')}</Button>}
+                actions={<Button size="sm" onClick={() => navigate('/app/changes?tab=history')}>{t('notice.openActivity')}</Button>}
               >
                 {failedOp.nodeName ? t('notice.stagingFailedBodyNode', { node: failedOp.nodeName }) : t('notice.stagingFailedBody')}
                 <details className="home-staging__details">

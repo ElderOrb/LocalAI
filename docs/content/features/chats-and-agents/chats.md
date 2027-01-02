@@ -68,6 +68,14 @@ and opens again from any browser.
 - **The sidebar** has **New chat** at the top, which opens Home, and lists your
   most recent chats under **Recent**, with **All chats**. When the sidebar is
   collapsed, the **New chat** and **All chats** icons show.
+  Select the pin icon on a chat row to move it into **Pinned** at the top.
+  Select the icon again to unpin the chat. Pins are saved in this browser
+  for your account and shown while the chat is in the history loaded by
+  **All chats** (up to 200 personal chats).
+  To delete a recent chat and its messages, hover over its row or focus it
+  with the keyboard and select the trash icon. On touch screens the icon is
+  always visible in the drawer. Select **Undo** within six seconds to keep the
+  chat.
   There is no separate Chats entry: Home is where a chat starts.
 - **All chats** (`/app/chats/all`) is your chat history: open it from the
   sidebar or from **All chats** next to **Jump back in** on Home. Press `Ctrl+K`
@@ -113,11 +121,18 @@ The chat page (`/app/chats/<id>`) shows one chat.
 - **Chat settings** (the sliders icon in the header) holds the [settings]({{% relref "/features/chats-and-agents/chats-api#settings-rename-and-model-change" %}}):
   a system prompt, temperature, top P, top K, context size and reasoning
   effort. **Save settings** sends them all; they apply from the next turn.
+  On desktop, a notice appears when focus mode automatically collapses the
+  sidebar. Use its **Chat settings** link to find the focus mode switch, the
+  close icon to dismiss the current notice, or **Don't show again** to hide
+  future notices in this browser.
 - **While the model works** you can keep typing and attach files. A message you
-  send waits over the message box and reaches the model at its next step;
-  edit or cancel it until then. `Esc` or **Stop** ends the turn; waiting
-  messages stay for **Send now**. `Up` in an empty box edits the last waiting
-  message, or puts your last message back in the box.
+  send waits at the end of the chat with a dashed edge, and the edge turns solid
+  when the model takes it at its next step. Edit or remove it until then. While
+  you edit a message, it and the messages after it wait for you. `Esc` or
+  **Stop** ends the turn; waiting messages stay on hold until you press
+  **Send now** or send another message, which takes them with it. `Up` in an
+  empty box edits the last waiting message, or puts your last message back in
+  the box.
 - **Drafts stay with their chat.** What you type or attach in a chat stays
   there when you open another chat, and comes back when you return; a new chat
   starts empty. The browser keeps the text of each draft (not the files)
@@ -207,6 +222,13 @@ The chat page (`/app/chats/<id>`) shows one chat.
   500th are not drawn; download the file for them.
 - **Code blocks** in an answer have **Copy** and **Download**, and a block
   that is a result has **Open preview**.
+- **Math** in an answer is drawn with KaTeX: `$...$` inline and `$$...$$` as
+  a block of its own (for example `$$\begin{pmatrix} a & b \\ c & d \end{pmatrix}$$`).
+  A `$` must touch the formula, and the closing one must be followed by a
+  space, punctuation or the end of the line, so prices such as "$5 and $10"
+  stay text. A formula KaTeX cannot read shows as its source in the error
+  colour. Math inside code stays as written. A formula that is still arriving
+  shows as text until its closing `$` or `$$`.
 - **A trigger the model proposes** shows as a card under its tool line with
   **Create trigger**, **Edit** (name and schedule or folder) and **Dismiss**.
 - **A change of a trigger the model asks for** shows as a card under its tool

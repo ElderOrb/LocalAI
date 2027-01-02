@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -124,6 +125,19 @@ func loopIntField(name string, hi int, sel func(*RuntimeSettings) **int, get fun
 	})
 }
 
+// nonNegativeIntField is an int setting that refuses a value under 0.
+func nonNegativeIntField(name string, sel func(*RuntimeSettings) **int, get func(*ApplicationConfig) int, set func(*ApplicationConfig, int)) fieldSpec {
+	return withApply(field(name, sel, get, set), func(o *ApplicationConfig, s *RuntimeSettings) bool {
+		v := **sel(s)
+		if v < 0 {
+			xlog.Warn("invalid "+name+" in runtime settings", "value", v)
+			return false
+		}
+		set(o, v)
+		return true
+	})
+}
+
 // runtimeSettingsFields is THE per-field description of every runtime
 // setting. ToRuntimeSettings, ApplyRuntimeSettings, and
 // ApplyRuntimeSettingsAtStartup are loops over this table; adding a setting
@@ -199,6 +213,10 @@ var runtimeSettingsFields = []fieldSpec{
 		func(s *RuntimeSettings) **bool { return &s.AutoUpgradeBackends },
 		func(o *ApplicationConfig) bool { return o.AutoUpgradeBackends },
 		func(o *ApplicationConfig, v bool) { o.AutoUpgradeBackends = v }),
+	field("keep_previous_versions",
+		func(s *RuntimeSettings) **bool { return &s.KeepPreviousVersions },
+		func(o *ApplicationConfig) bool { return o.KeepPreviousVersions },
+		func(o *ApplicationConfig, v bool) { o.KeepPreviousVersions = v }),
 	field("auto_upgrade_addons",
 		func(s *RuntimeSettings) **bool { return &s.AutoUpgradeAddons },
 		func(o *ApplicationConfig) bool { return o.AutoUpgradeAddons },
@@ -339,6 +357,36 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig) bool { return o.EnableBackendLogging },
 		func(o *ApplicationConfig, v bool) { o.EnableBackendLogging = v },
 		fromFileAlways()),
+	field("backend_logs_persist",
+		func(s *RuntimeSettings) **bool { return &s.BackendLogsPersist },
+		func(o *ApplicationConfig) bool { return !o.BackendLogs.PersistDisabled },
+		func(o *ApplicationConfig, v bool) { o.BackendLogs.PersistDisabled = !v }),
+	withApply(field("backend_logs_max_size_mb",
+		func(s *RuntimeSettings) **int { return &s.BackendLogsMaxSizeMB },
+		func(o *ApplicationConfig) int { return cmp.Or(o.BackendLogs.MaxSizeMB, model.DefaultLogMaxSizeMB) },
+		func(o *ApplicationConfig, v int) { o.BackendLogs.MaxSizeMB = v }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.BackendLogsMaxSizeMB; v < 1 || v > MaxBackendLogsSizeMB {
+				xlog.Warn("invalid backend_logs_max_size_mb in runtime settings", "value", v)
+				return false
+			}
+			o.BackendLogs.MaxSizeMB = *s.BackendLogsMaxSizeMB
+			return true
+		}),
+	withApply(field("backend_logs_retention_days",
+		func(s *RuntimeSettings) **int { return &s.BackendLogsRetentionDays },
+		func(o *ApplicationConfig) int {
+			return cmp.Or(o.BackendLogs.RetentionDays, model.DefaultLogRetentionDays)
+		},
+		func(o *ApplicationConfig, v int) { o.BackendLogs.RetentionDays = v }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.BackendLogsRetentionDays; v < 1 || v > MaxBackendLogsRetentionDays {
+				xlog.Warn("invalid backend_logs_retention_days in runtime settings", "value", v)
+				return false
+			}
+			o.BackendLogs.RetentionDays = *s.BackendLogsRetentionDays
+			return true
+		}),
 
 	// Security / CORS. The "csrf" wire field carries DisableCSRF (historic
 	// naming kept for API compatibility).
@@ -466,6 +514,22 @@ var runtimeSettingsFields = []fieldSpec{
 		func(s *RuntimeSettings) **bool { return &s.PromptCacheDisk },
 		func(o *ApplicationConfig) bool { return !o.PromptCache.DiskDisabled },
 		func(o *ApplicationConfig, v bool) { o.PromptCache.DiskDisabled = !v }),
+	field("prompt_cache_cluster",
+		func(s *RuntimeSettings) **bool { return &s.PromptCacheCluster },
+		func(o *ApplicationConfig) bool { return o.PromptCache.Cluster },
+		func(o *ApplicationConfig, v bool) { o.PromptCache.Cluster = v }),
+	nonNegativeIntField("prompt_cache_cluster_max_size_mib",
+		func(s *RuntimeSettings) **int { return &s.PromptCacheClusterMaxSizeMiB },
+		func(o *ApplicationConfig) int { return o.PromptCache.ClusterMaxSizeMiB },
+		func(o *ApplicationConfig, v int) { o.PromptCache.ClusterMaxSizeMiB = v }),
+	nonNegativeIntField("prompt_cache_cluster_user_quota_mib",
+		func(s *RuntimeSettings) **int { return &s.PromptCacheClusterUserQuotaMiB },
+		func(o *ApplicationConfig) int { return o.PromptCache.ClusterUserQuotaMiB },
+		func(o *ApplicationConfig, v int) { o.PromptCache.ClusterUserQuotaMiB = v }),
+	nonNegativeIntField("prompt_cache_cluster_upload_mbps",
+		func(s *RuntimeSettings) **int { return &s.PromptCacheClusterUploadMbps },
+		func(o *ApplicationConfig) int { return o.PromptCache.ClusterUploadMbps },
+		func(o *ApplicationConfig, v int) { o.PromptCache.ClusterUploadMbps = v }),
 	field("prompt_cache_disk_reclaim",
 		func(s *RuntimeSettings) **bool { return &s.PromptCacheDiskReclaim },
 		func(o *ApplicationConfig) bool { return !o.PromptCache.ReclaimDisabled },
@@ -1292,6 +1356,10 @@ var runtimeSettingsFields = []fieldSpec{
 		func(s *RuntimeSettings) **string { return &s.ChatsHostExec },
 		func(o *ApplicationConfig) string { return o.ChatSelectionSnapshot().HostExec },
 		func(o *ApplicationConfig, v string) { o.SetChatsHostExec(v) }),
+	field("mcp_stdio",
+		func(s *RuntimeSettings) **string { return &s.MCPStdio },
+		func(o *ApplicationConfig) string { return o.ChatSelectionSnapshot().MCPStdio },
+		func(o *ApplicationConfig, v string) { o.SetMCPStdio(v) }),
 	fieldEq("chats_tool_providers",
 		func(s *RuntimeSettings) **map[string]string { return &s.ChatsToolProviders },
 		func(o *ApplicationConfig) map[string]string { return o.ChatSelectionSnapshot().ToolProviders },

@@ -365,7 +365,7 @@ Each entry of `addons-installed` has `id`, `title`, `description`, `icon`, `vers
 `digest`, `platform` (`os`, `arch`), `compatibility` (the `host`, `api`, `protocol` and
 `dataFormat` ranges of the manifest), `tools`, `toolCount`, `hasUI`, `mainPage`,
 `launchMode`, `generations` (retained installed generations), `restarts` (supervisor restart
-attempts), `storage` (`bytes` and `truncated` for the retained data) and `update`.
+attempts since the add-on last ran stably), `storage` (`bytes` and `truncated` for the retained data) and `update`.
 
 The size of the retained data is read in small batches, never follows symbolic links, and
 stops after 20000 entries or about 0.75 seconds, whichever comes first; `truncated` is then
@@ -615,11 +615,25 @@ Purging the data clears `needs-recovery`. A purge of a
 `required_by_deployment`, except a purge of its data only while it needs recovery. The
 add-on does not have to be off for that purge.
 
+`GET /api/addons/recovery/retained` lists the add-ons that are not installed and still
+have data, backups or data copies on the server, with their size. While `hasData` is
+true, only a package from the same library, channel and signer can be installed. The
+scope `data` alone removes that limit: backups and data copies do not hold an install
+back, and they stay until their own scope is purged. An installed add-on is never in the
+list.
+
+To purge the data of an uninstalled add-on in the web UI:
+
+1. Open **Add-ons** as an administrator and go to **Installed**.
+2. Under **Uninstalled add-ons with data**, select **Delete data…** on the add-on.
+3. Choose the scope, type the add-on ID and select **Purge…**. This cannot be undone.
+
 ### Routes and rules
 
 | Route | What it does |
 |---|---|
 | `GET /api/addons/{id}/recovery` | state, backups with their verification state, retention |
+| `GET /api/addons/recovery/retained` | uninstalled add-ons that still have data, backups or data copies |
 | `POST /api/addons/{id}/recovery/backup` | make a backup |
 | `POST /api/addons/{id}/recovery/verify` | read a backup completely and record the result |
 | `POST /api/addons/{id}/recovery/restore` | restore a backup |
@@ -642,7 +656,7 @@ the manifest of an add-on cannot declare them.
 The Add-ons page shows the recovery state of an installed add-on: the backups with
 their size and verification state, a banner for `needs-recovery` with the actions
 restore and purge, the phase of an upgrade in progress and the warnings of the last
-restore.
+restore. The data of uninstalled add-ons is in a list below the installed ones.
 
 ## Update detection and upgrade
 
@@ -677,7 +691,7 @@ The status also carries `installedVersion`, `installedDigest`, `candidateVersion
 - A development build installed from a mutable entry (a moving tag such as
   `0.0.0-development`, with no digest in the library) is compared by the digest that its tag
   names. Its label is not compared as a version. An explicit check (**Check now** on the
-  Updates page, **Check again** or the automatic update) resolves the tag in the registry and keeps the
+  Changes page, **Check again** or the automatic update) resolves the tag in the registry and keeps the
   digest, so a later status read compares against it and does not use the network. Before
   the first explicit check the state is `unknown`. When the tag names another build, the
   state is `update-available` with that digest as `candidateDigest` and the label with the
@@ -794,13 +808,14 @@ On a server that keeps upgrade runs, the pass starts one run with the source `au
 
 At the end of a pass the owner writes one item to the inbox of the administrators when it did something: "Add-ons: 1 updated automatically, 1 waiting for approval". It names the add-ons that were upgraded, the ones that failed, and the ones that wait for an administrator because the new version needs host access that nobody approved (an automatic upgrade never approves). A failure or a wait links to the updates that need you. A pass that did nothing writes nothing, and the same add-on failing or waiting for the same candidate again is not written again, also after a restart. The owner is the only writer, so the item exists once in a cluster. With the setting off nothing is written, and add-on updates are not in the backend digest of the inbox; see [Updates in the inbox]({{% relref "/models/backends#updates-in-the-inbox" %}}).
 
-### On the Updates page
+### On the Changes page
 
-**Admin → Updates** lists the add-ons that have an update, next to the backends, with
-the same states: ready, updating, failed, held for approval, and cannot update. It shows
+**Admin → Changes** lists the add-ons that have an update, next to the backends, with
+the same states: ready, failed, held for approval, and cannot update. The switch
+for automatic add-on updates is on the heading of the add-ons. The page shows
 the time of the last add-on check and **Check now** reads the library of every installed
 add-on again. A held upgrade opens the same approval dialog as in Apps. An upgrade or a
-check needs the administrator's own browser session, as everywhere else. See [Backends]({{% relref "/models/backends#the-updates-page" %}}).
+check needs the administrator's own browser session, as everywhere else. See [Backends]({{% relref "/models/backends#the-changes-page" %}}).
 
 ### In the page
 
@@ -835,8 +850,8 @@ time of the check) and what the check found, for example that the add-on is up t
 the check found an update with a digest, **Update** replaces the reason. A check that fails
 shows why, and you can run it again.
 
-The Apps page has no bulk update and no check of all add-ons. **Open Updates** in its
-bar goes to the Updates page, where **Update N ready** opens a review and then starts an
+The Apps page has no bulk update and no check of all add-ons. **Open Changes** in its
+bar goes to the Changes page, where **Update N ready** opens a review and then starts an
 update run on the server. The run updates the add-ons one at a time, after the
 backends; a failure does not stop the others, and a held one waits for approval. And
 **Check now** reads the library of every installed add-on again. A check applies
@@ -845,9 +860,9 @@ share a library are all checked, whether they are turned on or off, and every on
 newer build is listed together. An installed version that this server can no longer run
 cannot be turned on: the server says so and you update it first.
 
-An update started from the list, the details, **Find add-ons** or the Updates page keeps
-running when you leave the page. It appears in the Activity page under the **Add-ons**
-filter, with progress, **Cancel** and **Retry**. Cancel stops the request, and the page then
+An update started from the list, the details, **Find add-ons** or the Changes page keeps
+running when you leave the page. It appears in the **Running** tab of the Changes page,
+with progress and **Cancel**, and in **History** when it ends. Cancel stops the request, and the page then
 reads the operation to report what the owner did. The list of updates is kept by the
 browser that started them, so it is lost on a page reload. Background tracking continues
 across navigation only within the same authentication session. An authentication

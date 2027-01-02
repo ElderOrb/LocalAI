@@ -13,6 +13,7 @@ const (
 	ToolInspectRemoteModel        = "inspect_remote_model"
 	ToolListInstalledModels       = "list_installed_models"
 	ToolListGalleries             = "list_galleries"
+	ToolListModelFiles            = "list_model_files"
 	ToolGetJobStatus              = "get_job_status"
 	ToolGetModelConfig            = "get_model_config"
 	ToolListBackends              = "list_backends"
@@ -20,6 +21,7 @@ const (
 	ToolListBackendLibraryUpdates = "list_backend_library_updates"
 	ToolBackendUpdates            = "backend_updates"
 	ToolModelUpdates              = "model_updates"
+	ToolListPreviousVersions      = "list_previous_versions"
 	ToolUpgradeRunStatus          = "upgrade_run_status"
 	ToolSystemInfo                = "system_info"
 	ToolListNodes                 = "list_nodes"
@@ -53,6 +55,7 @@ const (
 	ToolSetNodeStorageLimits     = "set_node_storage_limits"
 	ToolReclaimNodeStorage       = "reclaim_node_storage"
 	ToolImportModelURI           = "import_model_uri"
+	ToolInstallModelFile         = "install_model_file"
 	ToolDeleteModel              = "delete_model"
 	ToolEditModelConfig          = "edit_model_config"
 	ToolReloadModels             = "reload_models"
@@ -61,6 +64,7 @@ const (
 	ToolInstallBackend           = "install_backend"
 	ToolUpgradeBackend           = "upgrade_backend"
 	ToolUpgradeModel             = "upgrade_model"
+	ToolRollBack                 = "roll_back"
 	ToolUpgradeRunStart          = "upgrade_run_start"
 	ToolUpgradeRunCancel         = "upgrade_run_cancel"
 	ToolInstallLibraryBackend    = "install_library_backend"
@@ -158,6 +162,7 @@ const DefaultServerName = "localai-admin"
 var mutatingToolNames = []string{
 	ToolInstallModel,
 	ToolImportModelURI,
+	ToolInstallModelFile,
 	ToolDeleteModel,
 	ToolEditModelConfig,
 	ToolReloadModels,
@@ -166,6 +171,7 @@ var mutatingToolNames = []string{
 	ToolInstallBackend,
 	ToolUpgradeBackend,
 	ToolUpgradeModel,
+	ToolRollBack,
 	ToolUpgradeRunStart,
 	ToolUpgradeRunCancel,
 	ToolInstallLibraryBackend,

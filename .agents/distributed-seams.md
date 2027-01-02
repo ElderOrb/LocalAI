@@ -464,6 +464,13 @@ without counting a failed attempt. There is no fallback to a forced install; an
 old worker must be upgraded with the frontend. A 404 is a plain error for every
 other verb.
 
+`backend.previous` (roll back, forget or release the previous build a worker
+keeps) is sent only to a worker whose `backend.list` answers
+`keeps_previous: true`. An older worker has no route for it, which would read as
+a node that went away, so the frontend names that node as `older_worker` and does
+not ask it. `backend.upgrade` carries `keep_previous`; a worker keeps a build only
+when the frontend asks.
+
 ## Agent RPC
 
 `AgentControl` carries MCP tool and discovery requests to one agent worker. A
@@ -524,6 +531,9 @@ it before it acts: the probe of the reconciler (`ProbeUnknown`), the per-model
 check of the health monitor, the warm path of the router (`probeUnknown`), the
 eviction of a remote model and the check of a cached remote model. None of them
 may reap a row, count a miss or shut a model down on a transport failure.
+An inference call that finds no connection only drops the cached probe of its
+replica (`InFlightTrackingClient.OnUnreachable`), so that the next request
+probes it again.
 
 ## The peer link and the relay
 
@@ -736,6 +746,9 @@ See `core/services/nodes/approval.go`.
   proved to be the node (own credential, or the pinned P2P peer). Every other
   registration under an existing name is `RegisterNewHolder`, which does not
   keep the approval. A change of the node type does not keep it either.
+- A new holder gets the id of the node. State outside the registry that gives
+  rights to a node id must end them in `NodeRegistry.SetNewHolderHook`, as the
+  routes and grants of the prompt cache do.
 - `backfillNodeApprovals` writes the record for rows of an earlier version. Do
   not add a status to the ones it trusts without a reason that holds for a
   node that was never approved.
@@ -766,7 +779,9 @@ same rows. The node list (`GET /api/nodes`, `GET /api/nodes/:id`, option
 `cluster.DefaultReconnectGrace`) acts on that answer at each tick:
 
 - A route that carries work (`nats` or `tunnel`) is live: the node is healthy,
-  and is promoted if it was not. A lost route next to a live one, or a lost
+  and is promoted if it was not. A route that is only `reconnecting` keeps a
+  healthy node healthy and does not promote another one: a worker that was
+  killed looks the same for the length of the grace. A lost route next to a live one, or a lost
   heartbeat next to a held tunnel, is logged once and shown in `route_state`;
   the status does not change.
 - No such route is live and the heartbeat is stale: the stale rules apply as
@@ -823,9 +838,33 @@ Rules:
 - The loader gets the same fused router as a distributed frontend
   (`nodes.NewFusedRouter`), with `local_inference` reporting `auto` unless the
   operator chose otherwise, so a pool with no worker loads on this machine.
+- `--accept-workers` is `auto` (the default), `true` or `false`. With `auto`
+  nothing is built at start (unless `workers.db` already exists), and
+  `Application.EnsureWorkers()` builds the pool at the first call that needs it,
+  under a mutex, without caching a failure. `Application.Workers()` and
+  `WorkerRegistry()` never build it. The routes are mounted by
+  `registerLazyWorkerRoutes` (`core/http/worker_routes.go`): a gate builds the
+  pool, then serves the request with the routes that `registerNodeRoutes`
+  mounted on a second router, so a route of the pool has one definition. A new
+  route of the node API, the join tokens or the tunnel needs no change there,
+  but a new path prefix does: add it to the gate. A read of the node API with no
+  pool is served from an empty in-memory registry and builds nothing.
+- An instance can join another one as a worker with a share link
+  (`core/services/instancejoin`). The joining instance runs the worker of
+  `local-ai worker` in its own process with `worker.Serve`, which leaves alone
+  what the process owns: no signal handler, no `os.Setenv` (the data plane
+  token goes through `ModelLoader.SetBackendEnv`, and there is no model split,
+  which writes the environment), no process-wide GPU budget, no sweep of the
+  backends directory, and no delete, upgrade or roll back of a backend, because
+  the directory is the server's. Keep it so: a new step of `worker.run` that
+  touches process state must be skipped when `opts.embedded` is set. The join
+  is per instance (state in `<data path>/joined`), not shared, and a
+  distributed instance cannot join. The loop checks use the instance ID in
+  `<data path>/instance-id.txt` and the `node.instance` label
+  (`WithLoopGuard` on the registration).
 - The node registry specs run on SQLite with `make test-registry-sqlite`; the
   pool with real processes runs with `make test-e2e-worker-pool` (no
-  container).
+  container), and so does the join of an instance (label `InstanceJoin`).
 
 ## Open items
 

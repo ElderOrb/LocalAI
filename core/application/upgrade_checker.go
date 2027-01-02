@@ -99,6 +99,9 @@ type UpgradeChecker struct {
 	// loadedModelsFn lists the models loaded on the nodes, to name the models
 	// an update would stop. nil in standalone mode.
 	loadedModelsFn func(ctx context.Context) ([]backendupdates.LoadedModel, error)
+	// autoLockedFn tells whether the deployment decides the automatic update
+	// switch. Nil means it does not.
+	autoLockedFn func() bool
 
 	// flight coalesces concurrent CheckNow calls into one check.
 	flight singleflight.Group
@@ -289,6 +292,8 @@ func (uc *UpgradeChecker) upgradeLibraryBackends(ctx context.Context, pass *upgr
 		xlog.Debug("Library backend upgrade check failed", "error", err)
 		return
 	}
+	// A backend that was rolled back waits for a person.
+	updates = slices.DeleteFunc(slices.Clone(updates), func(u backendlib.Update) bool { return u.Held })
 	if uc.autoRuns.available() {
 		// The run installs them; this pass only lists them.
 		for _, u := range updates {
@@ -389,6 +394,10 @@ func (uc *UpgradeChecker) SetLibraryRefresh(fn func(ctx context.Context) error) 
 	uc.libraryRefreshFn = fn
 }
 
+// SetAutoLocked sets the call that tells whether the deployment decides the
+// automatic update switch.
+func (uc *UpgradeChecker) SetAutoLocked(fn func() bool) { uc.autoLockedFn = fn }
+
 // SetLoadedModels sets the call that lists the models loaded on the nodes.
 func (uc *UpgradeChecker) SetLoadedModels(fn func(ctx context.Context) ([]backendupdates.LoadedModel, error)) {
 	uc.loadedModelsFn = fn
@@ -429,6 +438,7 @@ func (uc *UpgradeChecker) snapshotWith(ctx context.Context, throttled, withModel
 			CheckedAt: uc.libCheckedAt, LastSuccess: uc.libLastSuccess, Err: uc.libErr,
 		},
 		AutoBackends:     uc.appConfig != nil && uc.appConfig.AutoUpgradeBackends,
+		AutoLocked:       uc.autoLockedFn != nil && uc.autoLockedFn(),
 		InstallsDisabled: uc.appConfig != nil && uc.appConfig.DisableBackendInstall,
 		Throttled:        throttled,
 	}
@@ -455,7 +465,7 @@ func (uc *UpgradeChecker) snapshotWith(ctx context.Context, throttled, withModel
 	}
 	snap := backendupdates.Build(in)
 	// The automatic update leaves out a release that did not start before;
-	// the Updates page says so on its row.
+	// the Changes page says so on its row.
 	if in.AutoBackends && len(snap.Items) > 0 {
 		upgraderun.MarkHeldBack(&snap, uc.autoRuns.heldBack(ctx))
 	}
@@ -606,6 +616,11 @@ func (uc *UpgradeChecker) runCheck(ctx context.Context, autoUpgrade bool) *upgra
 		}
 	}
 
+	// A backend that was rolled back waits for a person: the check lists its
+	// update, and nothing installs it.
+	upgrades = maps.Clone(upgrades)
+	maps.DeleteFunc(upgrades, func(_ string, info gallery.UpgradeInfo) bool { return info.Held })
+
 	// Auto-upgrade if enabled. Route through the active BackendManager so
 	// distributed-mode upgrades fan out to workers via NATS — calling
 	// gallery.UpgradeBackend directly would look up the backend on the
@@ -636,9 +651,12 @@ func (uc *UpgradeChecker) runCheck(ctx context.Context, autoUpgrade bool) *upgra
 					Upgrade:            true,
 				}, nil)
 			} else {
+				opts := []gallery.UpgradeOption{gallery.WithSkipIfBackendBusy()}
+				if uc.appConfig.KeepPreviousVersions {
+					opts = append(opts, gallery.WithKeepReplaced(""))
+				}
 				err = gallery.UpgradeBackend(ctx, uc.systemState, uc.modelLoader,
-					uc.galleries, name, nil, uc.appConfig.RequireBackendIntegrity,
-					gallery.WithSkipIfBackendBusy())
+					uc.galleries, name, nil, uc.appConfig.RequireBackendIntegrity, opts...)
 			}
 			if errors.Is(err, gallery.ErrBackendOperationInProgress) {
 				xlog.Debug("Skipping auto-upgrade because backend is already being upgraded",

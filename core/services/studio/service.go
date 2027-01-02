@@ -215,10 +215,16 @@ type Deps struct {
 	// PageConsents keeps the consents of the viewers of shared pages. Nil: an
 	// in-memory store, for a single process and tests.
 	PageConsents pages.ConsentStore
+	// PageGrants keeps the author grants that the owners of pages published.
+	// Nil: an in-memory store, for a single process and tests.
+	PageGrants pages.GrantStore
 	// PageErrors keeps the runtime errors of the pages, which the UI records
 	// and the page_errors tool reads. Nil: an in-memory store, for a single
 	// process and tests.
 	PageErrors pages.ErrorStore
+	// PageUsage keeps the daily token budgets of the author-mode calls of
+	// pages. Nil: an in-memory store, for a single process and tests.
+	PageUsage pages.UsageStore
 	// SharedFolderAudit keeps the audit of the shared folders. Nil: an
 	// in-memory audit, for a single process and tests.
 	SharedFolderAudit sharedfolders.AuditStore
@@ -407,6 +413,9 @@ type CreateInput struct {
 	// turn builds its tools with them. Empty leaves what a new chat has.
 	SandboxProfile string
 	Network        egress.Preset
+	// HostCommands runs the chat's commands on this machine instead of in the
+	// add-on that isolates them (see SetHostCommands), with the same checks.
+	HostCommands bool
 }
 
 // Switches are the lists of a chat's switches: the add-ons, MCP servers and
@@ -501,6 +510,9 @@ type Service struct {
 	addonViews addonRunViews
 	// incognito holds the incognito chats and their privacy levels.
 	incognito *store.Incognito
+	// uiLang is the language of the web UI of each chat and account, for the
+	// add-on tool calls of a run that has no request (see addonlanguage.go).
+	uiLang uiLanguages
 	// traces holds one lock per chat for the writes of its trace. Per instance
 	// by design: one process runs a chat's turn and so sends its reports, and
 	// the store itself refuses a report of a removed turn.
@@ -573,6 +585,7 @@ type Service struct {
 	capGate    CapabilityGate // set once by SetCapabilityGate; nil denies
 	ctxfiles   *contextfiles.Loader
 	memory     MemoryProvider // the notes of the chats; see memory.go
+	pageRuns   pageRuns       // the runs of the page chats; see pageai.go
 	// slotWirings is what each provider slot brings to providerslots.go.
 	slotWirings map[string]slotWiring
 	// providerHealth is the circuit breaker of the providers and
@@ -613,6 +626,8 @@ type Service struct {
 	addonRunsState addonRuns
 
 	shared *sharedfolders.Service // the folders an administrator shares
+	// pageGrants publishes the author grants of pages (see pages.Grants).
+	pageGrants *pages.Grants
 
 	egressAuditStore audit.Store // see egress.go
 	egressChats      egressChats // see egresscheck.go
@@ -703,6 +718,12 @@ func New(d Deps) (*Service, error) {
 		// that is taken back drops the consents in the same store.
 		d.PageConsents, _ = pages.NewJSONConsents("")
 	}
+	if d.PageGrants == nil {
+		d.PageGrants, _ = pages.NewJSONGrants("")
+	}
+	if d.PageUsage == nil {
+		d.PageUsage = pages.NewMemoryUsage()
+	}
 	log := d.Logger
 	if log == nil {
 		log = slog.Default()
@@ -773,6 +794,7 @@ func New(d Deps) (*Service, error) {
 	if err := s.registerGiveResult(); err != nil {
 		return nil, err
 	}
+	s.pageGrants = pages.NewGrants(pages.New(d.Files, pages.WithUserShares(s.UserPageSharesOn)), d.PageGrants)
 	changes, err := newChanges(s)
 	if err != nil {
 		return nil, err
@@ -1224,6 +1246,15 @@ func (s *Service) CreateAs(ctx context.Context, user string, in CreateInput, ori
 		}
 		rec.Egress.Profile = in.SandboxProfile
 	}
+	if in.HostCommands {
+		if origin.Kind != "" {
+			return session.ChatRecord{}, ErrHostCommandsChat
+		}
+		if err := s.checkHostCommandsOn(ctx, rec.Principal); err != nil {
+			return session.ChatRecord{}, err
+		}
+		rec.Egress.HostCommands = true
+	}
 	if privacy.FromContext(ctx).Incognito() && (origin.Kind != "" || rec.ProjectID != "") {
 		// An incognito chat is a person's, and lives outside the projects:
 		// a project lists its chats and reads its notes into them.
@@ -1336,6 +1367,10 @@ func (s *Service) ExtractLimits() files.ExtractLimits {
 	return s.d.ExtractLimits()
 }
 
+// PageGrants returns the author grants of pages: the one place that publishes
+// and revokes them, shared by the page endpoints and the page_grant change.
+func (s *Service) PageGrants() *pages.Grants { return s.pageGrants }
+
 // PageConsents returns the store of the consents to shared pages, or nil.
 func (s *Service) PageConsents() pages.ConsentStore { return s.d.PageConsents }
 
@@ -1386,41 +1421,45 @@ func (s *Service) Pending(ctx context.Context, user, conv string) ([]store.Pendi
 
 // EditPending changes a waiting message. A message that was typed at the web
 // UI is no longer so: see EditTypedPending. The message of a sender is refused.
-func (s *Service) EditPending(ctx context.Context, user, conv, id, text string) error {
-	return s.editPending(ctx, user, conv, id, text, false)
+// hold names the hold of the editor (see HoldPending), which the change ends;
+// it is empty for a caller that took none.
+func (s *Service) EditPending(ctx context.Context, user, conv, id, text, hold string) error {
+	return s.editPending(ctx, user, conv, id, text, hold, false)
 }
 
 // EditTypedPending is EditPending for a change that the owner typed at the web
 // UI: a message that was typed stays so.
-func (s *Service) EditTypedPending(ctx context.Context, user, conv, id, text string) error {
-	return s.editPending(ctx, user, conv, id, text, true)
+func (s *Service) EditTypedPending(ctx context.Context, user, conv, id, text, hold string) error {
+	return s.editPending(ctx, user, conv, id, text, hold, true)
 }
 
-func (s *Service) editPending(ctx context.Context, user, conv, id, text string, typed bool) error {
+func (s *Service) editPending(ctx context.Context, user, conv, id, text, hold string, typed bool) error {
 	p := principal(user)
-	// The person edits the words; the files of the message stay with it.
-	waiting, err := s.d.Store.Pending(ctx, p, conv)
+	w, err := s.changeablePending(ctx, p, conv, id, typed)
 	if err != nil {
 		return err
 	}
-	for _, w := range waiting {
-		if w.ID == id {
-			// The words run with the sender's rights, which whoever calls the
-			// API need not have.
-			if w.Sender != nil && !typed {
-				return fmt.Errorf("%w: only the web page can change the message of a sender", session.ErrInvalid)
-			}
-			_, note, atts := session.SplitMessage(w.Text)
-			text = session.ComposeMessage(text, note, atts)
-			break
-		}
+	// The person edits the words; the files of the message stay with it.
+	_, note, atts := session.SplitMessage(w.Text)
+	text = session.ComposeMessage(text, note, atts)
+	if err := s.d.Store.EditPending(ctx, p, conv, id, text, typed, hold); err != nil {
+		return err
 	}
-	return s.d.Store.EditPending(ctx, p, conv, id, text, typed)
+	s.pendingChanged(p, conv)
+	s.holdEnded(ctx, p, conv)
+	return nil
 }
 
-// CancelPending removes a waiting message.
+// CancelPending removes a waiting message, also one that is being edited: what
+// was sent after it no longer waits for that edit.
 func (s *Service) CancelPending(ctx context.Context, user, conv, id string) error {
-	return s.d.Store.CancelPending(ctx, principal(user), conv, id)
+	p := principal(user)
+	if err := s.d.Store.CancelPending(ctx, p, conv, id); err != nil {
+		return err
+	}
+	s.pendingChanged(p, conv)
+	s.holdEnded(ctx, p, conv)
+	return nil
 }
 
 // Events subscribes to the live events of a conversation. Call cancel when done.
@@ -1547,10 +1586,23 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 	if _, err := s.getChatEffective(ctx, p, conv); err != nil {
 		return SendResult{}, err
 	}
+	s.noteUILanguage(ctx, p, conv)
 	unlock := s.lock(key(p, conv))
 	defer unlock()
+	// A message held for an edit keeps its place: this one waits behind it, and
+	// the end of the edit starts the turn.
+	behind, err := s.behindHold(ctx, p, conv)
+	if err != nil {
+		return SendResult{}, err
+	}
 	runID := newID()
-	switch err := s.claimTurn(ctx, p, conv, runID); {
+	claim := func() error {
+		if behind {
+			return store.ErrTurnRunning
+		}
+		return s.claimTurn(ctx, p, conv, runID)
+	}
+	switch err := claim(); {
 	case err == nil:
 		s.nameAfter(ctx, p, conv, msg.Text)
 		if err := s.startClaimed(ctx, p, conv, runID, msg); err != nil {
@@ -1631,7 +1683,7 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 		// The turn may have ended on another frontend between the claim and the
 		// queue. Nothing would start for this message then, so look again; the
 		// claim decides who starts it.
-		if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && !info.Running && (info.Last.Finished() || lined) {
+		if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && !info.Running && (info.Last.Finished() || lined || behind) {
 			started, err := s.startFromPending(ctx, p, conv)
 			if err != nil {
 				s.log.Warn("studio: could not start a turn for a message that arrived late", "chat", conv, "error", err)
@@ -1781,19 +1833,24 @@ func (s *Service) nameAfter(ctx context.Context, p, conv, text string) {
 }
 
 // SendNow starts a turn from the waiting messages. It is what the user chooses
-// after a Stop or a failure; nothing else starts them then.
-func (s *Service) SendNow(ctx context.Context, user, conv string) error {
+// after a Stop or a failure; nothing else starts them then. held says that the
+// oldest is being edited: the messages go when that edit ends.
+func (s *Service) SendNow(ctx context.Context, user, conv string) (held bool, err error) {
 	p := principal(user)
 	if _, err := s.getChatEffective(ctx, p, conv); err != nil {
-		return err
+		return false, err
 	}
 	if err := s.refusePausedChat(ctx, p, conv); err != nil {
-		return err
+		return false, err
 	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()
-	_, err := s.startFromPending(ctx, p, conv)
-	return err
+	started, err := s.startFromPending(ctx, p, conv)
+	if err != nil || started {
+		return false, err
+	}
+	waiting, err := s.d.Store.Pending(ctx, p, conv)
+	return len(waiting) > 0 && waiting[0].Held, err
 }
 
 // Stop ends the running turn. Waiting messages stay. The turn may run on another
@@ -1844,6 +1901,9 @@ func (s *Service) stopTurn(ctx context.Context, user, conv string) error {
 	// Stop pauses the chat's goal, also between two of its turns: nothing
 	// goes on by itself after a Stop.
 	s.pauseGoal(ctx, p, conv, session.GoalPausedByUser)
+	if err := s.d.Store.ForgetStart(ctx, p, conv); err != nil {
+		s.log.Warn("studio: a turn that an edit kept back may still start after a stop", "chat", conv, "error", err)
+	}
 	if !local {
 		s.bus.Control(k, ControlMsg{Stop: true})
 		return nil
@@ -1891,8 +1951,16 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	// A claim that finds nothing to run gives the chat back as it was: a
 	// paused turn must still read as paused.
 	last := store.TurnDone
-	if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && info.Last != "" {
+	info, terr := s.d.Store.Turn(ctx, p, conv)
+	if terr == nil && info.Last != "" {
 		last = info.Last
+	}
+	if terr == nil && info.Running {
+		return false, false, nil // it takes them at its next request
+	}
+	if held, herr := s.heldBack(ctx, p, conv); herr != nil || held {
+		// Before the claim: a chat in the line of its agent keeps its place.
+		return false, false, herr
 	}
 	if last == store.TurnInterrupted {
 		// The chat waits for its resume. A claim that is only given back would
@@ -2078,10 +2146,10 @@ func (s *Service) heartbeat(ctx context.Context, p, conv, runID string) {
 }
 
 // ReapStale ends the turns that have not beaten for olderThan and tells the
-// watchers of each. A frontend that died leaves such turns behind. In a cluster
-// one frontend runs this on a timer; a standalone process runs it once at
-// startup with a zero duration, because every claim then belongs to a process
-// that no longer exists.
+// watchers of each. A frontend that died leaves such turns behind. A server with
+// a database runs this on a timer, and in a cluster only one frontend does. The
+// database may be shared with another live process, so a claim is dead only
+// after its heartbeats stop. The JSON store ends its claims when it loads.
 func (s *Service) ReapStale(ctx context.Context, olderThan time.Duration) (int, error) {
 	reaped, err := s.d.Store.ReapTurns(ctx, olderThan)
 	for _, r := range reaped {
@@ -2226,9 +2294,6 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	}
 	delete(s.runs, k)
 	s.mu.Unlock()
-	if r.end != nil {
-		r.end()
-	}
 	// Another frontend may run the next turn, so nothing of this chat is kept in
 	// memory past its turn, and is saved before the claim is given up: the next turn here loads the record again.
 	if err := chat.Close(); err != nil {
@@ -2256,6 +2321,11 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 		status = store.TurnPaused
 	}
 	err := s.releaseTurn(ctx, p, conv, r.id, status)
+	// Only now: end releases the admission of a shared agent, and a revocation
+	// that waits for it must find the turn recorded as over.
+	if r.end != nil {
+		r.end()
+	}
 	if err != nil {
 		s.log.Warn("studio: could not release the turn", "chat", conv, "error", err)
 		// The turn is over all the same, and a parent may wait for it. If the

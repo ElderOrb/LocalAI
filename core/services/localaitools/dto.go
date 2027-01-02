@@ -309,6 +309,11 @@ type ModelMemoryPolicy struct {
 	MemoryReclaimerEnabled    *bool    `json:"memory_reclaimer_enabled,omitempty" jsonschema:"Unload idle models when memory use passes memory_reclaimer_threshold."`
 	MemoryReclaimerThreshold  *float64 `json:"memory_reclaimer_threshold,omitempty" jsonschema:"Memory use from 0 to 1, e.g. 0.9."`
 	VRAMBudget                *string  `json:"vram_budget,omitempty" jsonschema:"GPU memory budget, e.g. 80% or 12GB (on each worker node in distributed mode); empty string removes it."`
+
+	PromptCacheCluster             *bool `json:"prompt_cache_cluster,omitempty" jsonschema:"Distributed mode: copy disk prompt cache entries to a central store so another node can restore them. Entries hold prompts in clear."`
+	PromptCacheClusterMaxSizeMiB   *int  `json:"prompt_cache_cluster_max_size_mib,omitempty" jsonschema:"Cap of that store; 0 is automatic."`
+	PromptCacheClusterUserQuotaMiB *int  `json:"prompt_cache_cluster_user_quota_mib,omitempty" jsonschema:"Most one user may keep in it; 0 is no quota."`
+	PromptCacheClusterUploadMbps   *int  `json:"prompt_cache_cluster_upload_mbps,omitempty" jsonschema:"Upload limit of one node; 0 is no limit."`
 }
 
 // ModelSchedulingConfig is the MCP wire shape for one per-model distributed
@@ -378,6 +383,49 @@ type ImportModelURIResponse struct {
 	Modality            string   `json:"modality,omitempty"`
 	BackendCandidates   []string `json:"backend_candidates,omitempty"`
 	Hint                string   `json:"hint,omitempty"`
+}
+
+// InstallModelFileRequest is the input for install_model_file.
+type InstallModelFileRequest struct {
+	URI       string `json:"uri"                 jsonschema:"https URL of the file. A Hugging Face resolve URL works, for example https://huggingface.co/owner/repo/resolve/main/lora.safetensors."`
+	Path      string `json:"path"                jsonschema:"Target path relative to the models directory, for example loras/style.safetensors. Never absolute, never with ... Must end in .safetensors, .gguf, .bin, .pt, .pth, .ckpt or .onnx."`
+	SHA256    string `json:"sha256,omitempty"    jsonschema:"Optional expected SHA-256 of the file, 64 hex characters."`
+	MaxBytes  int64  `json:"max_bytes,omitempty" jsonschema:"Optional size cap in bytes. Default 2 GiB, at most 8 GiB."`
+	Overwrite bool   `json:"overwrite,omitempty" jsonschema:"Set true to replace an existing file. Default false: an existing file is an error."`
+}
+
+// InstallModelFileResponse is what install_model_file returns.
+type InstallModelFileResponse struct {
+	Path   string `json:"path"`
+	Bytes  int64  `json:"bytes"`
+	SHA256 string `json:"sha256"`
+}
+
+// ListModelFilesRequest is the input for list_model_files.
+type ListModelFilesRequest struct {
+	Folder    string `json:"folder,omitempty"    jsonschema:"Folder relative to the models directory. Empty searches the whole directory."`
+	Extension string `json:"extension,omitempty" jsonschema:"Only files with this extension, for example safetensors."`
+	Name      string `json:"name,omitempty"      jsonschema:"Only files whose name contains this text, any letter case."`
+	LoRA      string `json:"lora,omitempty"      jsonschema:"Only files with this LoRA status: yes, no or unknown."`
+	Offset    int    `json:"offset,omitempty"    jsonschema:"Matching files to skip; pass next_offset for the next page."`
+	Limit     int    `json:"limit,omitempty"     jsonschema:"Maximum number of files. Default 200, at most 1000."`
+}
+
+// ListModelFilesResponse is what list_model_files returns.
+type ListModelFilesResponse struct {
+	Folder string      `json:"folder,omitempty"`
+	Files  []ModelFile `json:"files"`
+	// Truncated says that more files match than Files holds.
+	Truncated  bool `json:"truncated"`
+	NextOffset int  `json:"next_offset,omitempty"`
+}
+
+// ModelFile is one file of the models directory.
+type ModelFile struct {
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+	// LoRA is yes, no or unknown, read from the content of the file.
+	LoRA string `json:"lora"`
 }
 
 // Branding is the LLM-facing view of the instance's whitelabel settings.
@@ -1024,6 +1072,20 @@ const (
 	UpgradeModelActionAdopt      = "adopt"
 )
 
+// The actions of roll_back.
+const (
+	RollBackActionRollBack    = "roll_back"
+	RollBackActionDelete      = "delete"
+	RollBackActionReleaseHold = "release_hold"
+)
+
+// RollBackRequest is the input of roll_back.
+type RollBackRequest struct {
+	Action string `json:"action" jsonschema:"roll_back, delete or release_hold."`
+	Kind   string `json:"kind"   jsonschema:"backend or model."`
+	Name   string `json:"name"   jsonschema:"Installed name (from list_previous_versions)."`
+}
+
 // UpgradeModelRequest is the input of upgrade_model. One flat schema for the
 // seven actions; the handler checks what each action needs.
 type UpgradeModelRequest struct {
@@ -1141,6 +1203,45 @@ type PromptCacheNode struct {
 	Namespaces int                `json:"namespaces"`
 	Status     PromptCacheDisk    `json:"status"`
 	Models     []PromptCacheModel `json:"models"`
+	// Cluster is what the node does for the cluster copy; absent outside
+	// distributed mode and for a node that did not answer.
+	Cluster *PromptCacheNodeCluster `json:"cluster,omitempty"`
+}
+
+// PromptCacheNodeCluster is what one node does for the cluster copy, since
+// its worker started. Supported is false for a worker of an older version.
+type PromptCacheNodeCluster struct {
+	Supported      bool             `json:"supported"`
+	BacklogFiles   int              `json:"backlog_files"`
+	BacklogBytes   int64            `json:"backlog_bytes"`
+	UploadedBytes  int64            `json:"uploaded_bytes"`
+	Pulls          int64            `json:"pulls"`
+	Hits           int64            `json:"hits"`
+	Misses         int64            `json:"misses"`
+	Skipped        map[string]int64 `json:"skipped,omitempty"`
+	LastError      string           `json:"last_error,omitempty"`
+	LastErrorAgeMs int64            `json:"last_error_age_ms,omitempty"`
+}
+
+// PromptCacheCluster is the cluster copy: entries in a central store that
+// every node can read.
+type PromptCacheCluster struct {
+	Enabled bool `json:"enabled"`
+	// OffReason says why the copy does not run although it is switched on:
+	// disk_cache_off or no_common_store.
+	OffReason string            `json:"off_reason,omitempty"`
+	Store     *PromptCacheStore `json:"store,omitempty"`
+	Pulls     int64             `json:"pulls"`
+	Hits      int64             `json:"hits"`
+	Misses    int64             `json:"misses"`
+}
+
+// PromptCacheStore is what the central store holds. Kind is s3 or frontend.
+type PromptCacheStore struct {
+	Kind     string `json:"kind"`
+	Files    int    `json:"files"`
+	Bytes    int64  `json:"bytes"`
+	MaxBytes int64  `json:"max_bytes"`
 }
 
 // PromptCacheStatus is the answer of get_prompt_cache.
@@ -1149,6 +1250,8 @@ type PromptCacheStatus struct {
 	Shared  bool              `json:"shared"`
 	Nodes   []PromptCacheNode `json:"nodes"`
 	Total   PromptCacheTotal  `json:"total"`
+	// Cluster is the cluster copy; absent outside distributed mode.
+	Cluster *PromptCacheCluster `json:"cluster,omitempty"`
 }
 
 // PromptCacheTotal sums the nodes that answered.

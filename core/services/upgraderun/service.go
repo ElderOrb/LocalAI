@@ -192,7 +192,7 @@ type Service struct {
 	wg        sync.WaitGroup
 	closeOnce sync.Once
 	// corrupt holds the damaged columns already logged, so a run that is
-	// read on every poll of the Updates page logs each of them once.
+	// read on every poll of the Changes page logs each of them once.
 	corrupt sync.Map
 }
 
@@ -647,7 +647,7 @@ func (s *Service) Start(ctx context.Context, actor string, req StartRequest) (Ru
 	if req.Source == "" {
 		req.Source = SourceManual
 	}
-	if req.Source != SourceManual && req.Source != SourceAuto {
+	if req.Source != SourceManual && req.Source != SourceAuto && req.Source != SourceAssistant {
 		return Run{}, refuse(CodeInvalid, "", "unknown source %q", req.Source)
 	}
 	if err := s.RefuseIfActive(); err != nil {
@@ -818,7 +818,11 @@ func (s *Service) Retry(ctx context.Context, actor, runID string) (Run, error) {
 	var req StartRequest
 	for _, it := range run.Items {
 		if it.RetryEligible() {
-			req.Items = append(req.Items, StartItem{Kind: it.Kind, Name: it.Name})
+			si := StartItem{Kind: it.Kind, Name: it.Name}
+			if it.Extra[ExtraEndHold] == "true" {
+				si.Extra = map[string]string{ExtraEndHold: "true"}
+			}
+			req.Items = append(req.Items, si)
 		}
 	}
 	if len(req.Items) == 0 {

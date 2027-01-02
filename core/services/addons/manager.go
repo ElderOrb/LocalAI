@@ -96,7 +96,7 @@ const (
 	// CauseNeedsNewerHost: the add-on needs a higher feature level than this
 	// host has (see contract.HostFeatureLevel).
 	CauseNeedsNewerHost = "needs_newer_host"
-	// CauseIdentityChanged: the signed file comes from another library,
+	// CauseIdentityChanged: the package comes from another library,
 	// channel or signer than the add-on that is installed or has data here.
 	CauseIdentityChanged = "identity_changed"
 	// CauseDataFormat: the signed file cannot read the data of that add-on.
@@ -242,7 +242,7 @@ type Manager struct {
 	candidates map[string]candidateGeneration
 	// credentialSync follows the journal with the managed credentials.
 	credentialSync func(map[string]managedcreds.Installed)
-	packageChanged func(string)
+	packageChanged func(PackageChange)
 	// uploads holds the zip files waiting for an install. Nil means the owner
 	// does not install from a file.
 	uploads atomic.Pointer[uploads.Store]
@@ -277,9 +277,20 @@ func (m *Manager) hostAuthority() hostops.Authority {
 	return hostops.NewStaticAuthority(nil)
 }
 
+// PackageChange is a committed install, upgrade or uninstall of an add-on.
+// From and To are the versions before and after; the one that does not exist
+// is empty.
+type PackageChange struct {
+	AddonID string
+	Action  string
+	From    string
+	To      string
+	Actor   contract.Actor
+}
+
 // SetPackageChanged registers the observer of committed package changes.
 // Replaying a receipt or changing the runtime state leaves the package alone.
-func (m *Manager) SetPackageChanged(f func(string)) {
+func (m *Manager) SetPackageChanged(f func(PackageChange)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.packageChanged = f
@@ -663,6 +674,10 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	defer func() { m.executing = "" }()
 	next := copyStatus(m.journal.Addons[cmd.AddonID])
 	baseGeneration := next.Generation
+	before := ""
+	if r, ok := currentReceipt(next); ok && next.Installed {
+		before = r.Manifest.Version
+	}
 	// release is the candidate an explicit upgrade resolved at execution.
 	var release *catalog.Release
 	switch cmd.Action {
@@ -1044,7 +1059,11 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 				// upgrade and for a reinstall alike.
 				if last, ok := lastReceipt(m.journal.Addons[cmd.AddonID]); ok && !move {
 					if e := recovery.CheckCompatible(last, staged.Receipt()); e != nil {
-						return fail(logOnly("the package is not compatible with the retained data: " + e.Error()))
+						refusal := logOnly("the package is not compatible with the retained data: " + e.Error())
+						if errors.Is(e, recovery.ErrIdentityChanged) {
+							return fail(&FailureCause{Code: CauseIdentityChanged, detail: refusal})
+						}
+						return fail(refusal)
 					}
 				}
 				if cmd.Action != "upgrade" && !move {
@@ -1236,7 +1255,11 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	case "install", "upgrade", "uninstall":
 		m.syncSkills(ctx, cmd.AddonID)
 		if changed := m.packageChanged; changed != nil {
-			m.outsideState("package-changed", func() { changed(cmd.AddonID) })
+			ch := PackageChange{AddonID: cmd.AddonID, Action: cmd.Action, From: before, Actor: actor}
+			if r, ok := currentReceipt(m.journal.Addons[cmd.AddonID]); ok && cmd.Action != "uninstall" {
+				ch.To = r.Manifest.Version
+			}
+			m.outsideState("package-changed", func() { changed(ch) })
 		}
 	}
 	if manual == nil && cmd.SourceID == zipformat.SourceID && (cmd.Action == "install" || cmd.Action == "upgrade") {
@@ -1723,6 +1746,11 @@ func (m *Manager) syncRuntime(ctx context.Context, target string) error {
 			continue
 		}
 		if _, ok := m.instances[id]; ok {
+			// The supervisor keeps restarting an add-on that went down. A
+			// command on it means a person wants it now, not after the wait.
+			if id == target {
+				m.runtime.Retry(id, state.Generation)
+			}
 			continue
 		}
 		if _, failed := m.startFailed[id]; failed && id != target {
@@ -1737,6 +1765,11 @@ func (m *Manager) syncRuntime(ctx context.Context, target string) error {
 		}
 		for _, generation := range state.Generations {
 			if generation.Number == state.Generation {
+				// A theme add-on is data: it has no process to start, and
+				// its failure state is never "not running".
+				if generation.Receipt.Manifest.IsTheme() {
+					break
+				}
 				launches = append(launches, &launch{id: id, generation: generation})
 				break
 			}
@@ -2356,6 +2389,9 @@ func (m *Manager) DeclaredCapabilities(ctx context.Context, id string, generatio
 	out.Events = slices.Clone(c.Events)
 	out.CredentialHosts = slices.Clone(c.CredentialHosts)
 	out.Subscribes = slices.Clone(c.Subscribes)
+	if c.Theme != nil {
+		out.Theme = c.Theme.Clone()
+	}
 	if c.ModelSearch != nil {
 		ms := *c.ModelSearch
 		ms.Sorts, ms.Filters = slices.Clone(ms.Sorts), slices.Clone(ms.Filters)

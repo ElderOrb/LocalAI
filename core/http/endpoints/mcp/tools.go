@@ -245,7 +245,11 @@ func SessionsFromMCPConfig(
 		allSessions = append(allSessions, mcpSession)
 	}
 
-	for _, server := range stdio.Servers {
+	for name, server := range stdio.Servers {
+		if err := stdioRefusal(); err != nil {
+			xlog.Warn("Refusing to start a stdio MCP server", "name", name, "reason", err)
+			continue
+		}
 		xlog.Debug("[MCP stdio server] Configuration", "server", server)
 		command, tail := newStdioCommand(server)
 		transport := &mcp.CommandTransport{Command: command}
@@ -384,8 +388,15 @@ func callMCPTool(ctx context.Context, tools []MCPToolInfo, server, toolName stri
 func resultText(result *mcp.CallToolResult) string {
 	var texts []string
 	for _, content := range result.Content {
-		if tc, ok := content.(*mcp.TextContent); ok {
-			texts = append(texts, tc.Text)
+		switch c := content.(type) {
+		case *mcp.TextContent:
+			texts = append(texts, c.Text)
+		case *mcp.EmbeddedResource:
+			// Servers such as github-mcp-server send the payload (a file's
+			// contents) as an embedded resource next to a short status text.
+			if c.Resource != nil && c.Resource.Text != "" {
+				texts = append(texts, c.Resource.Text)
+			}
 		}
 	}
 	if len(texts) == 0 {
@@ -409,14 +420,30 @@ func ExecuteMCPToolCall(ctx context.Context, tools []MCPToolInfo, toolName strin
 	return resultText(result), nil
 }
 
+// withoutRefusedStdio is the stdio config to send to an agent worker: empty
+// when the policy refuses stdio servers, so the frontend never asks a worker
+// to start a command that it would not start itself.
+func withoutRefusedStdio(stdio config.MCPGenericConfig[config.MCPSTDIOServers]) config.MCPGenericConfig[config.MCPSTDIOServers] {
+	if len(stdio.Servers) == 0 {
+		return stdio
+	}
+	if err := stdioRefusal(); err != nil {
+		xlog.Warn("Not sending stdio MCP servers to an agent worker", "reason", err)
+		return config.MCPGenericConfig[config.MCPSTDIOServers]{}
+	}
+	return stdio
+}
+
 // ExecuteMCPToolCallRemote routes an MCP tool execution request to an agent worker.
 // Used in distributed mode when the frontend doesn't hold MCP sessions locally.
+// Only the servers of enabledServers are asked (all of them when it is empty).
 func ExecuteMCPToolCallRemote(
 	ctx context.Context,
 	agentControl AgentControl,
 	modelName string,
 	remote config.MCPGenericConfig[config.MCPRemoteServers],
 	stdio config.MCPGenericConfig[config.MCPSTDIOServers],
+	enabledServers []string,
 	toolName, arguments string,
 ) (string, error) {
 	if addontools.IsToolName(toolName) {
@@ -432,13 +459,15 @@ func ExecuteMCPToolCallRemote(
 			return "", fmt.Errorf("invalid tool arguments JSON: %w", err)
 		}
 	}
+	stdio = withoutRefusedStdio(stdio)
 
 	req := mcpRemote.MCPToolRequest{
-		ModelName:     modelName,
-		ToolName:      toolName,
-		Arguments:     args,
-		RemoteServers: remote,
-		StdioServers:  stdio,
+		ModelName:      modelName,
+		ToolName:       toolName,
+		Arguments:      args,
+		RemoteServers:  remote,
+		StdioServers:   stdio,
+		EnabledServers: enabledServers,
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, config.DefaultMCPToolTimeout)
@@ -454,22 +483,26 @@ func ExecuteMCPToolCallRemote(
 }
 
 // DiscoverMCPToolsRemote routes an MCP discovery request to an agent worker.
-// Returns server info and tool function schemas from the remote worker.
+// Returns server info and tool function schemas from the remote worker, for the
+// servers of enabledServers (all of them when it is empty).
 func DiscoverMCPToolsRemote(
 	ctx context.Context,
 	agentControl AgentControl,
 	modelName string,
 	remote config.MCPGenericConfig[config.MCPRemoteServers],
 	stdio config.MCPGenericConfig[config.MCPSTDIOServers],
+	enabledServers []string,
 ) (*mcpRemote.MCPDiscoveryResponse, error) {
 	if agentControl == nil {
 		return nil, fmt.Errorf("agent control not configured for distributed MCP")
 	}
 
+	stdio = withoutRefusedStdio(stdio)
 	req := mcpRemote.MCPDiscoveryRequest{
-		ModelName:     modelName,
-		RemoteServers: remote,
-		StdioServers:  stdio,
+		ModelName:      modelName,
+		RemoteServers:  remote,
+		StdioServers:   stdio,
+		EnabledServers: enabledServers,
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, config.DefaultMCPDiscoveryTimeout)
@@ -847,9 +880,11 @@ func InjectMCPContext(
 				xlog.Error("Failed to get MCP prompt", "error", getErr)
 			} else {
 				for _, pm := range promptMsgs {
+					text := PromptMessageToText(pm)
 					result.PromptMessages = append(result.PromptMessages, schema.Message{
-						Role:    string(pm.Role),
-						Content: PromptMessageToText(pm),
+						Role:          string(pm.Role),
+						Content:       text,
+						StringContent: text,
 					})
 				}
 				xlog.Debug("MCP prompt discovered", "prompt", mcpPromptName, "messages", len(result.PromptMessages))
@@ -889,16 +924,23 @@ func InjectMCPContext(
 }
 
 // AppendResourceSuffix appends the resource suffix from an MCPContextResult
-// to the last message's content in the given message slice.
+// to the last message's content in the given message slice. The suffix goes
+// into StringContent too, which the chat templates read; array content gets
+// it as one more text part.
 func AppendResourceSuffix(messages []schema.Message, suffix string) {
 	if suffix == "" || len(messages) == 0 {
 		return
 	}
-	lastIdx := len(messages) - 1
-	switch ct := messages[lastIdx].Content.(type) {
+	last := &messages[len(messages)-1]
+	switch ct := last.Content.(type) {
 	case string:
-		messages[lastIdx].Content = ct + suffix
+		last.Content = ct + suffix
+	case []any:
+		last.Content = append(ct, map[string]any{"type": "text", "text": suffix})
+	case nil:
+		last.Content = last.StringContent + suffix
 	default:
-		messages[lastIdx].Content = fmt.Sprintf("%v%s", ct, suffix)
+		last.Content = fmt.Sprintf("%v%s", ct, suffix)
 	}
+	last.StringContent += suffix
 }

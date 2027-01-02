@@ -40,125 +40,160 @@ GOCMD=go
 # STRATA_INKLING_VERSION_<pkg> and STRATA_INKLING_SHA256_<pkg>.
 # Meta Muse-Glimmer 1.5 30B likewise runs on its own engine program, strata-glimmer
 # (file strata-glimmer-...), with the pins STRATA_GLIMMER_TAG_<pkg>,
-# STRATA_GLIMMER_VERSION_<pkg> and STRATA_GLIMMER_SHA256_<pkg>. Upstream publishes
-# no Linux Intel (SYCL) package for it, so that target has no Glimmer pins and
-# its engines-glimmer/ folder stays empty.
+# STRATA_GLIMMER_VERSION_<pkg> and STRATA_GLIMMER_SHA256_<pkg>.
+# Mistral 5 NemoChonk-Nano-95B-A7B likewise runs on its own engine program,
+# strata-nemochonk (file strata-nemochonk-...), with the pins STRATA_NEMOCHONK_TAG_<pkg>,
+# STRATA_NEMOCHONK_VERSION_<pkg> and STRATA_NEMOCHONK_SHA256_<pkg>.
 # ---------------------------------------------------------------------------
-STRATA_VERSION?=v0.2.41
-STRATA_COMMIT?=b931c30634583e5db46bb8ef95433b13d588c249
+STRATA_VERSION?=v0.2.49
+STRATA_COMMIT?=3a78c82f1db91b6caccec3d5a8b0a4a284372aa0
 
 # Qwen engine
-STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda12?=v0.2.41
-STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda12?=0.1.93
-STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda12?=de70c188affac0ca9fe46ef0e4d894af19fc945ed0ecbf43f3c61703d04f324e
-STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda13?=v0.2.41
-STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda13?=0.1.93
-STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda13?=2f2a9242e6253c483e08f4e93eb78cb2af4a7caa1ade82642ac75a9b829bc9a8
-STRATA_ENGINE_TAG_linux_aarch64_cuda_cuda13?=v0.2.41
-STRATA_ENGINE_VERSION_linux_aarch64_cuda_cuda13?=0.1.93
-STRATA_ENGINE_SHA256_linux_aarch64_cuda_cuda13?=f6f62d30d222e7f84304a586f2884c3f9e405c81bda20d18ec7c0ef7e40e47d5
-STRATA_ENGINE_TAG_linux_x86_64_hip_rx9070?=v0.2.41
-STRATA_ENGINE_VERSION_linux_x86_64_hip_rx9070?=0.1.93
-STRATA_ENGINE_SHA256_linux_x86_64_hip_rx9070?=cc8308f79873d4691cf79105cadcb25be79dd3205e9a69113d20be5f6e2403ed
-STRATA_ENGINE_TAG_linux_x86_64_hip_rx7900?=v0.2.41
-STRATA_ENGINE_VERSION_linux_x86_64_hip_rx7900?=0.1.93
-STRATA_ENGINE_SHA256_linux_x86_64_hip_rx7900?=079ed5dd9e8c870bf01dbbeef10c24ffc158c469e66a2d70aef40b36471881f7
-STRATA_ENGINE_TAG_linux_x86_64_hip_rx6000?=v0.2.41
-STRATA_ENGINE_VERSION_linux_x86_64_hip_rx6000?=0.1.93
-STRATA_ENGINE_SHA256_linux_x86_64_hip_rx6000?=91ff7d498d7d4dd1ba8df3e6853e9b0843202f77888124c63c9d9847f202b1bd
-STRATA_ENGINE_TAG_linux_x86_64_hip_halo?=v0.2.41
-STRATA_ENGINE_VERSION_linux_x86_64_hip_halo?=0.1.93
-STRATA_ENGINE_SHA256_linux_x86_64_hip_halo?=1e7ac7a2e6a224e10564e696dfb001ec606ddf873d99b55139b30d1f9d9b590c
-STRATA_ENGINE_TAG_linux_x86_64_sycl?=v0.2.34
-STRATA_ENGINE_VERSION_linux_x86_64_sycl?=0.1.84
-STRATA_ENGINE_SHA256_linux_x86_64_sycl?=ccb217c53d7a9ce7961321833891ef2531dd9176c682b179477434f487f506d2
-STRATA_ENGINE_TAG_macos_arm64_metal?=v0.2.41
-STRATA_ENGINE_VERSION_macos_arm64_metal?=0.1.93
-STRATA_ENGINE_SHA256_macos_arm64_metal?=95c4b82c0add59993dc0e4fd0dabd16c9959c13871e1fc3a7e0bacf778faf329
+STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda12?=v0.2.45
+STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda12?=0.1.97
+STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda12?=db2293bc8f3d3b54836bd363c68785a51d570a369d0455f85843b19967772c65
+STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda13?=v0.2.45
+STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda13?=0.1.97
+STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda13?=691f44f108405abf2a4bfeec713cb62475ba2f7abbc8d8a4c4ddabcacb98bdc7
+STRATA_ENGINE_TAG_linux_aarch64_cuda_cuda13?=v0.2.45
+STRATA_ENGINE_VERSION_linux_aarch64_cuda_cuda13?=0.1.97
+STRATA_ENGINE_SHA256_linux_aarch64_cuda_cuda13?=395cf255099aba66175e49ea75599b5ded6ab8b8d1164a94ad804e4fa64a61d1
+STRATA_ENGINE_TAG_linux_x86_64_hip_rx9070?=v0.2.46
+STRATA_ENGINE_VERSION_linux_x86_64_hip_rx9070?=0.1.98
+STRATA_ENGINE_SHA256_linux_x86_64_hip_rx9070?=88cc43938bb835012b5d6531d4ee55b95f6d15a08d4cc892c24e7721b5af2ae3
+STRATA_ENGINE_TAG_linux_x86_64_hip_rx7900?=v0.2.46
+STRATA_ENGINE_VERSION_linux_x86_64_hip_rx7900?=0.1.98
+STRATA_ENGINE_SHA256_linux_x86_64_hip_rx7900?=e5c650ee29155d2522339ed3259ae110b0be9857644aaac344593f6b7925b969
+STRATA_ENGINE_TAG_linux_x86_64_hip_rx6000?=v0.2.46
+STRATA_ENGINE_VERSION_linux_x86_64_hip_rx6000?=0.1.98
+STRATA_ENGINE_SHA256_linux_x86_64_hip_rx6000?=adfc9a5a92ea715f115e31b8b6cd521c4c355d2b6ace5e51ed02f906b8e4d2ae
+STRATA_ENGINE_TAG_linux_x86_64_hip_halo?=v0.2.46
+STRATA_ENGINE_VERSION_linux_x86_64_hip_halo?=0.1.98
+STRATA_ENGINE_SHA256_linux_x86_64_hip_halo?=0d609344c424aa6f3ee4f499bb625ff8e3a3a8beb03b56f021bd43fad4da0df0
+STRATA_ENGINE_TAG_linux_x86_64_sycl?=v0.2.45
+STRATA_ENGINE_VERSION_linux_x86_64_sycl?=0.1.97
+STRATA_ENGINE_SHA256_linux_x86_64_sycl?=d871025e3ba52e080a94dda20ebba36e36923a9f1c29869e10e6714c218669f2
+STRATA_ENGINE_TAG_macos_arm64_metal?=v0.2.46
+STRATA_ENGINE_VERSION_macos_arm64_metal?=0.1.98
+STRATA_ENGINE_SHA256_macos_arm64_metal?=01005e460b0d6bb971aaeae424ac06608fbada2f92d95fe1816559b788a9b958
 
 # Hy4-Flash engine (strata-hy4, a separate program; same packages per target)
-STRATA_HY4_TAG_linux_x86_64_cuda_cuda12?=v0.2.33
-STRATA_HY4_VERSION_linux_x86_64_cuda_cuda12?=0.1.83
-STRATA_HY4_SHA256_linux_x86_64_cuda_cuda12?=df6327740f6d765248be1e9d3866a95b494939e274bea6186e0f4c646f707ccd
-STRATA_HY4_TAG_linux_x86_64_cuda_cuda13?=v0.2.33
-STRATA_HY4_VERSION_linux_x86_64_cuda_cuda13?=0.1.83
-STRATA_HY4_SHA256_linux_x86_64_cuda_cuda13?=70564e0ed272ac68e3ca3a84fc15c0e9c47e85fed957982f47851547893b647e
-STRATA_HY4_TAG_linux_aarch64_cuda_cuda13?=v0.2.33
-STRATA_HY4_VERSION_linux_aarch64_cuda_cuda13?=0.1.83
-STRATA_HY4_SHA256_linux_aarch64_cuda_cuda13?=0066022eb6d64f961cee4fa0ee13417cefea22aa436cb39d50dfb5c3d3df6f73
-STRATA_HY4_TAG_linux_x86_64_hip_rx9070?=v0.2.33
-STRATA_HY4_VERSION_linux_x86_64_hip_rx9070?=0.1.83
-STRATA_HY4_SHA256_linux_x86_64_hip_rx9070?=13a7dd006e12eea5efd8c73c142e069b65abc228dda2264b46a121f3dc605258
-STRATA_HY4_TAG_linux_x86_64_hip_rx7900?=v0.2.33
-STRATA_HY4_VERSION_linux_x86_64_hip_rx7900?=0.1.83
-STRATA_HY4_SHA256_linux_x86_64_hip_rx7900?=f0375de3109d3f12a21c0d5c80f5c2e6a852d3407c690e34e09b10f6f14cba57
-STRATA_HY4_TAG_linux_x86_64_hip_rx6000?=v0.2.33
-STRATA_HY4_VERSION_linux_x86_64_hip_rx6000?=0.1.83
-STRATA_HY4_SHA256_linux_x86_64_hip_rx6000?=7a16267d114c4d02515cab5813355493ae16eae1a92b822e00a95353e55d88a4
-STRATA_HY4_TAG_linux_x86_64_hip_halo?=v0.2.33
-STRATA_HY4_VERSION_linux_x86_64_hip_halo?=0.1.83
-STRATA_HY4_SHA256_linux_x86_64_hip_halo?=db484cc7481514e733fa364c43b6b14433a0de1f8308133198397504e0ab98f9
-STRATA_HY4_TAG_linux_x86_64_sycl?=v0.2.33
-STRATA_HY4_VERSION_linux_x86_64_sycl?=0.1.83
-STRATA_HY4_SHA256_linux_x86_64_sycl?=03b3a8a1dacf7eddf975d7438a394926d71d7e1864d2838311fcc0d02f37c322
-STRATA_HY4_TAG_macos_arm64_metal?=v0.2.33
-STRATA_HY4_VERSION_macos_arm64_metal?=0.1.83
-STRATA_HY4_SHA256_macos_arm64_metal?=b9ce7726f2e0f12d28d23c6300438ee04a8a5feb52fed4aa4ea6b0533b7e4ea2
+STRATA_HY4_TAG_linux_x86_64_cuda_cuda12?=v0.2.48
+STRATA_HY4_VERSION_linux_x86_64_cuda_cuda12?=0.1.100
+STRATA_HY4_SHA256_linux_x86_64_cuda_cuda12?=d718a4898b9de8ba0f8315e2b5e378c3049eac7c1c1b6242dc76810c9c21cc51
+STRATA_HY4_TAG_linux_x86_64_cuda_cuda13?=v0.2.48
+STRATA_HY4_VERSION_linux_x86_64_cuda_cuda13?=0.1.100
+STRATA_HY4_SHA256_linux_x86_64_cuda_cuda13?=039a7ea355716a3e3f9ce9c2bbc43f29e397fadd824cf678553dd6fd2165f25c
+STRATA_HY4_TAG_linux_aarch64_cuda_cuda13?=v0.2.48
+STRATA_HY4_VERSION_linux_aarch64_cuda_cuda13?=0.1.100
+STRATA_HY4_SHA256_linux_aarch64_cuda_cuda13?=0a5e0e00cf88e26045d8d887bef3183dc1202a77c5c7b9e79a20496c2c1b5bef
+STRATA_HY4_TAG_linux_x86_64_hip_rx9070?=v0.2.48
+STRATA_HY4_VERSION_linux_x86_64_hip_rx9070?=0.1.100
+STRATA_HY4_SHA256_linux_x86_64_hip_rx9070?=3466bc433b1132530a9b8aec270c1d7a725e88ca6aba7d3377c00f68ef26c8b3
+STRATA_HY4_TAG_linux_x86_64_hip_rx7900?=v0.2.48
+STRATA_HY4_VERSION_linux_x86_64_hip_rx7900?=0.1.100
+STRATA_HY4_SHA256_linux_x86_64_hip_rx7900?=f5625b07249f6a2a7224806a60eb68de6e3c8147d95a9670db8e2bdfb7fa72ab
+STRATA_HY4_TAG_linux_x86_64_hip_rx6000?=v0.2.48
+STRATA_HY4_VERSION_linux_x86_64_hip_rx6000?=0.1.100
+STRATA_HY4_SHA256_linux_x86_64_hip_rx6000?=333f5f70f08151e0e05495e5685fbc59e66fb78d50db0aa221bd7f00f47bcd5b
+STRATA_HY4_TAG_linux_x86_64_hip_halo?=v0.2.48
+STRATA_HY4_VERSION_linux_x86_64_hip_halo?=0.1.100
+STRATA_HY4_SHA256_linux_x86_64_hip_halo?=29ecfb007075dca6c8cdb3364ff9f2b5674f7f5e6b804ea09fad3c49c29a8cf1
+STRATA_HY4_TAG_linux_x86_64_sycl?=v0.2.48
+STRATA_HY4_VERSION_linux_x86_64_sycl?=0.1.100
+STRATA_HY4_SHA256_linux_x86_64_sycl?=356d1da433a9f4b0f4eff63358cd0dd51c23a738e0732439c889f57de05ef05f
+STRATA_HY4_TAG_macos_arm64_metal?=v0.2.48
+STRATA_HY4_VERSION_macos_arm64_metal?=0.1.100
+STRATA_HY4_SHA256_macos_arm64_metal?=8bfad68e896d053fe9d4aef14766489d935412ed4b7e2001d1e80ba51a93ed6d
 
 # Inkling 2 Mini engine (strata-inkling, a separate program; same packages per target)
-STRATA_INKLING_TAG_linux_x86_64_cuda_cuda12?=v0.2.33
-STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda12?=0.1.83
-STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda12?=a8977153de50c06a6c2e13d72595435db4f7c87c335aadc27e082af5882b1467
-STRATA_INKLING_TAG_linux_x86_64_cuda_cuda13?=v0.2.33
-STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda13?=0.1.83
-STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda13?=d2122af7192c21bc59660f2582f84bfb0232dca13b22f5d19103661e88e54e3a
-STRATA_INKLING_TAG_linux_aarch64_cuda_cuda13?=v0.2.33
-STRATA_INKLING_VERSION_linux_aarch64_cuda_cuda13?=0.1.83
-STRATA_INKLING_SHA256_linux_aarch64_cuda_cuda13?=15663ab5e4ae177926e5e2ca18cf3fcd167a92096caa7bcd6a9c78e73669f3b9
-STRATA_INKLING_TAG_linux_x86_64_hip_rx9070?=v0.2.33
-STRATA_INKLING_VERSION_linux_x86_64_hip_rx9070?=0.1.83
-STRATA_INKLING_SHA256_linux_x86_64_hip_rx9070?=b16467023ad1826c2665368de1076d0331cde2a471f212b5a5eeededdfdd37a6
-STRATA_INKLING_TAG_linux_x86_64_hip_rx7900?=v0.2.33
-STRATA_INKLING_VERSION_linux_x86_64_hip_rx7900?=0.1.83
-STRATA_INKLING_SHA256_linux_x86_64_hip_rx7900?=c5cf87f2140573d1b0e33fcfc914cadf47b52ed5efbd32f714b8471f65d8edba
-STRATA_INKLING_TAG_linux_x86_64_hip_rx6000?=v0.2.33
-STRATA_INKLING_VERSION_linux_x86_64_hip_rx6000?=0.1.83
-STRATA_INKLING_SHA256_linux_x86_64_hip_rx6000?=18aa073fd30e7a94f1e0410534b042dc81e375ea72efab273c39fcb9d06513a3
-STRATA_INKLING_TAG_linux_x86_64_hip_halo?=v0.2.33
-STRATA_INKLING_VERSION_linux_x86_64_hip_halo?=0.1.83
-STRATA_INKLING_SHA256_linux_x86_64_hip_halo?=a3d9a0560a9124b3dab36276d6d625ddd72cc3f9d43ca664c2a2c1c34d3120a5
-STRATA_INKLING_TAG_linux_x86_64_sycl?=v0.2.25
-STRATA_INKLING_VERSION_linux_x86_64_sycl?=0.1.73
-STRATA_INKLING_SHA256_linux_x86_64_sycl?=405665dbee08296b0e85ee2786eab4e98318dc5cb06a3c8c4635622858014de6
-STRATA_INKLING_TAG_macos_arm64_metal?=v0.2.33
-STRATA_INKLING_VERSION_macos_arm64_metal?=0.1.83
-STRATA_INKLING_SHA256_macos_arm64_metal?=37c7bf316cc3105ac2d5fb15b607c1ccf3a559ff87bef8d96c51f99ab438ae54
+STRATA_INKLING_TAG_linux_x86_64_cuda_cuda12?=v0.2.49
+STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda12?=0.1.101
+STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda12?=15d64814a6f0f38525c0c448c86da67c10e55eca96b98910ef70623e78324d7d
+STRATA_INKLING_TAG_linux_x86_64_cuda_cuda13?=v0.2.49
+STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda13?=0.1.101
+STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda13?=30d17c734b3d816fa325fe24c3b9d0e0ab30418f7e1283dae69029252dfb0877
+STRATA_INKLING_TAG_linux_aarch64_cuda_cuda13?=v0.2.49
+STRATA_INKLING_VERSION_linux_aarch64_cuda_cuda13?=0.1.101
+STRATA_INKLING_SHA256_linux_aarch64_cuda_cuda13?=88c028daeb88204767c9fd5b96066930092807f6842aa9f502617e8a04c200f5
+STRATA_INKLING_TAG_linux_x86_64_hip_rx9070?=v0.2.49
+STRATA_INKLING_VERSION_linux_x86_64_hip_rx9070?=0.1.101
+STRATA_INKLING_SHA256_linux_x86_64_hip_rx9070?=2da1925e7678640b98dada4b5aa6dbce6c5483dbfa9175510ced0d33272dd452
+STRATA_INKLING_TAG_linux_x86_64_hip_rx7900?=v0.2.49
+STRATA_INKLING_VERSION_linux_x86_64_hip_rx7900?=0.1.101
+STRATA_INKLING_SHA256_linux_x86_64_hip_rx7900?=d14fab4e604bad5fae97dcd1083ac321f1f4396ff61a7203c0957b451ff75de3
+STRATA_INKLING_TAG_linux_x86_64_hip_rx6000?=v0.2.49
+STRATA_INKLING_VERSION_linux_x86_64_hip_rx6000?=0.1.101
+STRATA_INKLING_SHA256_linux_x86_64_hip_rx6000?=48e269ae39f01a96e1ff7436734e34307d9179aa58000639ce44e83bd742c9f7
+STRATA_INKLING_TAG_linux_x86_64_hip_halo?=v0.2.49
+STRATA_INKLING_VERSION_linux_x86_64_hip_halo?=0.1.101
+STRATA_INKLING_SHA256_linux_x86_64_hip_halo?=43df1430ddd1c2413db04126c11d6f98824f5c60466912691e09561ffafc213c
+STRATA_INKLING_TAG_linux_x86_64_sycl?=v0.2.49
+STRATA_INKLING_VERSION_linux_x86_64_sycl?=0.1.101
+STRATA_INKLING_SHA256_linux_x86_64_sycl?=aa7ba0a493a6ab0c50bc0b4a985abf57ad50b9e11731e9efe9806a851a2278b1
+STRATA_INKLING_TAG_macos_arm64_metal?=v0.2.49
+STRATA_INKLING_VERSION_macos_arm64_metal?=0.1.101
+STRATA_INKLING_SHA256_macos_arm64_metal?=a0f1fada3ec394fe1f8713bec6b60e8c23f218fa709e69d55bdaa0eb6afb37fd
 
-# Muse-Glimmer engine (strata-glimmer, a separate program; same packages per target, except SYCL)
-STRATA_GLIMMER_TAG_linux_x86_64_cuda_cuda12?=v0.2.41
-STRATA_GLIMMER_VERSION_linux_x86_64_cuda_cuda12?=0.1.93
-STRATA_GLIMMER_SHA256_linux_x86_64_cuda_cuda12?=71c06d8ff8fe3287929f6918dbf6ae1250900acea13c2e7ccd890a32ed35d372
-STRATA_GLIMMER_TAG_linux_x86_64_cuda_cuda13?=v0.2.41
-STRATA_GLIMMER_VERSION_linux_x86_64_cuda_cuda13?=0.1.93
-STRATA_GLIMMER_SHA256_linux_x86_64_cuda_cuda13?=1aed247eba2dd405cf4fac3a18a7fc4b7cecf4c71d949a849937310a643bcfdd
-STRATA_GLIMMER_TAG_linux_aarch64_cuda_cuda13?=v0.2.41
-STRATA_GLIMMER_VERSION_linux_aarch64_cuda_cuda13?=0.1.93
-STRATA_GLIMMER_SHA256_linux_aarch64_cuda_cuda13?=3a4776ad327aa36b285e4a4f24661a2564f3db6d584f767e27636459b3d53f90
-STRATA_GLIMMER_TAG_linux_x86_64_hip_rx9070?=v0.2.41
-STRATA_GLIMMER_VERSION_linux_x86_64_hip_rx9070?=0.1.93
-STRATA_GLIMMER_SHA256_linux_x86_64_hip_rx9070?=585a83beb5e308153446061c704e8abcae80fea4d1bb226fda5b87a8866a3338
-STRATA_GLIMMER_TAG_linux_x86_64_hip_rx7900?=v0.2.41
-STRATA_GLIMMER_VERSION_linux_x86_64_hip_rx7900?=0.1.93
-STRATA_GLIMMER_SHA256_linux_x86_64_hip_rx7900?=06c0ee043da1cfefe18321e56aecddb844cebbe5d6ff014f4e5d3f4511b22e3b
-STRATA_GLIMMER_TAG_linux_x86_64_hip_rx6000?=v0.2.41
-STRATA_GLIMMER_VERSION_linux_x86_64_hip_rx6000?=0.1.93
-STRATA_GLIMMER_SHA256_linux_x86_64_hip_rx6000?=a07ba00ff70a1f019fc8533022d4a8ee54ab694beb764f4812b3a0afeee90f9d
-STRATA_GLIMMER_TAG_linux_x86_64_hip_halo?=v0.2.41
-STRATA_GLIMMER_VERSION_linux_x86_64_hip_halo?=0.1.93
-STRATA_GLIMMER_SHA256_linux_x86_64_hip_halo?=c5256ed521133c6be811d7e5ad2043b4ee7355570ed5c06604e1d6eab3f04fe1
-STRATA_GLIMMER_TAG_macos_arm64_metal?=v0.2.41
-STRATA_GLIMMER_VERSION_macos_arm64_metal?=0.1.93
-STRATA_GLIMMER_SHA256_macos_arm64_metal?=358fa7f756acbd1047cd45ab9590bced5c9fb0f00fa13f384dc9fbd599544d3f
+# Muse-Glimmer engine (strata-glimmer, a separate program; same packages per target)
+STRATA_GLIMMER_TAG_linux_x86_64_cuda_cuda12?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_x86_64_cuda_cuda12?=0.1.101
+STRATA_GLIMMER_SHA256_linux_x86_64_cuda_cuda12?=d6e47c47588494709a41b99213b773cc242e06546ef4f04bb084cc15390d05d9
+STRATA_GLIMMER_TAG_linux_x86_64_cuda_cuda13?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_x86_64_cuda_cuda13?=0.1.101
+STRATA_GLIMMER_SHA256_linux_x86_64_cuda_cuda13?=c0adc73a61fcff44122205486459819dc7151f10af0e4d66a8f89b093689b3aa
+STRATA_GLIMMER_TAG_linux_aarch64_cuda_cuda13?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_aarch64_cuda_cuda13?=0.1.101
+STRATA_GLIMMER_SHA256_linux_aarch64_cuda_cuda13?=ab7c41385103d91f34de479cca911a9e43173da5e4e0e769789ae7e3879a3aeb
+STRATA_GLIMMER_TAG_linux_x86_64_hip_rx9070?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_x86_64_hip_rx9070?=0.1.101
+STRATA_GLIMMER_SHA256_linux_x86_64_hip_rx9070?=97af9cc2f42a0c65cfca61c9ba9679bbb1ba49634c80d7d19fefacae87b39b41
+STRATA_GLIMMER_TAG_linux_x86_64_hip_rx7900?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_x86_64_hip_rx7900?=0.1.101
+STRATA_GLIMMER_SHA256_linux_x86_64_hip_rx7900?=0158939e28d04698816b0aadcb954ec1f1ed6762a84e4b679293968f1237a195
+STRATA_GLIMMER_TAG_linux_x86_64_hip_rx6000?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_x86_64_hip_rx6000?=0.1.101
+STRATA_GLIMMER_SHA256_linux_x86_64_hip_rx6000?=0daa367695e6a4e16e237f183e2793495b987748194b3e834b886beee9b5b85f
+STRATA_GLIMMER_TAG_linux_x86_64_hip_halo?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_x86_64_hip_halo?=0.1.101
+STRATA_GLIMMER_SHA256_linux_x86_64_hip_halo?=5aae72428d9300dc14b898ace56ea7b27be653acf146f3a1a1d77616825c5daf
+STRATA_GLIMMER_TAG_macos_arm64_metal?=v0.2.49
+STRATA_GLIMMER_VERSION_macos_arm64_metal?=0.1.101
+STRATA_GLIMMER_SHA256_macos_arm64_metal?=f9eb3fe0f9b0bd2be4f96363357e91136f7bb5976032830adfe9e100b7dd5257
+STRATA_GLIMMER_TAG_linux_x86_64_sycl?=v0.2.49
+STRATA_GLIMMER_VERSION_linux_x86_64_sycl?=0.1.101
+STRATA_GLIMMER_SHA256_linux_x86_64_sycl?=7a21d8680f546543aafa961d8c96b3aef8fcc52aea2dd820b7149f2eb1192c84
+
+# NemoChonk-Nano-95B-A7B engine (strata-nemochonk, a separate program; same packages per target)
+# Taken from Strata v0.2.44, the release STRATA_COMMIT belongs to, so the Python side matches the engine.
+# The SHA-256 values are the digests GitHub computed for the uploaded assets (release API).
+STRATA_NEMOCHONK_TAG_linux_x86_64_cuda_cuda12?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_cuda_cuda12?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_cuda_cuda12?=4d4bc77cd6c532816a37cbff185d5536a8717e30c2da6ed9f9a650ffed94df08
+STRATA_NEMOCHONK_TAG_linux_x86_64_cuda_cuda13?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_cuda_cuda13?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_cuda_cuda13?=c37467ac11654083f82c10183945128e0c2c4d12ed39cd00698f7277f2c62441
+STRATA_NEMOCHONK_TAG_linux_aarch64_cuda_cuda13?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_aarch64_cuda_cuda13?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_aarch64_cuda_cuda13?=1ca3f1e0c999ff7e23d4752895cf37c094c66e5d10e60fe8dcde4cec699c00ea
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_rx9070?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_rx9070?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_rx9070?=0e32b012e283ba516e744f07eef44505127cad306db12bc7fb1b8b608335dace
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_rx7900?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_rx7900?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_rx7900?=9e736db8aae55b10d3a1f9716e9145bb2ed6f8717620dc0848397299e126f03e
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_rx6000?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_rx6000?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_rx6000?=445fd7fd473bd2a78a10db0233f5d61512da914c0b42181489b16004bd3fc437
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_halo?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_halo?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_halo?=c730cb4ddfc6ad4587b5a11dd76b524846fa12f0e32770c959281c0773198a93
+STRATA_NEMOCHONK_TAG_linux_x86_64_sycl?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_sycl?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_sycl?=bdabbd945555dca6b1e4ee88cb20518d3f2b2d93c1fc1d70883d8a714866905f
+STRATA_NEMOCHONK_TAG_macos_arm64_metal?=v0.2.44
+STRATA_NEMOCHONK_VERSION_macos_arm64_metal?=0.1.96
+STRATA_NEMOCHONK_SHA256_macos_arm64_metal?=e483f687e1b72f9507301fcbaafcc791b0a2b83dc01225bf263b6f2ac47d0231
 
 STRATA_REPO?=https://github.com/Niko1221/Strata
 
@@ -229,9 +264,21 @@ endif
 engine_dir=$(patsubst linux_x86_64_cuda_%,%,$(patsubst linux_aarch64_cuda_%,%,$(patsubst linux_x86_64_hip_%,hip-%,$(patsubst linux_x86_64_sycl,sycl,$(patsubst macos_arm64_metal,metal,$(1))))))
 # Package key -> upstream file name: linux_x86_64_hip_halo -> linux-x86_64-hip-halo
 asset_name=strata-engine-$(STRATA_ENGINE_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
-asset_name_hy4=strata-hy4-$(STRATA_HY4_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
-asset_name_inkling=strata-inkling-$(STRATA_INKLING_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
-asset_name_glimmer=strata-glimmer-$(STRATA_GLIMMER_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
+
+# ---------------------------------------------------------------------------
+# Engine families besides the Qwen engine. Each one is a separate program
+# shipped as its own packages (file strata-<name>-...), fetched into
+# engines-<name>/ and selected by the launcher with STRATA_ENGINE_FAMILY=<name>
+# (strata-engine). The rules for them come from one template (family_rules,
+# below), so adding a family means: its pins (STRATA_<NAME>_TAG|VERSION|SHA256_<pkg>),
+# its entry in STRATA_FAMILIES, a case in strata-engine, and a prefix in
+# .github/bump_strata.sh. package.sh reads engines-*/ by itself.
+# A family in STRATA_OPTIONAL_FAMILIES may lack a pin for some target: that
+# build gets an empty engines-<name>/ and the launcher refuses the model.
+# ---------------------------------------------------------------------------
+# UPPER:lower:program of each family (pin prefix, directory suffix, engine program).
+STRATA_FAMILIES:=HY4:hy4:strata-hy4 INKLING:inkling:strata-inkling GLIMMER:glimmer:strata-glimmer NEMOCHONK:nemochonk:strata-nemochonk
+STRATA_OPTIONAL_FAMILIES:=GLIMMER
 
 PBS_TRIPLE_linux_x86_64=x86_64-unknown-linux-gnu
 PBS_TRIPLE_linux_aarch64=aarch64-unknown-linux-gnu
@@ -242,7 +289,7 @@ SRC_DIR=sources/strata
 LLAMA_DIR=sources/llama.cpp
 STAMP=.stamp
 
-.PHONY: strata package-stub engine engine-packages engine-packages-hy4 engine-packages-inkling engine-packages-glimmer engine-python engine-source build package test clean purge print-packages print-asset check-pins check-serve-modules
+.PHONY: strata package-stub engine engine-packages $(foreach f,$(STRATA_FAMILIES),engine-packages-$(word 2,$(subst :, ,$(f))) print-asset-$(word 2,$(subst :, ,$(f)))) engine-python engine-source build package test clean purge print-packages print-asset check-pins check-serve-modules
 
 strata:
 	CGO_ENABLED=0 $(GOCMD) build -ldflags "$(LD_FLAGS)" -tags "$(GO_TAGS)" -o strata ./
@@ -253,31 +300,19 @@ print-packages:
 print-asset:
 	@echo "$(call asset_name,$(PKG))"
 
-print-asset-hy4:
-	@echo "$(call asset_name_hy4,$(PKG))"
-
-print-asset-inkling:
-	@echo "$(call asset_name_inkling,$(PKG))"
-
-print-asset-glimmer:
-	@echo "$(call asset_name_glimmer,$(PKG))"
-
 # Fails with one clear line when a pin is malformed (used by
 # scripts/build/strata-pins_test.sh and handy before a bump PR).
 # No recipe below uses $(MAKE): Dockerfile.golang probes `make -n engine`, and
 # make still runs recipe lines that mention $(MAKE) under -n.
 check-pins:
 	@fail=0; \
-	$(foreach v,$(filter STRATA_ENGINE_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_HY4_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_INKLING_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_GLIMMER_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_ENGINE_SHA256_% STRATA_HY4_SHA256_% STRATA_INKLING_SHA256_% STRATA_GLIMMER_SHA256_% PBS_SHA256_%,$(.VARIABLES)),echo '$($(v))' | grep -Eq '^[0-9a-f]{64}$$' || { echo 'bad pin $(v)' >&2; fail=1; }; ) \
+	$(foreach fam,ENGINE $(foreach f,$(STRATA_FAMILIES),$(word 1,$(subst :, ,$(f)))),$(foreach v,$(filter STRATA_$(fam)_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; )) \
+	$(foreach v,$(filter $(foreach fam,ENGINE $(foreach f,$(STRATA_FAMILIES),$(word 1,$(subst :, ,$(f)))),STRATA_$(fam)_SHA256_%) PBS_SHA256_%,$(.VARIABLES)),echo '$($(v))' | grep -Eq '^[0-9a-f]{64}$$' || { echo 'bad pin $(v)' >&2; fail=1; }; ) \
 	echo "$(STRATA_COMMIT)" | grep -Eq '^[0-9a-f]{40}$$' || { echo "bad STRATA_COMMIT" >&2; fail=1; }; \
 	echo "$(LLAMA_CPP_COMMIT)" | grep -Eq '^[0-9a-f]{40}$$' || { echo "bad LLAMA_CPP_COMMIT" >&2; fail=1; }; \
 	exit $$fail
 
-engine: engine-packages engine-packages-hy4 engine-packages-inkling engine-packages-glimmer engine-python engine-source
+engine: engine-packages $(foreach f,$(STRATA_FAMILIES),engine-packages-$(word 2,$(subst :, ,$(f)))) engine-python engine-source
 
 # The upstream engine package(s) for this target, verified and unpacked into
 # engines/<name>/. Each archive is deleted after unpacking to keep the layer small.
@@ -290,26 +325,23 @@ engine-packages:
 	@set -e; \
 	$(foreach pkg,$(STRATA_PACKAGES),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name,$(pkg))' '$(STRATA_ENGINE_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_ENGINE_TAG_$(pkg))' '$(STRATA_ENGINE_VERSION_$(pkg))'; )
 
-# The Hy4-Flash engine package(s) for the same target, into engines-hy4/<name>/.
-# Same package set as above, so the check there already refused an unsupported target.
-engine-packages-hy4:
-	@if [ -z "$(STRATA_PACKAGES)" ]; then exit 1; fi
-	@set -e; \
-	$(foreach pkg,$(STRATA_PACKAGES),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name_hy4,$(pkg))' '$(STRATA_HY4_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_HY4_TAG_$(pkg))' '$(STRATA_HY4_VERSION_$(pkg))' engines-hy4 strata-hy4; )
+# The engine package(s) of a family for the same target, into engines-<name>/.
+# Same package set as above, so the check there already refused an unsupported
+# target. Arguments: NAME (pin prefix), name (directory), program. The template
+# is expanded by $(call), so everything make should read later (when a rule runs,
+# or when asset_name_<name> is called) is escaped with a doubled dollar sign.
+define family_rules
+asset_name_$(2)=$(3)-$$(STRATA_$(1)_VERSION_$$(1))-$$(subst x86-64,x86_64,$$(subst _,-,$$(1))).tar.gz
 
-# The Inkling 2 Mini engine package(s) for the same target, into engines-inkling/<name>/.
-engine-packages-inkling:
-	@if [ -z "$(STRATA_PACKAGES)" ]; then exit 1; fi
-	@set -e; \
-	$(foreach pkg,$(STRATA_PACKAGES),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name_inkling,$(pkg))' '$(STRATA_INKLING_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_INKLING_TAG_$(pkg))' '$(STRATA_INKLING_VERSION_$(pkg))' engines-inkling strata-inkling; )
+print-asset-$(2):
+	@echo "$$(call asset_name_$(2),$$(PKG))"
 
-# The Muse-Glimmer engine package(s) for the same target, into engines-glimmer/<name>/.
-# A package with no Glimmer pin (Linux SYCL: upstream has none) is left out, so that
-# build gets an empty engines-glimmer/ and the launcher refuses the model with a message.
-engine-packages-glimmer:
-	@if [ -z "$(STRATA_PACKAGES)" ]; then exit 1; fi
-	@set -e; mkdir -p engines-glimmer; \
-	$(foreach pkg,$(STRATA_PACKAGES),$(if $(STRATA_GLIMMER_SHA256_$(pkg)),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name_glimmer,$(pkg))' '$(STRATA_GLIMMER_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_GLIMMER_TAG_$(pkg))' '$(STRATA_GLIMMER_VERSION_$(pkg))' engines-glimmer strata-glimmer; ,echo 'strata: Strata has no Muse-Glimmer package for $(pkg); the image will not run that model'; ))
+engine-packages-$(2):
+	@if [ -z "$$(STRATA_PACKAGES)" ]; then exit 1; fi
+	@set -e; mkdir -p engines-$(2); \
+	$$(foreach pkg,$$(STRATA_PACKAGES),$$(if $$(if $$(filter $(1),$$(STRATA_OPTIONAL_FAMILIES)),$$(STRATA_$(1)_SHA256_$$(pkg)),yes),sh ./fetch-engine.sh '$$(call engine_dir,$$(pkg))' '$$(call asset_name_$(2),$$(pkg))' '$$(STRATA_$(1)_SHA256_$$(pkg))' '$$(STRATA_REPO)/releases/download/$$(STRATA_$(1)_TAG_$$(pkg))' '$$(STRATA_$(1)_VERSION_$$(pkg))' engines-$(2) $(3); ,echo 'strata: Strata has no $(3) package for $$(pkg); the image will not run that model'; ))
+endef
+$(foreach f,$(STRATA_FAMILIES),$(eval $(call family_rules,$(word 1,$(subst :, ,$(f))),$(word 2,$(subst :, ,$(f))),$(word 3,$(subst :, ,$(f))))))
 
 # Portable CPython plus the pinned, hash-checked packages the helper imports.
 engine-python:
@@ -357,12 +389,25 @@ endef
 # chat template and serve/ling32_dialect.py when it inspects a Ling 3.2 one,
 # so both files ship too (Strata v0.2.27).
 # serve/frontend.py also imports serve/nemochonk_dialect.py (Strata v0.2.37),
-# so it ships. NemoChonk models are not supported: they also need upstream's
-# strata_control package, which the backend does not ship.
+# so it ships. NemoChonk also needs upstream's strata_control package; only
+# strata_control/nemochonk_family.py ships (see below).
 # Since v0.2.38 serve/frontend.py also imports serve/muse_dialect.py (Muse tool
 # calls), serve/dsml.py (the dsml output parser) and serve/server_parts/opencc_filter.py
 # (the display-field filter); the last is the only file of that package that ships,
 # with its __init__.py.
+# Shared files for the families that are not all wired yet (NemoChonk is, Qwen4 and
+# Ling 3.2 are not) are fetched so that each family can be added without a
+# change to this list and so that the module check covers them: the tokenizer
+# tools (tools/nemochonk_tokenizer.py, tools/qwen4_tok_intake.py,
+# tools/ling32_tokenizer.py), the NemoChonk picture helper
+# (serve/nemochonk_images.py) and strata_control/nemochonk_family.py, which
+# nemochonk_dialect.py and nemochonk_tokenizer.py import lazily. Of the
+# strata_control package only that module ships, with an empty __init__.py
+# written here (upstream's imports most of the package). The NemoChonk family uses
+# tools/nemochonk_tokenizer.py, serve/nemochonk_images.py and nemochonk_family.py;
+# the files of the other two are not used yet. serve/ds_pictures.py (DeepSeek V4.1) is not fetched: it imports
+# strata_control.dsv41_family and serve.server, which the DeepSeek family will
+# have to settle.
 # Since v0.2.15 iq_pack.py uses strata_gguf by default. llama.cpp's gguf-py,
 # fetched at the commit Strata pins into third_party/llama.cpp/gguf-py under
 # the Strata tree, stays available as the STRATA_GGUF_PY alternative.
@@ -372,7 +417,7 @@ engine-source:
 	rm -rf $(SRC_DIR) strata-src; mkdir -p $(SRC_DIR) strata-src; \
 	cd $(SRC_DIR) && git init -q && git remote add origin $(STRATA_REPO) && \
 	git sparse-checkout init --no-cone && \
-	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_gguf_core.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /serve/nemochonk_dialect.py /serve/muse_dialect.py /serve/dsml.py /serve/server_parts/__init__.py /serve/server_parts/opencc_filter.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_gguf_core.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py /terminal/serve/nemochonk_dialect.py /terminal/serve/muse_dialect.py /terminal/serve/dsml.py /terminal/serve/server_parts/__init__.py /terminal/serve/server_parts/opencc_filter.py && \
+	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_gguf_core.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /serve/nemochonk_dialect.py /serve/muse_dialect.py /serve/dsml.py /serve/server_parts/__init__.py /serve/server_parts/opencc_filter.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_gguf_core.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py /terminal/serve/nemochonk_dialect.py /terminal/serve/muse_dialect.py /terminal/serve/dsml.py /terminal/serve/server_parts/__init__.py /terminal/serve/server_parts/opencc_filter.py /tools/nemochonk_tokenizer.py /tools/qwen4_tok_intake.py /tools/ling32_tokenizer.py /serve/nemochonk_images.py /terminal/tools/nemochonk_tokenizer.py /terminal/tools/qwen4_tok_intake.py /terminal/tools/ling32_tokenizer.py /terminal/serve/nemochonk_images.py /terminal/strata_control/nemochonk_family.py && \
 	git fetch -q --depth 1 --filter=blob:none origin $(STRATA_COMMIT) && \
 	git checkout -q FETCH_HEAD; \
 	cd "$(CURDIR)"; \
@@ -386,10 +431,12 @@ engine-source:
 	mkdir -p strata-src/tools strata-src/serve strata-src/third_party/llama.cpp; \
 	cp $(SRC_DIR)/LICENSE strata-src/LICENSE; \
 	PYSRC=$(SRC_DIR); [ -d $(SRC_DIR)/terminal/tools ] && PYSRC=$(SRC_DIR)/terminal; \
-	cp $$PYSRC/tools/hy4_tokenizer.py $$PYSRC/tools/inkling_tokenizer.py $$PYSRC/tools/strata_tokenizer.py $$PYSRC/tools/iq_pack.py $$PYSRC/tools/exit_with_parent.py $$PYSRC/tools/gguf_reader.py $$PYSRC/tools/_paths.py $$PYSRC/tools/strata_gguf.py $$PYSRC/tools/strata_gguf_core.py $$PYSRC/tools/strata_quants.py $$PYSRC/tools/strata_quant_tables.py strata-src/tools/; \
+	cp $$PYSRC/tools/nemochonk_tokenizer.py $$PYSRC/tools/qwen4_tok_intake.py $$PYSRC/tools/ling32_tokenizer.py $$PYSRC/tools/hy4_tokenizer.py $$PYSRC/tools/inkling_tokenizer.py $$PYSRC/tools/strata_tokenizer.py $$PYSRC/tools/iq_pack.py $$PYSRC/tools/exit_with_parent.py $$PYSRC/tools/gguf_reader.py $$PYSRC/tools/_paths.py $$PYSRC/tools/strata_gguf.py $$PYSRC/tools/strata_gguf_core.py $$PYSRC/tools/strata_quants.py $$PYSRC/tools/strata_quant_tables.py strata-src/tools/; \
 	cp -r $(LLAMA_DIR)/gguf-py strata-src/third_party/llama.cpp/gguf-py; \
 	cp $(LLAMA_DIR)/LICENSE strata-src/third_party/llama.cpp/LICENSE; \
-	cp $$PYSRC/serve/__init__.py $$PYSRC/serve/frontend.py $$PYSRC/serve/hy4_dialect.py $$PYSRC/serve/inkling_dialect.py $$PYSRC/serve/qwen4_dialect.py $$PYSRC/serve/ling32_dialect.py $$PYSRC/serve/nemochonk_dialect.py $$PYSRC/serve/muse_dialect.py $$PYSRC/serve/dsml.py $$PYSRC/serve/toolformat.py strata-src/serve/; \
+	cp $$PYSRC/serve/__init__.py $$PYSRC/serve/frontend.py $$PYSRC/serve/hy4_dialect.py $$PYSRC/serve/inkling_dialect.py $$PYSRC/serve/qwen4_dialect.py $$PYSRC/serve/ling32_dialect.py $$PYSRC/serve/nemochonk_dialect.py $$PYSRC/serve/muse_dialect.py $$PYSRC/serve/dsml.py $$PYSRC/serve/toolformat.py $$PYSRC/serve/nemochonk_images.py strata-src/serve/; \
+	mkdir -p strata-src/strata_control; : > strata-src/strata_control/__init__.py; \
+	cp $$PYSRC/strata_control/nemochonk_family.py strata-src/strata_control/; \
 	mkdir -p strata-src/serve/server_parts; \
 	cp $$PYSRC/serve/server_parts/__init__.py $$PYSRC/serve/server_parts/opencc_filter.py strata-src/serve/server_parts/; \
 	touch strata-src/$(STAMP)-$(STRATA_COMMIT)
@@ -418,4 +465,4 @@ clean:
 
 # Also drops everything fetched: engines, Python, sources and downloads.
 purge: clean
-	rm -rf engines engines-hy4 engines-inkling engines-glimmer python strata-src sources downloads
+	rm -rf engines engines-hy4 engines-inkling engines-glimmer engines-nemochonk python strata-src sources downloads

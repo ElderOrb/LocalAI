@@ -152,7 +152,9 @@
     "imported": "已导入「{{title}}」。",
     "importFailed": "无法导入聊天：{{message}}",
     "modelChanged": "下一轮将使用 {{model}}。",
-    "windowSet": "{{model}} 的上下文窗口现在是 {{window}} 个 token。"
+    "windowSet": "{{model}} 的上下文窗口现在是 {{window}} 个 token。",
+    "focusModeAutoCollapsed": "专注模式已自动收起侧边栏",
+    "dontShowAgain": "不再提示"
   },
   "menu": {
     "trigger": "聊天",
@@ -252,7 +254,8 @@
   "message": {
     "you": "你",
     "assistant": "助手",
-    "loopRun": "循环第 {{run}} 次"
+    "loopRun": "循环第 {{run}} 次",
+    "wake": "等待已结束"
   },
   "error": {
     "title": "回复失败",
@@ -295,7 +298,7 @@
       "timeout": "请重试,或使用更小或更快的模型。",
       "cancelled": "准备好后请重试。",
       "model_backend_outdated": "请管理员更新后端,然后重试。",
-      "model_backend_outdated_admin": "请在“更新”页面更新后端,然后重试。"
+      "model_backend_outdated_admin": "请在“变更”页面更新后端,然后重试。"
     },
     "openBackends": "打开后端",
     "titleInterrupted": "回复被中断",
@@ -310,7 +313,7 @@
     "updateBackendBusy": "正在更新...",
     "updateBackendStarted": "{{backend}} 的更新已开始。完成后请重试。",
     "updateBackendFailed": "无法开始更新。",
-    "openUpdates": "打开更新页面"
+    "openUpdates": "打开变更"
   },
   "slash": {
     "group": {
@@ -617,6 +620,8 @@
       "fetch": "已获取",
       "websearch": "已在网上搜索",
       "webfetch": "已读取",
+      "recall": "已读取较早的消息",
+      "recallsearch": "已在较早的消息中搜索",
       "delegate": "已询问智能体",
       "used": "已使用"
     },
@@ -632,6 +637,7 @@
     "minutes": "{{min}} 分 {{sec}} 秒",
     "tool": "工具",
     "input": "输入",
+    "confirmed": "已确认",
     "showLess": "收起",
     "running": "运行中",
     "failed": "失败",
@@ -739,6 +745,8 @@
       "search": "正在搜索",
       "list": "正在列出",
       "read": "正在读取",
+      "recall": "正在读取较早的消息",
+      "recallsearch": "正在搜索较早的消息",
       "create": "正在创建",
       "write": "正在写入",
       "change": "正在修改",
@@ -1240,14 +1248,5 @@
     "closed": "这些操作已结束。",
     "gone": "此操作已不可用。",
     "failed": "无法保存你的选择。"
-  },
-  "wait": {
-    "agent": "<b>等待中：</b>此智能体有 {{going}}/{{limit}} 个运行在进行。有运行结束时开始您的运行。",
-    "server": "<b>等待中：</b>此服务器有 {{going}}/{{limit}} 个智能体运行在进行。有运行结束时开始您的运行。",
-    "next": "排在下一个。已等待自 {{since}}。",
-    "place": "排队第 {{place}} 位。已等待自 {{since}}。",
-    "stop": "停止等待",
-    "placeholder": "您的消息正在排队。您仍可继续输入；它会在这条之后发送。",
-    "lapsed": "未开始：它等待此智能体的空闲运行 {{minutes}} 分钟后放弃。您的消息已保留。"
   }
 }

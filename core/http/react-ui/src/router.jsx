@@ -83,17 +83,15 @@ const ChatConversion = page('chats', () => import('./pages/ChatConversion'))
 const Proposals = page('chats', () => import('./pages/Proposals'))
 const Models = page('models', () => import('./pages/Models'))
 const ManageRedirect = page('manage', () => import('./pages/ManageRedirect'))
-// Referenced only from JSX below — same blind spot as Activity further down.
+// Referenced only from JSX below — same blind spot as Changes further down.
 // eslint-disable-next-line no-unused-vars
 const AdminOverview = page('operate', () => import('./pages/AdminOverview'))
 const Backends = page('backends', () => import('./pages/Backends'))
-const Updates = page('updates', () => import('./pages/Updates'))
 const UpdateBackend = page('update-backend', () => import('./pages/UpdateBackend'))
-// Only referenced from JSX below, which eslint cannot see without
-// eslint-plugin-react. Suppressed here rather than left to widen the file's
-// warning count; the surrounding page consts predate the lint baseline.
+// Referenced only from JSX below, which eslint cannot see without
+// eslint-plugin-react.
 // eslint-disable-next-line no-unused-vars
-const Activity = page('activity', () => import('./pages/Activity'))
+const Changes = page('changes', () => import('./pages/Changes'))
 const Settings = page('settings', () => import('./pages/Settings'))
 const Traces = page('traces', () => import('./pages/Traces'))
 const P2P = page('p2p', () => import('./pages/P2P'))
@@ -121,6 +119,7 @@ const NodeDetail = page(null, () => import('./pages/NodeDetail'))
 const SplitWorkerDetail = page(null, () => import('./pages/SplitWorkerDetail'))
 // eslint-disable-next-line no-unused-vars
 const AddNode = page(null, () => import('./pages/AddNode'))
+const JoinInstance = page(null, () => import('./pages/JoinInstance'))
 const NotFound = page(null, () => import('./pages/NotFound'))
 // The UI primitives in every state: a reference for developers and the
 // fixture of e2e/ui-primitives.spec.js. Admin only and not in the navigation.
@@ -135,7 +134,6 @@ const TrafficOverview = page('traffic', () => import('./pages/TrafficOverview'))
 // eslint-disable-next-line no-unused-vars
 const TrafficModels = page(null, () => import('./pages/TrafficModels'))
 // eslint-disable-next-line no-unused-vars
-const TrafficHost = page(null, () => import('./pages/TrafficHost'))
 // eslint-disable-next-line no-unused-vars
 const Prometheus = page(null, () => import('./pages/Prometheus'))
 // eslint-disable-next-line no-unused-vars
@@ -167,7 +165,7 @@ import AdminLayout from './components/admin/AdminLayout'
 import { AddonRegistryProvider } from './addons/registry'
 import { useAuth } from './context/AuthContext'
 import { NavigationProvider, useNavigation } from './context/NavigationContext'
-import { bareChatsRedirect, chatsRedirect } from './utils/legacyRoutes'
+import { bareChatsRedirect, changesRedirect, chatsRedirect } from './utils/legacyRoutes'
 import { legacyAddonsHub } from './components/hub/hubConfig'
 import { useHubAuth } from './components/hub/useHubAuth'
 
@@ -177,6 +175,13 @@ import { useHubAuth } from './components/hub/useHubAuth'
 function ChatsRedirect() {
   const { pathname, search, hash } = useLocation()
   return <Navigate to={chatsRedirect(pathname, search, hash)} replace />
+}
+
+// Updates and Activity are the tabs of Changes now. The filter and the run of an
+// old address are kept, so a stored notification opens what it is about.
+function ChangesRedirect() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={changesRedirect(pathname, search, hash)} replace />
 }
 
 // /app/chats/<id> is a transcript. /app/chats with no id is the empty chat
@@ -346,13 +351,16 @@ const appChildren = [
     children: [
       { path: 'operate', element: <Admin><AdminOverview /></Admin> },
       { path: 'backends', element: <Admin><Backends /></Admin> },
-      { path: 'activity', element: <Admin><Activity /></Admin> },
-      { path: 'updates', element: <Admin><Updates /></Admin> },
+      { path: 'changes', element: <Admin><Changes /></Admin> },
+      // The two pages that Changes replaced: stored notifications link to them.
+      { path: 'activity', element: <Admin><ChangesRedirect /></Admin> },
+      { path: 'updates', element: <Admin><ChangesRedirect /></Admin> },
       { path: 'updates/backend/:name', element: <Admin><UpdateBackend /></Admin> },
       { path: 'settings', element: <Admin><Settings /></Admin> },
       { path: 'traffic', element: <Admin><TrafficOverview /></Admin> },
       { path: 'traffic/models', element: <Admin><TrafficModels /></Admin> },
-      { path: 'traffic/host', element: <Admin><TrafficHost /></Admin> },
+      // The host readings moved to the Workers page.
+      { path: 'traffic/host', element: <Navigate to="/app/nodes" replace /> },
       { path: 'traffic/prometheus', element: <Admin><Prometheus /></Admin> },
       { path: 'traces', element: <Admin><Traces /></Admin> },
       { path: 'traces/:id', element: <Admin><TracePage /></Admin> },
@@ -364,6 +372,7 @@ const appChildren = [
       { path: 'p2p/groups', element: <Admin><P2PGroups /></Admin> },
       { path: 'nodes', element: <Admin><Nodes /></Admin> },
       { path: 'nodes/add', element: <Admin><AddNode /></Admin> },
+      { path: 'nodes/join', element: <Admin><JoinInstance /></Admin> },
       { path: 'nodes/split/:id', element: <Admin><SplitWorkerDetail /></Admin> },
       { path: 'nodes/:id', element: <Admin><NodeDetail /></Admin> },
       { path: 'scheduling', element: <Admin><Placement view="rules" /></Admin> },

@@ -159,7 +159,9 @@ func (a *Application) initStudioService() {
 		HelperModels:      a.studioHelperModels,
 		RemoteModels:      a.studioRemoteModels,
 		PageConsents:      a.studioPageConsents(),
+		PageGrants:        a.studioPageGrants(),
 		PageErrors:        a.studioPageErrors(),
+		PageUsage:         a.studioPageUsage(),
 		SharedFolderAudit: a.studioSharedFolderAudit(),
 		Proposals:         a.studioProposalStore(),
 		UserSetting:       a.studioUserSetting,
@@ -257,10 +259,7 @@ func (a *Application) initStudioService() {
 	}
 	deps.IsAdmin = a.studioIsAdmin
 	deps.ToolPins = a.studioToolPins
-	if d := a.Distributed(); d != nil && d.Replies != nil && a.applicationConfig.Distributed.ChatWorkers && !a.applicationConfig.Distributed.ChatWorker {
-		// A start that reaches no chat worker runs on this frontend.
-		deps.Workers = nodes.NewChatStarter(d.Replies, nodes.WithChatStartTimeout(a.applicationConfig.Distributed.ChatStartTimeout))
-	}
+	deps.Workers = a.studioChatWorkers()
 	if a.applicationConfig.Distributed.ChatWorker {
 		deps.RunLimit = a.studioWorkerRunLimit
 		deps.MaxWorkerTurns = a.applicationConfig.Distributed.ChatWorkerMaxTurns
@@ -350,6 +349,9 @@ func (a *Application) startStudioReaper(svc *studio.Service) {
 	// It also starts the runs that wait for a free place of an agent (runs at
 	// once), in case the end of a run on another frontend did not.
 	sweep := func() {
+		if _, err := svc.SweepHolds(ctx); err != nil {
+			xlog.Warn("Chats: could not go on with the messages of an edit that was left open", "error", err)
+		}
 		if _, err := svc.SweepWaitLine(ctx); err != nil {
 			xlog.Warn("Chats: could not start the runs that wait for an agent", "error", err)
 		}
@@ -449,8 +451,8 @@ func (a *Application) studioModelConfig(model string) (config.ModelConfig, bool)
 // studioContextTokens is the context window a request to the model can use. A
 // config without context_size runs the backend with its default window, so that
 // is the limit (the same one /v1/models/capabilities reports), not a guess of
-// the harness. Zero only for a model with no local config (a remote one), whose
-// window is not known here.
+// the harness. Zero when the window is not known here: a model with no local
+// config, or a proxied one without context_size.
 func (a *Application) studioContextTokens(model string) int {
 	cfg, ok := a.studioModelConfig(model)
 	if !ok {
@@ -914,6 +916,30 @@ func (a *Application) studioPageConsents() pages.ConsentStore {
 	return st
 }
 
+// studioPageGrants opens the store of the author grants of pages, like the
+// consents: the auth database (shared by the frontends of a cluster, so a
+// revoke holds on every frontend at the next call), a file under the data
+// path, or memory.
+func (a *Application) studioPageGrants() pages.GrantStore {
+	var (
+		st  pages.GrantStore
+		err error
+	)
+	switch {
+	case a.authDB != nil:
+		st, err = pages.NewGORMGrants(a.authDB)
+	case a.applicationConfig.DataPath != "":
+		st, err = pages.NewJSONGrants(filepath.Join(a.applicationConfig.DataPath, "chats", "pages"))
+	default:
+		st, err = pages.NewJSONGrants("")
+	}
+	if err != nil {
+		xlog.Warn("Chats: the author grants of pages are kept in memory", "error", err)
+		st, _ = pages.NewJSONGrants("")
+	}
+	return st
+}
+
 // studioPageErrors opens the store of the runtime errors of the pages, like the
 // consents: the auth database (shared by the frontends of a cluster), a file
 // under the data path, or memory.
@@ -933,6 +959,22 @@ func (a *Application) studioPageErrors() pages.ErrorStore {
 	if err != nil {
 		xlog.Warn("Chats: the errors of the pages are kept in memory", "error", err)
 		st, _ = pages.NewJSONErrors("")
+	}
+	return st
+}
+
+// studioPageUsage opens the store of the daily token budgets of the
+// author-mode calls of pages: the auth database, shared by the frontends of a
+// cluster, or memory. Without an auth database no viewer is signed in, so no
+// author-mode call runs and memory is enough.
+func (a *Application) studioPageUsage() pages.UsageStore {
+	if a.authDB == nil {
+		return pages.NewMemoryUsage()
+	}
+	st, err := pages.NewGORMUsage(a.authDB)
+	if err != nil {
+		xlog.Warn("Chats: the budgets of the page grants are kept in memory", "error", err)
+		return pages.NewMemoryUsage()
 	}
 	return st
 }
@@ -957,4 +999,18 @@ func (a *Application) effectiveChat(ctx context.Context, principal, chatID strin
 	}
 	// Without the studio service no chat has a project to apply.
 	return a.studioStore.GetChat(ctx, principal, chatID) // raw read allowed here, see the source guard in the studio specs
+}
+
+// studioChatWorkers returns the seam that hands the start of an unattended run
+// to a chat worker, or nil when every run stays on this process. Chat workers
+// exist only in distributed mode. A single-machine instance that accepts
+// workers (--accept-workers) has none, whatever workers are connected: its
+// agent runs, jobs and chats run in this process.
+func (a *Application) studioChatWorkers() studio.ChatWorkers {
+	d := a.Distributed()
+	if d == nil || d.Replies == nil || !a.applicationConfig.Distributed.ChatWorkers || a.applicationConfig.Distributed.ChatWorker {
+		return nil
+	}
+	// A start that reaches no chat worker runs on this frontend.
+	return nodes.NewChatStarter(d.Replies, nodes.WithChatStartTimeout(a.applicationConfig.Distributed.ChatStartTimeout))
 }

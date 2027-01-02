@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/gallery/importers"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	httpUtils "github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
@@ -110,6 +111,7 @@ func ImportModelURIEndpoint(cl *config.ModelConfigLoader, appConfig *config.Appl
 		}
 
 		galleryService.EnqueueModelOp(galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+			Origin: changeorigin.Of(c),
 			Req: gallery.GalleryModel{
 				Overrides: map[string]any{},
 			},
@@ -203,6 +205,11 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 		// Validate without calling SetDefaults() — runtime defaults should not
 		// be persisted to disk. SetDefaults() is called when loading configs
 		// for inference via LoadModelConfigsFromPath().
+		if modelConfig.DefinesStdioMCP() {
+			if err := appConfig.MCPStdioError(); err != nil {
+				return c.JSON(http.StatusBadRequest, ModelResponse{Success: false, Error: err.Error()})
+			}
+		}
 		if valid, vErr := modelConfig.Validate(); !valid {
 			msg := "Invalid configuration"
 			if vErr != nil {
@@ -247,7 +254,7 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 		}
 
 		if backend, ok := bodyMap["backend"].(string); ok {
-			bodyMap["backend"] = model.ResolveBrandName(backend)
+			bodyMap["backend"] = model.ResolveModelBackend(backend)
 		}
 
 		var yamlData []byte
@@ -299,6 +306,7 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 				opcache.Set(modelConfig.Name, jobUUID.String())
 			}
 			gs.EnqueueModelOp(galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+				Origin:             changeorigin.Of(c),
 				Req:                gallery.GalleryModel{Overrides: map[string]any{}},
 				ID:                 jobUUID.String(),
 				GalleryElementName: modelConfig.Name,

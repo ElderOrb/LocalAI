@@ -9,20 +9,21 @@ import (
 	"github.com/mudler/xlog"
 )
 
-// DefaultHistorySize bounds the in-memory record of finished operations. The
-// Activity page is a "what just happened" view, not an audit log: 50 entries
-// covers a full onboarding session and costs a few kilobytes. Durable history
-// belongs in distributed.GalleryStore, which already persists terminal status.
+// DefaultHistorySize bounds the in-memory record of finished operations, which
+// answers only when the change log (distributed.ChangeLogStore) cannot.
 const DefaultHistorySize = 50
 
 // OpRecord is a finished operation. Field names match the JSON the Activity
 // page consumes, so the handler can return the slice unwrapped.
 type OpRecord struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	JobID       string `json:"jobID"`
-	IsBackend   bool   `json:"isBackend"`
-	NodeID      string `json:"nodeID,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	JobID     string `json:"jobID"`
+	IsBackend bool   `json:"isBackend"`
+	NodeID    string `json:"nodeID,omitempty"`
+	// IsAddon and IsPlugin tell an add-on or a plugin from a model.
+	IsAddon     bool   `json:"isAddon,omitempty"`
+	IsPlugin    bool   `json:"isPlugin,omitempty"`
 	TaskType    string `json:"taskType"`
 	Outcome     string `json:"outcome"`
 	Error       string `json:"error,omitempty"`
@@ -31,7 +32,21 @@ type OpRecord struct {
 	Unconfirmed bool   `json:"unconfirmed,omitempty"` // the outcome of a backend upgrade is not known
 	// Warnings are what the operation noted without failing, such as a GGUF
 	// scan finding. Only the in-memory record carries them.
-	Warnings   []string  `json:"warnings,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
+	// FromVersion and ToVersion are the versions before and after, and Source
+	// and UserID say who asked. Each is empty when the server does not know it,
+	// as for every operation from before the change log.
+	FromVersion string `json:"fromVersion,omitempty"`
+	ToVersion   string `json:"toVersion,omitempty"`
+	Source      Source `json:"source,omitempty"`
+	UserID      string `json:"userID,omitempty"`
+	// InRun is an operation of an upgrade run, which keeps it too.
+	InRun bool `json:"inRun,omitempty"`
+	// WasPaused is an install that was paused, so its time is not its length.
+	WasPaused bool `json:"wasPaused,omitempty"`
+	// Imported is an install from a URL or a config: its name is in no gallery,
+	// so it cannot be asked for again by it.
+	Imported   bool      `json:"imported,omitempty"`
 	StartedAt  time.Time `json:"startedAt"`
 	FinishedAt time.Time `json:"finishedAt"`
 }
@@ -39,6 +54,9 @@ type OpRecord struct {
 // TaskUpgrade is the task type of a backend upgrade, in a record and in the
 // /api/operations payload. The others are "installation" and "deletion".
 const TaskUpgrade = "upgrade"
+
+// TaskRollback is the task type of a roll back to the previous version.
+const TaskRollback = "rollback"
 
 // Outcome values.
 const (
@@ -57,9 +75,12 @@ const (
 func IsDeleteOpType(opType string) bool  { return strings.HasSuffix(opType, "_delete") }
 func IsBackendOpType(opType string) bool { return strings.HasPrefix(opType, "backend_") }
 func IsUpgradeOpType(opType string) bool { return strings.HasSuffix(opType, "_upgrade") }
+func IsRollbackOpType(opType string) bool {
+	return strings.HasSuffix(opType, "_rollback")
+}
 
 // recordFromStore maps a persisted gallery operation onto the record shape the
-// Activity page consumes, so the store-backed and ring-backed reads of the same
+// Changes page consumes, so the store-backed and ring-backed reads of the same
 // operation are indistinguishable to the page.
 func recordFromStore(op distributed.GalleryOperationRecord) OpRecord {
 	// UpsertCacheKey lands when the request is admitted, which is after the row
@@ -94,6 +115,8 @@ func recordFromStore(op distributed.GalleryOperationRecord) OpRecord {
 		rec.TaskType = "deletion"
 	} else if IsUpgradeOpType(op.OpType) {
 		rec.TaskType = TaskUpgrade
+	} else if IsRollbackOpType(op.OpType) {
+		rec.TaskType = TaskRollback
 	}
 
 	// ListTerminal only returns these three statuses, and they are the same

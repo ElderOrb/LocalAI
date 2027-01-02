@@ -7,6 +7,13 @@ import (
 )
 
 func TranscriptionResponse(tr *TranscriptionResult, resFmt TranscriptionResponseFormatType) string {
+	// Some backends return the text without segments (llama-cpp audio
+	// models, localai-proxy with a plain JSON upstream). The plain-text
+	// format is built from the segments, so it would come back empty.
+	if resFmt == TranscriptionResponseFormatText && len(tr.Segments) == 0 {
+		return strings.TrimSpace(tr.Text)
+	}
+
 	var out string
 	if resFmt == TranscriptionResponseFormatLrc {
 		out = "[by:LocalAI]\n[re:LocalAI]\n"
@@ -20,13 +27,21 @@ func TranscriptionResponse(tr *TranscriptionResult, resFmt TranscriptionResponse
 			m := s.Start.Milliseconds()
 			out += fmt.Sprintf("\n[%02d:%02d:%02d] %s", m/60000, (m/1000)%60, (m%1000)/10, strings.TrimSpace(s.Text))
 		case TranscriptionResponseFormatSrt:
-			out += fmt.Sprintf("\n\n%d\n%s --> %s\n%s", i+1, durationStr(s.Start, ','), durationStr(s.End, ','), strings.TrimSpace(s.Text))
+			// Cues are separated by a blank line; the file starts with the
+			// number of the first one.
+			if i > 0 {
+				out += "\n\n"
+			}
+			out += fmt.Sprintf("%d\n%s --> %s\n%s", i+1, durationStr(s.Start, ','), durationStr(s.End, ','), strings.TrimSpace(s.Text))
 		case TranscriptionResponseFormatVtt:
 			out += fmt.Sprintf("\n\n%s --> %s\n%s\n", durationStr(s.Start, '.'), durationStr(s.End, '.'), strings.TrimSpace(s.Text))
 		case TranscriptionResponseFormatText:
 			fallthrough
 		default:
-			out += fmt.Sprintf("\n%s", strings.TrimSpace(s.Text))
+			if i > 0 {
+				out += "\n"
+			}
+			out += strings.TrimSpace(s.Text)
 		}
 	}
 

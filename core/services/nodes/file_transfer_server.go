@@ -415,7 +415,11 @@ func releaseEphemeralStagingRequest(ctx context.Context, stagingDir, requestID s
 		}
 		for _, entry := range entries {
 			if entry.IsDir() {
-				releaseErrors = append(releaseErrors, fmt.Errorf("unexpected directory in ephemeral request %q", filepath.Join(requestDir, entry.Name())))
+				// Staged inputs are flat, so this is a directory a backend
+				// wrote its output into. RemoveAll does not follow links.
+				if err := os.RemoveAll(filepath.Join(requestDir, entry.Name())); err != nil {
+					releaseErrors = append(releaseErrors, fmt.Errorf("releasing directory %q: %w", entry.Name(), err))
+				}
 				continue
 			}
 			key := filepath.ToSlash(filepath.Join("ephemeral", category.Name(), requestID, entry.Name()))
@@ -423,6 +427,8 @@ func releaseEphemeralStagingRequest(ctx context.Context, stagingDir, requestID s
 				releaseErrors = append(releaseErrors, fmt.Errorf("releasing %q: %w", key, err))
 			}
 		}
+		// Gone already unless a directory was the last entry.
+		_ = os.Remove(requestDir)
 	}
 	return errors.Join(releaseErrors...)
 }
@@ -1370,6 +1376,10 @@ func registerBackendLogHandlers(mux *http.ServeMux, token string, logStore *mode
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		if process, ok := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/v1/backend-logs/"), hideOutputSuffix); ok && r.Method == http.MethodPost {
+			hideBackendOutput(w, r, logStore, process)
+			return
+		}
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -1393,7 +1403,11 @@ func registerBackendLogHandlers(mux *http.ServeMux, token string, logStore *mode
 		// REST: return buffered lines
 		modelID, _ := url.PathUnescape(rest)
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(logStore.GetLines(modelID)); err != nil {
+		lines := logStore.GetLines
+		if run := r.URL.Query().Get("run"); run != "" {
+			lines = func(id string) []model.BackendLogLine { return logStore.GetRunLines(id, run) }
+		}
+		if err := json.NewEncoder(w).Encode(lines(modelID)); err != nil {
 			xlog.Warn("Failed to encode backend-logs lines", "model", modelID, "error", err)
 		}
 	})

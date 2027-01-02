@@ -115,8 +115,6 @@ var defaultImporters = []Importer{
 	// ASR (Batch 1)
 	&WhisperImporter{},
 	&MoonshineImporter{},
-	&NemoImporter{},
-	&FasterWhisperImporter{},
 	&QwenASRImporter{},
 	&FunASRImporter{},
 	// ParakeetCppImporter matches only parakeet GGUFs (<arch>-<size>-<quant>.gguf);
@@ -127,6 +125,8 @@ var defaultImporters = []Importer{
 	// (moss-transcribe[-<quant>].gguf); like parakeet-cpp it stays ahead of
 	// LlamaCPPImporter so its .gguf bundles aren't claimed by the generic GGUF importer.
 	&MossTranscribeCppImporter{},
+	// TinyASRImporter matches only .tzf packs, a format of its own.
+	&TinyASRImporter{},
 	// TTS (Batch 2)
 	&PiperImporter{},
 	&BarkImporter{},
@@ -136,7 +136,6 @@ var defaultImporters = []Importer{
 	&KittenTTSImporter{},
 	&ChatterboxImporter{},
 	&VibeVoiceCppImporter{},
-	&CoquiImporter{},
 	// Image/Video (Batch 3)
 	&StableDiffusionGGMLImporter{},
 	// Trellis2CppImporter (TRELLIS.2 image-to-3D, native C++/ggml port) must
@@ -248,6 +247,14 @@ func Registry() []Importer {
 }
 
 func hasYAMLExtension(uri string) bool {
+	// A URL can carry a query string or fragment after the file name, as in
+	// the ".../resolve/main/model.yaml?download=true" links Hugging Face
+	// hands out, so only the path counts for a URL.
+	if downloader.URI(uri).LooksLikeURL() {
+		if i := strings.IndexAny(uri, "?#"); i >= 0 {
+			uri = uri[:i]
+		}
+	}
 	return strings.HasSuffix(uri, ".yaml") || strings.HasSuffix(uri, ".yml")
 }
 
@@ -259,10 +266,10 @@ func resolvePreferredBackend(preferences json.RawMessage) json.RawMessage {
 		return preferences
 	}
 	backend, ok := m["backend"].(string)
-	if !ok || model.ResolveBrandName(backend) == backend {
+	if !ok || model.ResolveModelBackend(backend) == backend {
 		return preferences
 	}
-	m["backend"] = model.ResolveBrandName(backend)
+	m["backend"] = model.ResolveModelBackend(backend)
 	out, err := json.Marshal(m)
 	if err != nil {
 		return preferences

@@ -30,7 +30,9 @@ The backend accepts text-to-video and start-image conditioning through `/video`.
 LTX-2 also accepts an `end_image`. Converted Wan2.1/Wan2.2 checkpoints must be
 configured as a local model directory and do not support `end_image`. Useful
 backend-specific `params` include `pipeline` and `tiling` for LTX-2, and
-`scheduler`, `shift`, and `tiling` for Wan.
+`scheduler`, `shift`, and `tiling` for Wan. The text encoder of LTX-2 is a
+setting of the model, not of a request: set `text_encoder_repo:<repository>` in
+its `options`.
 
 ## API
 
@@ -56,14 +58,18 @@ The request body is JSON with the following fields:
 | `height`          | `int`    | No       | backend | Video height in pixels; omit it to get the model's own default canvas |
 | `num_frames`      | `int`    | No       |         | Number of frames                                         |
 | `fps`             | `int`    | No       |         | Frames per second                                        |
-| `seconds`         | `string` | No       |         | Duration in seconds                                      |
+| `seconds`         | `string` | No       |         | Duration in seconds, above 0 and at most 30. LocalAI multiplies it by `fps` (24 when unset) to get `num_frames`; ignored when `num_frames` is set |
 | `size`            | `string` | No       |         | Size specification (alternative to width/height)         |
 | `input_reference` | `string` | No       |         | Input reference for the generation                       |
-| `seed`            | `int`    | No       |         | Random seed for reproducibility                          |
-| `cfg_scale`       | `float`  | No       |         | Classifier-free guidance scale                           |
-| `step`            | `int`    | No       |         | Number of inference steps                                |
+| `seed`            | `int`    | No       | config  | Random seed for reproducibility. Without it, the `seed` of the model configuration applies; if that is not set, the backend picks its default (random on `stablediffusion`) |
+| `cfg_scale`       | `float`  | No       | config  | Classifier-free guidance scale. Without it, the `cfg_scale` of the model configuration applies; if that is not set, the backend picks its default |
+| `step`            | `int`    | No       | config  | Number of inference steps. Without it, the `step` of the model configuration applies; if that is not set, the backend picks its default |
 | `response_format` | `string` | No       | `url`   | `url` to return a file URL, `b64_json` for base64 output |
 | `params`          | `object` | No       |         | Backend-specific string parameters                        |
+
+`params` cannot name a file or a repository. A key such as `ref_image`, `video` or `multi_reference_cond`, a key that ends in `_path`, `_file`, `_dir`, `_repo` or `_gguf`, and a value that is an absolute path or contains a `..` segment are refused with a 400, for administrators too. Free text (such as `prompt`, `instruction`, `style`, `lyrics`, `abc`, `context`, `keywords`, and keys that end in `_text`) is not checked for paths. Send media in `start_image`, `end_image`, `audio`, `ref_images`, `ref_videos` and `ref_audios`; `ref_images` and `ref_videos` replace `params.ref_image` and `params.ref_video`.
+
+A prompt can select a LoRA with `<lora:NAME:WEIGHT>` on the backends that support it. The [rules for the name]({{% relref "/models/capabilities/vision/image-generation" %}}#lora-in-the-prompt) are the ones of image generation.
 
 ### Response
 
@@ -494,6 +500,8 @@ Muxing the finished frames and audio into an MP4 needs `ffmpeg` on the host.
 ### Reference inputs
 
 A MiniMax-H3 Ref2VA checkpoint (`minimax-h3-ref2va-pruned-q4-ggml`) takes several reference images, reference videos (each with an fps and an optional paired audio clip) and reference audio clips through `ref_images`, `ref_videos` and `ref_audios`. The single `audio` field counts as one more reference audio. Reference inputs need the Ref2VA checkpoint and cannot be mixed with `start_image` or `end_image`. A request accepts at most 16 entries of each kind and at most 512 frames per reference video. Reference audio must be WAV.
+
+The `vllm-cpp` backend takes at most one reference image, one reference video and one reference audio, ignores the `fps` of a reference video, and does not accept its paired `audio`.
 
 ### MiniMax-H3 troubleshooting
 

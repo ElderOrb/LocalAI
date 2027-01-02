@@ -159,7 +159,9 @@
     "notAChat": "Este arquivo não é uma exportação de chat.",
     "imported": "Importado \"{{title}}\".",
     "importFailed": "O chat não pôde ser importado: {{message}}",
-    "modelChanged": "A próxima mensagem usa {{model}}."
+    "modelChanged": "A próxima mensagem usa {{model}}.",
+    "focusModeAutoCollapsed": "O modo foco recolheu a barra lateral.",
+    "dontShowAgain": "Não mostrar novamente"
   },
   "menu": {
     "trigger": "Chats",
@@ -259,7 +261,8 @@
   "message": {
     "you": "Você",
     "loopRun": "Loop, execução {{run}}",
-    "assistant": "Assistente"
+    "assistant": "Assistente",
+    "wake": "Uma espera terminou"
   },
   "tools": {
     "label": "Ferramentas",
@@ -508,6 +511,8 @@
       "fetch": "Buscou",
       "websearch": "Pesquisou na web:",
       "webfetch": "Leu",
+      "recall": "Leu as mensagens anteriores",
+      "recallsearch": "Pesquisou nas mensagens anteriores:",
       "delegate": "Consultou um agente",
       "used": "Usou"
     },
@@ -523,6 +528,7 @@
     "minutes": "{{min}} min {{sec}} s",
     "tool": "Ferramenta",
     "input": "Entrada",
+    "confirmed": "confirmado",
     "showLess": "Mostrar menos",
     "running": "Em execução",
     "failed": "Falhou",
@@ -603,7 +609,7 @@
       "timeout": "Tente de novo ou use um modelo menor ou mais rápido.",
       "cancelled": "Tente de novo quando quiser.",
       "model_backend_outdated": "Peça a um administrador para atualizar o backend e tente de novo.",
-      "model_backend_outdated_admin": "Atualize o backend na página Atualizações e tente de novo."
+      "model_backend_outdated_admin": "Atualize o backend na página Alterações e tente de novo."
     },
     "openBackends": "Abrir Backends",
     "titleInterrupted": "A resposta foi interrompida",
@@ -618,7 +624,7 @@
     "updateBackendBusy": "Atualizando...",
     "updateBackendStarted": "A atualização de {{backend}} começou. Tente de novo quando terminar.",
     "updateBackendFailed": "Não foi possível iniciar a atualização.",
-    "openUpdates": "Abrir Atualizações"
+    "openUpdates": "Abrir Alterações"
   },
   "allChats": {
     "search": "Pesquisar em todas as conversas",
@@ -688,6 +694,8 @@
       "search": "Pesquisando",
       "list": "Listando",
       "read": "Lendo",
+      "recall": "Lendo as mensagens anteriores",
+      "recallsearch": "Pesquisando nas mensagens anteriores",
       "create": "Criando",
       "write": "Escrevendo",
       "change": "Alterando",
@@ -1251,14 +1259,5 @@
     "dismiss": "Agora não",
     "done": "Importados {{imported}}, ignorados {{skipped}}, falhas {{failed}}.",
     "failed": "Os chats antigos não puderam ser importados: {{message}}"
-  },
-  "wait": {
-    "agent": "<b>Em espera:</b> {{going}} de {{limit}} execuções deste agente estão ativas. A sua começa quando uma termina.",
-    "server": "<b>Em espera:</b> {{going}} de {{limit}} execuções do agente neste servidor estão ativas. A sua começa quando uma termina.",
-    "next": "Na fila. Em espera desde {{since}}.",
-    "place": "Na posição {{place}} na fila. Em espera desde {{since}}.",
-    "stop": "Parar de esperar",
-    "placeholder": "Sua mensagem está na fila. Você ainda pode escrever; ela é enviada depois desta.",
-    "lapsed": "Não iniciado: esperou {{minutes}} minutos por uma execução livre deste agente e desistiu. Sua mensagem é mantida."
   }
 }

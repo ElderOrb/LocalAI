@@ -702,6 +702,9 @@ func realtimeVoiceViewer(c echo.Context) voiceprofile.Viewer {
 
 func Realtime(application *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
+		if refused, err := refuseZeroRetentionRealtime(c); refused {
+			return err
+		}
 		// The handshake is where a paired client names its model, so the list
 		// of its key is enforced here, before the upgrade, and not only by the
 		// middleware that read the request first.
@@ -819,7 +822,14 @@ func prepareRealtimeConfig(cfg *config.ModelConfig) (errCode, errMsg string, ok 
 	// with the model's own name so newModel can resolve a config for each
 	// role. The user can still pin individual slots (e.g. Pipeline.VAD =
 	// silero-vad) and those wins.
-	if cfg.Pipeline.IsAnyToAny() {
+	if cfg.RealtimeAnyToAny() {
+		// Record the decision, so everything after this point (the model, the
+		// session defaults) sees one answer even when it was inferred from the
+		// declared capabilities.
+		if cfg.Pipeline.AnyToAny == nil {
+			on := true
+			cfg.Pipeline.AnyToAny = &on
+		}
 		return prepareAnyToAnyConfig(cfg)
 	}
 	if cfg.HasUsecases(config.FLAG_REALTIME_AUDIO) {
@@ -1251,7 +1261,8 @@ func runRealtimeSession(application *application.Application, t Transport, model
 	// closed exactly once and never resurrected after teardown (Part 2, failure
 	// mode 6; invariants #8, #10). See realtime_conncoord.go and conncoord/.
 	conn := newConnSink(session, sessionID, t, &wg)
-	toggleVAD := func() { conn.setVAD(turnDetectionActive(session.TurnDetection)) }
+	// A backend that detects turns itself needs no VAD loop here.
+	toggleVAD := func() { conn.setVAD(session.localVADActive()) }
 
 	// For WebRTC sessions, start the Opus decode loop before VAD so that
 	// decoded PCM is already flowing when VAD's first tick fires.
@@ -1426,6 +1437,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 			// Discard a partially-captured utterance so the client can restart
 			// input cleanly without the stale buffer leaking into the next commit.
 			clearInputAudio(session)
+			session.s2sClearInput()
 			sendEvent(t, types.InputAudioBufferClearedEvent{
 				ServerEventBase: types.ServerEventBase{EventID: e.EventID},
 			})
@@ -1669,7 +1681,7 @@ func updateTransSession(session *Session, update *types.SessionUnion, cl *config
 
 	session.TranscriptionOnly = true
 
-	if trUpd != nil && trUpd.Model != "" && trUpd.Model != trCur.Model {
+	if trUpd != nil && trUpd.Model != "" && (trCur == nil || trUpd.Model != trCur.Model) {
 		cfg, err := loadSessionConfig(cl, appConfig, fm, trUpd.Model)
 		if err != nil {
 			return err
@@ -1695,8 +1707,19 @@ func updateTransSession(session *Session, update *types.SessionUnion, cl *config
 	}
 
 	if trUpd != nil {
-		trCur.Language = trUpd.Language
-		trCur.Prompt = trUpd.Prompt
+		// A session can start without an input transcription config (a
+		// sound-detection-only pipeline, or an any-to-any one that does not
+		// transcribe its input). Create it only when the update named a model,
+		// which loaded a transcription stage above. Without that stage a
+		// non-nil config sends the next committed turn to a nil model config.
+		if trCur == nil && trUpd.Model != "" {
+			trCur = &types.AudioTranscription{Model: trUpd.Model}
+			session.InputAudioTranscription = trCur
+		}
+		if trCur != nil {
+			trCur.Language = trUpd.Language
+			trCur.Prompt = trUpd.Prompt
+		}
 	}
 
 	if update.Transcription.Audio.Input.TurnDetectionSet {
@@ -1991,12 +2014,27 @@ func commitClientAudio(session *Session, conversation *Conversation, t Transport
 	copy(allAudio, session.InputAudioBuffer)
 	session.InputAudioBuffer = nil
 	session.AudioBufferLock.Unlock()
+	itemID := generateItemID()
+	if session.s2s != nil {
+		// Recorded before the commit reaches the backend, so a transcript the
+		// backend sends for this turn names this item.
+		session.s2s.setLastInputItem(itemID)
+	}
 	session.s2sCommitAudio(allAudio, conversation)
 
 	sendEvent(t, types.InputAudioBufferCommittedEvent{
 		ServerEventBase: types.ServerEventBase{},
-		ItemID:          generateItemID(),
+		ItemID:          itemID,
 	})
+
+	if session.s2s != nil {
+		// The user item of a speech-to-speech turn keeps the id of the
+		// committed event. The chained path is left as it is.
+		session.issueCommit(context.Background(), respcoord.SourceClient, func(ctx context.Context, slot *commitSlot) {
+			commitUtteranceWithTranscript(ctx, allAudio, nil, nil, itemID, session, conversation, t, slot)
+		})
+		return
+	}
 
 	// Issue through the shared commit-ordering boundary and record the
 	// in-flight commit so the back-to-back response.create waits for the
@@ -2760,6 +2798,13 @@ func commitUtteranceWithTranscript(ctx context.Context, utt []byte, live *liveUt
 			return
 		}
 		slot.appended = true
+		// turn_detection.create_response=false: commit the turn and leave the
+		// response to the client's response.create.
+		if slot.source == respcoord.SourceVAD && !session.createResponseEnabled() {
+			item := appendUserItem(conv, t, utt, transcript, speaker)
+			announceSpeaker(t, session, item.User.ID, speaker)
+			return
+		}
 		generateResponse(ctx, session, utt, transcript, speaker, conv, t)
 	}
 }

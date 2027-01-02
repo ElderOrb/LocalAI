@@ -20,8 +20,11 @@
 //                      (core/http/endpoints/localai/settings.go)
 //             'restart' the setting is read at start (docs/content/administration/
 //                      runtime-settings.md, the page's own hint)
-//             none      the code does not say, so the page says nothing
+//             none      the code does not say, so the page says nothing, or
+//                       the description says it (prompt_cache_cluster)
 //   note     what applying does, only where the handler says it
+//   distributed  true for a setting that acts only on a distributed frontend,
+//           not on a single install that accepts workers
 //   cluster  true for a setting that acts only on a frontend with workers: a
 //            distributed one, or a single install that accepts workers. The
 //            page leaves it out elsewhere, where it would do nothing.
@@ -152,6 +155,21 @@ export const FIELDS = [
     desc: 'The automatic reclaim writes what it would delete to the log and deletes nothing.',
     default: false, ...PROMPT_CACHE_LIVE, needs: 'prompt_cache_disk_reclaim' },
 
+  // The cluster copy of the disk prompt cache (core/config/prompt_cache.go).
+  // The words are translated under admin:promptCacheCluster.fields.
+  { key: 'prompt_cache_cluster', group: 'memory', block: 'promptCache', distributed: true, kind: 'bool', i18nKey: 'promptCacheCluster.fields.enabled', label: 'Keep a copy for other nodes',
+    desc: 'Copy cache entries to a central store, so another node can restore them. Applies fully to a model after its next load. Entries hold prompts in clear.',
+    default: false },
+  { key: 'prompt_cache_cluster_max_size_mib', group: 'memory', block: 'promptCache', distributed: true, advanced: true, kind: 'int', unit: 'MiB', i18nKey: 'promptCacheCluster.fields.maxSize', label: 'Store size cap',
+    desc: 'Most space the central store may use. 0 is automatic: 100 GiB with S3, else the smaller of 20 GiB and a tenth of the free disk.',
+    placeholder: '0', default: 0, min: 0, apply: 'live', needs: 'prompt_cache_cluster' },
+  { key: 'prompt_cache_cluster_user_quota_mib', group: 'memory', block: 'promptCache', distributed: true, advanced: true, kind: 'int', unit: 'MiB', i18nKey: 'promptCacheCluster.fields.userQuota', label: 'Per-user quota in the store',
+    desc: 'Most space one user may keep in the store. 0 is no quota.',
+    placeholder: '0', default: 0, min: 0, apply: 'live', needs: 'prompt_cache_cluster' },
+  { key: 'prompt_cache_cluster_upload_mbps', group: 'memory', block: 'promptCache', distributed: true, advanced: true, kind: 'int', unit: 'Mbit/s', i18nKey: 'promptCacheCluster.fields.uploadLimit', label: 'Upload limit per node',
+    desc: 'Most bandwidth one node uses to upload. 0 is no limit. A node on a relayed link is capped in any case.',
+    placeholder: '0', default: 0, min: 0, apply: 'live', needs: 'prompt_cache_cluster' },
+
   // ---- Storage --------------------------------------------------------------
   // Storage reclaim (core/config/reclaim.go, docs/content/administration/
   // storage-reclaim.md). The words are translated: `i18n` names the entry
@@ -206,6 +224,8 @@ export const FIELDS = [
     desc: 'Read the default library sources of add-ons, backends and models. Off hides them from search and from the model and backend lists; they stay on the Libraries tab, shown as off, and come back when this is on. Libraries you added are not affected.', default: true },
   { key: 'auto_upgrade_backends', group: 'backends', was: 'backends', kind: 'bool', label: 'Update backends automatically',
     desc: 'Update backends when a new version is found.', default: false },
+  { key: 'keep_previous_versions', group: 'backends', was: 'backends', kind: 'bool', label: 'Keep the previous version of backends and models',
+    desc: 'Keep what an update replaces, one version of each backend and model, so you can roll back from the history of the Changes page. It uses disk space. Turning it off keeps nothing from the next update on; delete what is kept on the Changes page.', default: true },
   { key: 'auto_upgrade_addons', group: 'addons', was: 'backends', kind: 'bool', label: 'Update add-ons automatically',
     desc: 'Update installed add-ons when their library lists a newer version. Each update runs the same checks as an update you start by hand, including the backup.', default: false },
   { key: 'prefer_development_backends', group: 'backends', was: 'backends', kind: 'bool', label: 'Prefer development backends',
@@ -246,6 +266,9 @@ export const FIELDS = [
   { key: 'mcp_connectors_allow_private', group: 'access', was: 'chats', kind: 'bool', label: 'MCP connectors may reach private networks',
     desc: 'Let the MCP servers that users add as connectors in the chats use addresses on private networks: this machine, link-local, private ranges and cloud metadata. Off, a connector can only reach public hosts, and every connection and redirect is checked at connect time. Turn it on only if your users are trusted: a connector can then probe your internal network through this server.',
     default: false, fallback: false, apply: 'live' },
+  { key: 'mcp_stdio', group: 'access', was: 'chats', kind: 'select', options: ['', 'off', 'admin', 'on'], label: 'Stdio MCP servers (commands on this machine)',
+    desc: 'Who may save and start an MCP server of the stdio kind, which runs a command on this machine with its network and files. off: none, and a stdio server that is already saved does not start. admin: only an administrator saves one. on: the same rules as admin, with no account needed. Empty is the default: admin with accounts, on without. Remote HTTP MCP servers are never affected.',
+    default: '', apply: 'live' },
 
   // ---- Debugging and traces ------------------------------------------------
   { key: 'debug', group: 'debug', was: 'performance', kind: 'bool', label: 'Verbose debug logging',
@@ -265,6 +288,14 @@ export const FIELDS = [
     placeholder: '65536', default: 65536, min: 0, needs: 'enable_tracing' },
   { key: 'enable_backend_logging', group: 'debug', was: 'tracing', kind: 'bool', label: 'Enable Backend Logging',
     desc: 'Capture backend process output per model, without needing debug mode.', apply: 'live' },
+  { key: 'backend_logs_persist', group: 'debug', was: 'tracing', kind: 'bool', label: 'Keep backend logs on disk',
+    desc: 'Store what the backends print, and how each backend process ended, in the data directory, so both survive a restart. The lines can contain prompts. Only the user of the server can read the files. Turn it off to keep them in memory only: what was stored is then deleted. Each worker has its own option.', default: true, fallback: true, apply: 'live' },
+  { key: 'backend_logs_max_size_mb', group: 'debug', was: 'tracing', kind: 'int', label: 'Largest size of backend logs',
+    desc: 'The most disk space of the stored backend logs, 1 to 100000 MiB. The oldest lines go first.',
+    default: 100, fallback: 100, emptyIsDefault: true, min: 1, max: 100000, unit: 'MiB', apply: 'live', needs: 'backend_logs_persist' },
+  { key: 'backend_logs_retention_days', group: 'debug', was: 'tracing', kind: 'int', label: 'Backend logs kept',
+    desc: 'How many days the stored backend logs are kept, 1 to 365.',
+    default: 7, fallback: 7, emptyIsDefault: true, min: 1, max: 365, unit: 'days', apply: 'live', needs: 'backend_logs_persist' },
 
   // ---- Agents and responses ------------------------------------------------
   { key: 'collections_enabled', group: 'agents', was: 'collections', kind: 'bool', label: 'Collections',
@@ -697,13 +728,13 @@ function normalJson(text) {
 
 export function valuesEqual(field, a, b) { return sameValue(field, a, b) }
 
-// The fields as one install runs them. A worker pool (--accept-workers, not
-// distributed) places loads with local_inference auto, while the schema
-// default is disabled, the default of a distributed frontend (see
-// EffectiveLocalInference in core/config/local_inference.go). Without this the
-// page flags the effective value of a pool as changed.
-export function fieldsForInstall(fields, { pool = false, distributed = false } = {}) {
-  if (!pool || distributed) return fields
+// The fields as one install runs them. An install that is not distributed
+// places loads with local_inference auto, while the schema default is
+// disabled, the default of a distributed frontend (see EffectiveLocalInference
+// in core/config/local_inference.go). Without this the page flags the
+// effective value of a fresh instance as changed.
+export function fieldsForInstall(fields, { distributed = false } = {}) {
+  if (distributed) return fields
   return fields.map(f => (f.key === 'local_inference' ? { ...f, default: 'auto', fallback: 'auto' } : f))
 }
 

@@ -433,6 +433,30 @@ func (h *Commands) PromptCacheUsage(ctx context.Context, nodeID string, timeout 
 	})
 }
 
+// PromptCachePull sends promptcache.pull on the routes of the node.
+func (h *Commands) PromptCachePull(ctx context.Context, nodeID string, req workerctl.PromptCachePullRequest, timeout time.Duration) (*workerctl.PromptCachePullReply, error) {
+	return call(ctx, h.t, nodeID, func(r *WorkerRoute) (*workerctl.PromptCachePullReply, error) {
+		p, err := promptCacheOf(r)
+		if err != nil {
+			return nil, err
+		}
+		return p.PromptCachePull(ctx, nodeID, req, timeout)
+	})
+}
+
+var _ nodes.PreviousBuildControl = (*Commands)(nil)
+
+// BackendPrevious sends backend.previous on the routes of the node.
+func (h *Commands) BackendPrevious(ctx context.Context, nodeID string, req workerctl.BackendPreviousRequest) (*workerctl.BackendUpgradeReply, error) {
+	return call(ctx, h.t, nodeID, func(r *WorkerRoute) (*workerctl.BackendUpgradeReply, error) {
+		p, ok := r.Commands.(nodes.PreviousBuildControl)
+		if !ok {
+			return nil, fmt.Errorf("%w: the %s route does not send backend.previous", nodes.ErrNoRoute, r.Kind)
+		}
+		return p.BackendPrevious(ctx, nodeID, req)
+	})
+}
+
 var _ nodes.ReclaimControl = (*Commands)(nil)
 
 // reclaimOf returns the storage reclaim verbs of a route, or a not-started

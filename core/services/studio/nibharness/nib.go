@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/cogito"
 	"github.com/mudler/nib/chat"
 	"github.com/mudler/nib/config"
+	nibmcp "github.com/mudler/nib/mcp"
 	"github.com/mudler/nib/types"
 	"github.com/sashabaranov/go-openai"
 
@@ -56,6 +57,11 @@ type AgentOptions struct {
 	// ForceReasoning makes the model reason before it picks a tool.
 	ForceReasoning bool
 }
+
+// unknownWindowTokens is what nib itself plans compaction with when nothing
+// states a window. It refuses no request: the model's server still enforces
+// its real limit.
+const unknownWindowTokens = 128000
 
 // Model is the model one chat talks to.
 type Model struct {
@@ -102,9 +108,12 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	}
 	// An empty BuiltinTools list means "every nib tool", including its shell, so
 	// a chat with no host tools gets an allowlist that names nothing.
-	names := []string{noBuiltinTools}
+	// The artifact tools read what compaction took out of the context. nib
+	// offers them only once there is something to read.
+	names := append([]string{noBuiltinTools}, artifactTools...)
 	var srv *toolServer
 	var transports []mcp.Transport
+	guard := &repeatGuard{}
 	// wait_for and wait_agents are nib's own tools, wired to the host through
 	// callbacks: the host's tools of those names are the handlers, and are not
 	// offered to the model a second time.
@@ -118,7 +127,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	if len(hostTools) > 0 {
 		var tr mcp.Transport
 		var err error
-		if srv, tr, err = newToolServer(hostTools, h.cfg.WithToolProgress, env.Emit); err != nil {
+		if srv, tr, err = newToolServer(hostTools, h.cfg.WithToolProgress, env.Emit, guard); err != nil {
 			return nil, err
 		}
 		transports = append(transports, tr)
@@ -135,6 +144,11 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 		llm, model, agentOpts = m.LLM, m.Name, m.Agent
 		if m.ContextTokens > 0 {
 			ctxTokens = m.ContextTokens
+		}
+		// The host serves the model, so nib has no endpoint to ask about it:
+		// with no window it would send the model name to nib's default vendor.
+		if ctxTokens == 0 {
+			ctxTokens = unknownWindowTokens
 		}
 		if m.ReasoningEffort != "" {
 			effort = m.ReasoningEffort
@@ -173,7 +187,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	// load_skill tool that reads them) do not apply to a chat.
 	cfg.Skills = nil
 	if llm != nil {
-		llm = forHost(llm, hostTools, env.Trace)
+		llm = forHost(llm, hostTools, env.Trace, guard)
 	}
 	cfg.LLM = llm
 	cfg.InputSource = env.Inputs
@@ -186,7 +200,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 		cfg.InitialHistory, cfg.InitialContext = st.History, st.Context
 		cfg.InitialArtifacts, cfg.InitialPruning = st.Artifacts, st.Pruning
 	}
-	hs := &hsession{emit: env.Emit, stop: func() {}, steps: cfg.AgentOptions.Iterations, waits: waits}
+	hs := &hsession{emit: env.Emit, stop: func() {}, steps: cfg.AgentOptions.Iterations, waits: waits, guard: guard}
 	if srv != nil {
 		hs.stop = srv.stop
 	}
@@ -235,6 +249,9 @@ type hsession struct {
 	// reached it.
 	steps  int
 	capped atomic.Bool
+	// guard ends the tool loop of a turn early when the model repeats a call
+	// it was told not to repeat; the turn then ends as at the step limit.
+	guard *repeatGuard
 }
 
 // capStatus is the start of the status the tool loop reports when it reaches
@@ -363,12 +380,13 @@ func (h *hsession) send(ctx context.Context, text string, parts []chat.ContentPa
 		<-watcher
 	}()
 	h.capped.Store(false)
+	h.guard.reset()
 	_, err := h.sess.SendMessage(text, parts...)
 	h.flushAnswer()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err == nil && h.capped.Load() {
+	if err == nil && (h.capped.Load() || h.guard.stopped()) {
 		h.emit(session.Event{Kind: session.KindPaused, Steps: h.steps})
 	}
 	return err
@@ -423,8 +441,14 @@ func toolOK(r chat.ToolResult) bool {
 }
 
 // noBuiltinTools is an allowlist entry that matches no nib tool, so a chat with
-// no host tools enables none of nib's own.
+// no host tools enables none of nib's own, apart from artifactTools.
 const noBuiltinTools = "studio-no-builtin-tools"
+
+// artifactTools are nib's tools that read the text a compaction summarized,
+// which nib keeps in the chat's state under artifact://N. They see nothing but
+// that state, so they need no switch and no approval. The host's read_file
+// cannot open such a path.
+var artifactTools = []string{nibmcp.ReadArtifactTool, nibmcp.SearchArtifactsTool}
 
 // TranscriptState builds the resume document of a chat from the visible
 // messages of its transcript: the user's and the assistant's. The tool calls

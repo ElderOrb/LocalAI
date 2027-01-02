@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -107,8 +106,9 @@ type RunCMD struct {
 	BackendImagesBranchTag    string   `env:"LOCALAI_BACKEND_IMAGES_BRANCH_TAG,BACKEND_IMAGES_BRANCH_TAG" help:"Fallback branch tag for backend images" group:"backends" default:"master"`
 	BackendDevSuffix          string   `env:"LOCALAI_BACKEND_DEV_SUFFIX,BACKEND_DEV_SUFFIX" help:"Development suffix for backend images" group:"backends" default:"development"`
 	AutoUpgradeBackends       bool     `env:"LOCALAI_AUTO_UPGRADE_BACKENDS,AUTO_UPGRADE_BACKENDS" help:"Automatically upgrade backends when new versions are detected" group:"backends" default:"false"`
-	UpgradeRunKeep            int      `env:"LOCALAI_UPGRADE_RUN_KEEP" help:"Most finished upgrade runs kept; the oldest beyond it are removed (-1 keeps any number)" group:"backends" default:"200"`
-	UpgradeRunRetention       int      `name:"upgrade-run-retention-days" env:"LOCALAI_UPGRADE_RUN_RETENTION_DAYS" help:"Days to keep finished upgrade runs (-1 keeps them forever)" group:"backends" default:"30"`
+	KeepPreviousVersions      bool     `name:"keep-previous-versions" env:"LOCALAI_KEEP_PREVIOUS_VERSIONS" help:"Keep the version that an update replaces, one of each backend and model, so it can be rolled back. Also a runtime setting" group:"backends" default:"true"`
+	UpgradeRunKeep            int      `env:"LOCALAI_UPGRADE_RUN_KEEP" help:"Most finished upgrade runs, and most other changes of the change log, kept; the oldest beyond it are removed (-1 keeps any number)" group:"backends" default:"200"`
+	UpgradeRunRetention       int      `name:"upgrade-run-retention-days" env:"LOCALAI_UPGRADE_RUN_RETENTION_DAYS" help:"Days to keep finished upgrade runs and the other changes of the change log (-1 keeps them forever)" group:"backends" default:"30"`
 	PreferDevelopmentBackends bool     `env:"LOCALAI_PREFER_DEV_BACKENDS,PREFER_DEV_BACKENDS" help:"Prefer compatible installed development backends for generic aliases and development downloads (requires restart)" group:"backends" default:"false"`
 	PreloadModels             string   `env:"LOCALAI_PRELOAD_MODELS,PRELOAD_MODELS" help:"A List of models to apply in JSON at start" group:"models"`
 	Models                    []string `env:"LOCALAI_MODELS,MODELS" help:"A List of model configuration URLs to load" group:"models"`
@@ -132,6 +132,10 @@ type RunCMD struct {
 	PromptCacheDiskReclaim         bool          `env:"LOCALAI_PROMPT_CACHE_DISK_RECLAIM" group:"models" default:"true" help:"When the free disk space falls under the low mark of the disk prompt cache, free space that LocalAI owns before the cache pauses: staging leftovers, then cache entries, then previous backend builds. Never deletes a loaded or pinned model"`
 	PromptCacheDiskReclaimDryRun   bool          `env:"LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN" group:"models" default:"false" help:"Make the automatic disk space reclaimer only log what it would delete"`
 	PromptCacheDiskCriticalFreeMiB int           `env:"LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB" group:"models" default:"0" help:"Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB"`
+	PromptCacheCluster             bool          `env:"LOCALAI_PROMPT_CACHE_CLUSTER" group:"models" default:"false" help:"Distributed mode: copy disk prompt cache entries to a central store, so another node can restore them. Can also be changed at runtime via the prompt_cache_cluster setting"`
+	PromptCacheClusterMaxSizeMiB   int           `env:"LOCALAI_PROMPT_CACHE_CLUSTER_MAX_SIZE_MIB" group:"models" default:"0" help:"Most MiB the central store of the prompt cache may use. 0 is automatic"`
+	PromptCacheClusterUserQuotaMiB int           `env:"LOCALAI_PROMPT_CACHE_CLUSTER_USER_QUOTA_MIB" group:"models" default:"0" help:"Most MiB of the central store one user may use. 0 is no quota"`
+	PromptCacheClusterUploadMbps   int           `env:"LOCALAI_PROMPT_CACHE_CLUSTER_UPLOAD_MBPS" group:"models" default:"0" help:"Upload limit of one node to the central store, in Mbit/s. 0 is no limit"`
 
 	// Storage reclaim: delete the least recently used items when a limit is passed.
 	ReclaimInterval       time.Duration `env:"LOCALAI_RECLAIM_INTERVAL" group:"models" default:"10m" help:"How often the storage reclaim checks its limits. At least 10s. Can also be changed at runtime via the reclaim_interval setting"`
@@ -218,6 +222,7 @@ type RunCMD struct {
 	DisableSharedPages    bool   `env:"LOCALAI_DISABLE_SHARED_PAGES" default:"false" help:"Turn off the pages of shared folders (they can be switched on again in the runtime settings)" group:"assistant"`
 	DisableUserPageShares bool   `env:"LOCALAI_DISABLE_USER_PAGE_SHARES" default:"false" help:"Turn off the pages that people share from their own homes (they can be switched on again in the runtime settings)" group:"assistant"`
 	DisablePageArea       bool   `env:"LOCALAI_DISABLE_PAGE_AREA" default:"false" help:"Turn off the page area of Home for all users (it can be switched on again in the runtime settings)" group:"assistant"`
+	MCPStdio              string `env:"LOCALAI_MCP_STDIO" default:"" enum:",off,admin,on" help:"Who may save and start stdio MCP servers, which run a command on this machine: off (none), admin (only an administrator saves one) or on. Empty: admin with accounts, on without. Remote HTTP MCP servers are never affected" group:"api"`
 	ChatsHostExec         string `env:"LOCALAI_CHATS_HOST_EXEC" default:"" enum:",off,ask,on" help:"Who gets the chats' built-in bash, which runs commands on this machine with no isolation and with its network: off, ask (administrators, who allow each command) or on. Empty: off with accounts, ask without. An add-on that runs commands in isolation replaces it" group:"assistant"`
 	ChatsAutoResume       bool   `env:"LOCALAI_CHATS_AUTO_RESUME" default:"false" help:"Go on by itself with a chat turn that a restart interrupted: up to 3 tries, after 15 seconds, 1 minute and 5 minutes, and only within 30 minutes of the interruption. Off: a person, or the page, resumes it" group:"assistant"`
 	Incognito             string `env:"LOCALAI_INCOGNITO" default:"" enum:",allow,forbid" help:"Whether web UI sessions may start incognito conversations: allow or forbid. Empty: allow. It can be changed in the runtime settings" group:"assistant"`
@@ -238,6 +243,9 @@ type RunCMD struct {
 	AutomationsPollInterval  time.Duration `env:"LOCALAI_AUTOMATIONS_POLL_INTERVAL" default:"60s" help:"The shortest time between two checks of one source of a watched add-on event, such as a mail folder. Values under one minute are raised to one minute" group:"chats"`
 	AutomationsSkipApprovals bool          `env:"LOCALAI_AUTOMATIONS_SKIP_APPROVALS" default:"false" help:"Turn off the approvals of the automations: the steps whose approval is on run at once, and each skipped approval is written to the log of its run. Approvals are opt-in per step. Off by default" group:"chats"`
 	DisableConnectorTalkback bool          `env:"LOCALAI_DISABLE_CONNECTOR_TALKBACK" default:"false" help:"Turn off the tool with which an agent writes to a chat of its connection, and the reports of triggers to a channel (the rest of the connectors stays on)" group:"chats"`
+	BackendLogsPersist       bool          `env:"LOCALAI_BACKEND_LOGS_PERSIST" default:"true" negatable:"" help:"Store the output of the backends under <data-path>/backend-logs, so it survives a restart. Only the user of the server can read the files. With --no-backend-logs-persist the logs stay in memory and what was stored is deleted. Also a runtime setting" group:"api"`
+	BackendLogsMaxSizeMB     int           `name:"backend-logs-max-size-mb" env:"LOCALAI_BACKEND_LOGS_MAX_SIZE_MB" default:"100" help:"Most disk space of the stored backend logs, in MiB. The oldest go first" group:"api"`
+	BackendLogsRetentionDays int           `env:"LOCALAI_BACKEND_LOGS_RETENTION_DAYS" default:"7" help:"Days to keep the stored backend logs" group:"api"`
 	WorkerHistoryDays        int           `name:"worker-history-retention-days" env:"LOCALAI_WORKER_HISTORY_RETENTION_DAYS" help:"Days to keep the 5-minute worker history, 1 to 90 (default: 7)" group:"api"`
 	WorkerHistoryDailyDays   int           `name:"worker-history-daily-retention-days" env:"LOCALAI_WORKER_HISTORY_DAILY_RETENTION_DAYS" help:"Days to keep the daily worker history, 1 to 90 (default: 90)" group:"api"`
 	AgentJobRetentionDays    int           `env:"LOCALAI_AGENT_JOB_RETENTION_DAYS,AGENT_JOB_RETENTION_DAYS" default:"30" help:"Days to keep finished agent jobs" group:"chats"`
@@ -265,6 +273,7 @@ type RunCMD struct {
 	// Authentication
 	AuthEnabled          bool   `env:"LOCALAI_AUTH" default:"false" help:"Enable user authentication and authorization" group:"auth"`
 	AuthDatabaseURL      string `env:"LOCALAI_AUTH_DATABASE_URL,DATABASE_URL" help:"Database URL for auth (postgres:// or file path for SQLite). Defaults to {DataPath}/database.db" group:"auth"`
+	AuthDatabaseMaxConns int    `env:"LOCALAI_AUTH_DATABASE_MAX_CONNS" default:"40" help:"Most connections LocalAI opens to the PostgreSQL database. Below 1 keeps the default" group:"auth"`
 	GitHubClientID       string `env:"GITHUB_CLIENT_ID" help:"GitHub OAuth App Client ID (auto-enables auth when set)" group:"auth"`
 	GitHubClientSecret   string `env:"GITHUB_CLIENT_SECRET" help:"GitHub OAuth App Client Secret" group:"auth"`
 	OIDCIssuer           string `env:"LOCALAI_OIDC_ISSUER" help:"OIDC issuer URL for auto-discovery" group:"auth"`
@@ -295,7 +304,7 @@ type RunCMD struct {
 
 	// Distributed / Horizontal Scaling
 	Distributed                  bool   `env:"LOCALAI_DISTRIBUTED" default:"false" help:"Enable distributed mode (requires PostgreSQL; NATS is optional)" group:"distributed"`
-	AcceptWorkers                bool   `env:"LOCALAI_ACCEPT_WORKERS" default:"false" help:"Accept workers on a single-machine instance, with no PostgreSQL and no NATS: workers join with a join token and hold a tunnel to this instance, and their registry is a SQLite file in the data path. Not distributed mode (cannot be set with --distributed): this machine keeps its models and backends, and a model runs on a worker when one can serve it. With authentication off, a join token can be made only from this machine" group:"distributed"`
+	AcceptWorkers                string `env:"LOCALAI_ACCEPT_WORKERS" default:"auto" help:"Accept workers on a single-machine instance, with no PostgreSQL and no NATS: workers join with a join token and hold a tunnel to this instance, and their registry is a SQLite file in the data path. auto (the default): nothing is created at start, and the pool is built, with no restart, at the first join token, worker connection or Workers page; it stays off in distributed mode or with no writable data path. true: build the pool at start. false: never. Not distributed mode (true cannot be set with --distributed): this machine keeps its models and backends, and a model runs on a worker when one can serve it. With authentication off, a join token can be made only from this machine" group:"distributed"`
 	LocalInference               string `env:"LOCALAI_LOCAL_INFERENCE" help:"Distributed mode: whether this frontend may run a model itself. disabled (the default): never, a request that no worker can serve gets 503. auto: workers first; this frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on it. Can also be changed at runtime with the local_inference setting." group:"distributed"`
 	InstanceID                   string `env:"LOCALAI_INSTANCE_ID" help:"Unique instance ID for distributed mode (auto-generated UUID if empty)" group:"distributed"`
 	PeerAddress                  string `env:"LOCALAI_PEER_ADDRESS" help:"host:port at which the other frontends dial this one to reach a worker tunnel it holds (found from the route to the database if empty)" group:"distributed"`
@@ -307,6 +316,11 @@ type RunCMD struct {
 	StorageRegion                string `env:"LOCALAI_STORAGE_REGION" default:"us-east-1" help:"S3 region" group:"distributed"`
 	StorageAccessKey             string `env:"LOCALAI_STORAGE_ACCESS_KEY" help:"S3 access key ID" group:"distributed"`
 	StorageSecretKey             string `env:"LOCALAI_STORAGE_SECRET_KEY" help:"S3 secret access key" group:"distributed"`
+	PromptCacheStorageBucket     string `env:"LOCALAI_PROMPT_CACHE_STORAGE_BUCKET" help:"S3 bucket for the cluster copy of the disk prompt cache. Empty: the bucket of --storage-bucket, which every worker can read" group:"distributed"`
+	PromptCacheStorageURL        string `env:"LOCALAI_PROMPT_CACHE_STORAGE_URL" help:"S3-compatible endpoint URL of the prompt cache bucket. Empty: --storage-url" group:"distributed"`
+	PromptCacheStorageRegion     string `env:"LOCALAI_PROMPT_CACHE_STORAGE_REGION" help:"S3 region of the prompt cache bucket. Empty: --storage-region" group:"distributed"`
+	PromptCacheStorageAccessKey  string `env:"LOCALAI_PROMPT_CACHE_STORAGE_ACCESS_KEY" help:"S3 access key ID of the prompt cache bucket. Empty: --storage-access-key. Do not give it to the workers" group:"distributed"`
+	PromptCacheStorageSecretKey  string `env:"LOCALAI_PROMPT_CACHE_STORAGE_SECRET_KEY" help:"S3 secret access key of the prompt cache bucket. Empty: --storage-secret-key. Do not give it to the workers" group:"distributed"`
 	StorageAcceptBlobBackend     string `env:"LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND" enum:",filesystem,objectstore" default:"" help:"Accept a planned switch of the Files blob storage to this backend (filesystem or objectstore). The database records the backend the Files were set up with and refuses a node that uses the other one. Set this on one node for one start after you moved the blobs, then remove it" group:"distributed"`
 	RegistrationToken            string `env:"LOCALAI_REGISTRATION_TOKEN" help:"Token that backend nodes must provide to register (empty = no auth required)" group:"distributed"`
 	RegistrationRequireAuth      bool   `env:"LOCALAI_REGISTRATION_REQUIRE_AUTH" default:"false" help:"Fail startup when distributed mode is enabled but LOCALAI_REGISTRATION_TOKEN is empty (node endpoints and worker file-transfer server would otherwise be unauthenticated)" group:"distributed"`
@@ -416,6 +430,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	r.RemovedAssistantOptions.warn()
 	r.resolveLegacyCollections()
 	r.normalizeDataPath()
+	r.APIKeys = trimList(r.APIKeys)
+	r.Models = trimList(r.Models)
+	r.ExternalBackends = trimList(r.ExternalBackends)
+	r.LoadToMemory = trimList(r.LoadToMemory)
 	if err := r.checkRemovedOptions(); err != nil {
 		return err
 	}
@@ -577,6 +595,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		config.WithPromptCacheDiskCriticalFreeMiB(r.PromptCacheDiskCriticalFreeMiB),
 		config.WithPromptCacheDiskReclaim(r.PromptCacheDiskReclaim),
 		config.WithPromptCacheDiskReclaimDryRun(r.PromptCacheDiskReclaimDryRun),
+		config.WithPromptCacheCluster(r.PromptCacheCluster),
+		config.WithPromptCacheClusterMaxSizeMiB(r.PromptCacheClusterMaxSizeMiB),
+		config.WithPromptCacheClusterUserQuotaMiB(r.PromptCacheClusterUserQuotaMiB),
+		config.WithPromptCacheClusterUploadMbps(r.PromptCacheClusterUploadMbps),
 		config.WithCors(r.CORS),
 		config.WithCorsAllowOrigins(r.CORSAllowOrigins),
 		config.WithDisableCSRF(r.DisableCSRF),
@@ -655,6 +677,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if r.StorageSecretKey != "" {
 		opts = append(opts, config.WithStorageSecretKey(r.StorageSecretKey))
 	}
+	opts = append(opts, config.WithPromptCacheStorage(config.PromptCacheStorage{
+		URL: r.PromptCacheStorageURL, Bucket: r.PromptCacheStorageBucket, Region: r.PromptCacheStorageRegion,
+		AccessKey: r.PromptCacheStorageAccessKey, SecretKey: r.PromptCacheStorageSecretKey,
+	}))
 	if r.StorageAcceptBlobBackend != "" {
 		opts = append(opts, config.WithStorageAcceptBlobBackend(r.StorageAcceptBlobBackend))
 	}
@@ -787,11 +813,19 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if !r.DistributedPrefixCache {
 		opts = append(opts, config.DisablePrefixCache)
 	}
-	if r.AcceptWorkers {
+	acceptAuto, acceptOn, err := config.ParseAcceptWorkers(r.AcceptWorkers)
+	if err != nil {
+		return err
+	}
+	switch {
+	case acceptOn:
 		if r.Distributed {
 			return config.ErrAcceptWorkersWithDistributed
 		}
 		opts = append(opts, config.WithAcceptWorkers)
+	case acceptAuto:
+		// Auto stays off in distributed mode: see WorkerPoolAutoReason.
+		opts = append(opts, config.WithAcceptWorkersAuto)
 	}
 	if r.LocalInference != "" {
 		if err := config.ValidateLocalInference(r.LocalInference); err != nil {
@@ -881,6 +915,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if r.SkipBindingCapsMigration {
 		opts = append(opts, config.SkipBindingCapsMigration)
 	}
+	opts = append(opts, config.WithBackendLogs(r.BackendLogsPersist, r.BackendLogsMaxSizeMB, r.BackendLogsRetentionDays))
 	opts = append(opts, config.WithWorkerHistoryRetention(r.WorkerHistoryDays, r.WorkerHistoryDailyDays))
 	opts = append(opts, config.WithAgentJobRetentionDays(r.AgentJobRetentionDays), config.WithMCPCIJobTimeout(r.MCPCIJobTimeout))
 	opts = append(opts, config.WithTriggerRunRetention(r.TriggerRunKeep, r.TriggerRunRetention))
@@ -910,6 +945,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if r.DisablePageArea {
 		opts = append(opts, config.WithDisablePageArea(true))
+	}
+	if r.MCPStdio != "" {
+		opts = append(opts, config.WithMCPStdio(r.MCPStdio))
 	}
 	if r.ChatsHostExec != "" {
 		opts = append(opts, config.WithChatsHostExec(r.ChatsHostExec))
@@ -988,6 +1026,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 			dbURL = filepath.Join(r.DataPath, "database.db")
 		}
 		opts = append(opts, config.WithAuthDatabaseURL(dbURL))
+		opts = append(opts, config.WithAuthDatabaseMaxConns(r.AuthDatabaseMaxConns))
 
 		if r.GitHubClientID != "" {
 			opts = append(opts, config.WithAuthGitHubClientID(r.GitHubClientID))
@@ -1151,10 +1190,11 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		opts = append(opts, config.WithOpenResponsesStoreTTL(dur))
 	}
 
-	// split ":" to get backend name and the uri
-	for _, v := range r.ExternalGRPCBackends {
-		backend := v[:strings.IndexByte(v, ':')]
-		uri := v[strings.IndexByte(v, ':')+1:]
+	externalGRPCBackends, err := parseExternalGRPCBackends(r.ExternalGRPCBackends)
+	if err != nil {
+		return err
+	}
+	for backend, uri := range externalGRPCBackends {
 		opts = append(opts, config.WithExternalBackend(backend, uri))
 	}
 
@@ -1167,6 +1207,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 
 	opts = append(opts, config.WithOfficialLibraries(r.OfficialLibraries))
+	opts = append(opts, config.WithKeepPreviousVersions(r.KeepPreviousVersions))
 	opts = append(opts, config.WithPluginMarketplaces(r.PluginMarketplaces))
 
 	if r.AutoUpgradeBackends {
@@ -1278,6 +1319,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if err := requireAuthOrTrustedBind(listenAddress, authConfigured, r.AllowInsecurePublicBind); err != nil {
 		return err
 	}
+	if warning := unauthenticatedWildcardWarning(listenAddress, authConfigured, r.AllowInsecurePublicBind); warning != "" {
+		xlog.Warn(warning, "address", listenAddress)
+	}
 
 	// /readyz waits for the collections, which start once the server listens.
 	app.AwaitCollections()
@@ -1308,6 +1352,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	// streams included) finish. The hooks below run once the drain ends.
 	signals.SetDrainTimeout(r.ShutdownTimeout)
 	signals.RegisterDrainHandler(func(ctx context.Context) {
+		app.ModelLoader().NoteShutdown()
 		drainHTTPServer(ctx, appHTTP, app.BeginDrain)
 	})
 	signals.RegisterGracefulTerminationHandler(func() {

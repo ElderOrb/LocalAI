@@ -124,6 +124,21 @@ var _ = Describe("ParseCommand", func() {
 		Expect(field(r, "mmlock")).To(BeTrue())
 	})
 
+	It("reads --act-type into the act_type option", func() {
+		r := parse(`llama-server --act-type bf16`)
+		Expect(r.Unmapped).To(BeEmpty())
+		Expect(r.Warnings).To(BeEmpty())
+		Expect(r.Options).To(Equal([]string{"act_type:bf16"}))
+	})
+
+	It("writes the act_type option as --act-type and refuses other values", func() {
+		Expect(build(es.Config{"options": []string{"act_type:bf16"}}).Command).To(Equal("llama-server --act-type bf16"))
+		Expect(build(es.Config{"options": []string{"act_type:f32"}}).Command).To(Equal("llama-server --act-type f32"))
+		b := build(es.Config{"options": []string{"act_type:f16"}})
+		Expect(b.Command).To(Equal("llama-server"))
+		Expect(b.Warnings).ToNot(BeEmpty())
+	})
+
 	It("reads a bare -fa as on and does not eat the next flag", func() {
 		r := parse(`llama-server -fa -t 4`)
 		Expect(field(r, "flash_attention")).To(Equal("on"))
@@ -716,13 +731,13 @@ var _ = Describe("the llama.cpp engine", func() {
 			for _, kind := range es.MemoryKinds {
 				Expect(large.SettingsFor(kind, false)).To(HaveKeyWithValue("cache_ram", 16384), string(kind))
 			}
-			Expect(large.Memory[es.MemoryUnified].MinMemory).To(BeNumerically(">=", uint64(64)<<30))
-			Expect(large.Memory[es.MemorySystem].MinMemory).To(BeNumerically(">=", uint64(64)<<30))
 			Expect(large.Memory[es.MemoryDiscrete].Note).ToNot(BeEmpty())
-			// On a discrete GPU the cache is in host RAM, so the 64 GiB floor is
-			// on the system memory, not on the VRAM.
-			Expect(large.Memory[es.MemoryDiscrete].MinHostMemory).To(Equal(uint64(64) << 30))
-			Expect(large.Memory[es.MemoryDiscrete].MinMemory).To(BeZero())
+			// The cache is in host RAM on every kind, so the 64 GiB is a host
+			// RAM floor (a warning in the editor), never a device floor (a lock).
+			for _, kind := range es.MemoryKinds {
+				Expect(large.Memory[kind].MinHostMemory).To(Equal(uint64(64)<<30), string(kind))
+				Expect(large.Memory[kind].MinMemory).To(BeZero(), string(kind))
+			}
 		})
 
 		It("allows more slots on unified memory than its floors on a discrete GPU, and no 32 streams without a GPU", func() {

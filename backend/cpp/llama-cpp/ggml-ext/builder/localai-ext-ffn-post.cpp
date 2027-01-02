@@ -46,6 +46,9 @@ static bool localai_ext_is_f32_rows(const ggml_tensor * t, const int64_t ne0, co
 }
 
 ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor * weighted, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     if (!localai_ext_ffn_post_wanted(g, il) || weighted == nullptr || weighted->op != GGML_OP_MUL) {
         return nullptr;
     }
@@ -82,6 +85,9 @@ ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor
 
 ggml_tensor * localai_ext_build_ffn_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
         ggml_tensor * inject, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     // 1. the switch, the model, the layer
     if (!localai_ext_ffn_post_wanted(g, il) || residual == nullptr || block_out == nullptr || inject == nullptr) {
         return nullptr;
@@ -111,7 +117,7 @@ ggml_tensor * localai_ext_build_ffn_post(const llm_graph_context & g, ggml_tenso
     }
     // 3. the localai.hc.post node this one stands for: its switch, its rows and its device decide the type of the result
     ggml_tensor * post = nullptr;
-    if (!localai_ext_build_hc_post(g, residual, block_out, inject, il, &post) || post == nullptr) {
+    if (!localai_ext_build_hc_post_node(g, residual, block_out, inject, il, &post) || post == nullptr) {
         return nullptr;
     }
     const char * post_id = localai_ext_op_id(post);
@@ -126,12 +132,13 @@ ggml_tensor * localai_ext_build_ffn_post(const llm_graph_context & g, ggml_tenso
         localai_ext_ffn_post_new(g.ctx0, sum->src[0], post->src[1], post->src[2], shexp, gate, sum->src[1], sum->src[2], pp.scale, pp.variant, post->type) :
         localai_ext_ffn_post_new(g.ctx0, sum, post->src[1], post->src[2], shexp, gate, nullptr, nullptr, pp.scale, pp.variant, post->type);
     // 5. the device. A refusal keeps the localai.hc.post node, which is what the next hook of build_hc_combine makes.
+    // Either node takes its linked form when the next mix reads it (localai-ext-hc-link.cpp).
     if (!localai_ext_ffn_ask(g, il, node)) {
-        return post;
+        return localai_ext_build_hc_link(g, post, inject, il);
     }
     static std::atomic<bool> logged{false};
     if (!logged.exchange(true)) {
         LLAMA_LOG_INFO("localai ext: localai.ffn.post used (%s form, rows written as %s)\n", reduce ? "reduce" : "sum", ggml_type_name(post->type));
     }
-    return node;
+    return localai_ext_build_hc_link(g, node, inject, il);
 }

@@ -37,13 +37,64 @@
   "pending": {
     "header_one": "1 mesaj bekliyor",
     "header_other": "{{count}} mesaj bekliyor",
-    "note": "Mesajlar, modelin bir sonraki adımında birlikte ve sırayla ona ulaşır.",
-    "afterStop": "Turu durdurdun. Bu mesajlar senin için bekliyor.",
-    "afterFailure": "Tur erken sona erdi. Bu mesajlar senin için bekliyor.",
+    "label": "Sıradaki mesajlar",
+    "next_one": "Sırada · bir sonraki adımda iletilir",
+    "next_other": "{{count}} mesaj sırada · bir sonraki adımda birlikte iletilir",
+    "loading_one": "Sırada · model çalışınca iletilir",
+    "loading_other": "{{count}} mesaj sırada · model çalışınca birlikte iletilir",
+    "held": "Düzenlenen mesaj ve ondan sonrakiler, düzenleme bitene kadar bekler",
+    "stopped_one": "Beklemede: turu durdurdunuz",
+    "stopped_other": "{{count}} mesaj beklemede: turu durdurdunuz",
+    "failed_one": "Beklemede: son tur başarısız oldu",
+    "failed_other": "{{count}} mesaj beklemede: son tur başarısız oldu",
+    "lapsed_one": "Beklemede: {{minutes}} dakika içinde bu ajanın boş çalıştırması olmadı",
+    "lapsed_other": "{{count}} mesaj beklemede: {{minutes}} dakika içinde bu ajanın boş çalıştırması olmadı",
+    "idle_one": "Beklemede",
+    "idle_other": "{{count}} mesaj beklemede",
+    "also_one": "Yeni bir mesaj bunu da gönderir.",
+    "also_other": "Yeni bir mesaj bunları da gönderir.",
+    "earlier_one": "1 önceki mesaj",
+    "earlier_other": "{{count}} önceki mesaj",
+    "showAll": "Tümünü göster",
+    "showLess": "Daha az göster",
     "edit": "Düzenle",
-    "cancel": "İptal",
+    "editLabel": "Sıradaki mesajı düzenle",
+    "remove": "Kaldır",
+    "removeAll": "Tümünü kaldır",
+    "removeAllTitle": "Sıradaki {{count}} mesaj kaldırılsın mı?",
+    "removeAllText": "Model bunları okumadı. Geri getiremezsiniz.",
     "save": "Kaydet",
-    "discard": "Vazgeç"
+    "discard": "Vazgeç",
+    "keys": "Enter kaydeder, Shift+Enter satır ekler.",
+    "filesStay": "Dosyalar mesajla kalır.",
+    "elsewhere": "Başka bir pencerede düzenleniyor",
+    "elsewhereError": "Başka bir pencere bu mesajı düzenliyor. Metniniz burada kalır; o düzenleme bitince kaydedin.",
+    "saveFailed": "Kaydedilmedi: {{message}}",
+    "taken": {
+      "boxed": "Siz düzenlerken model bu mesajı aldı. Sizin sürümünüz aşağıda, göndermeye hazır.",
+      "kept": "Siz düzenlerken model bu mesajı aldı. Sizin sürümünüz gönderilmedi:",
+      "same": "Siz değiştirmeden önce model bu mesajı aldı."
+    },
+    "removed": {
+      "boxed": "Siz düzenlerken bu mesaj kaldırıldı. Sizin sürümünüz aşağıda, göndermeye hazır.",
+      "kept": "Siz düzenlerken bu mesaj kaldırıldı. Sizin sürümünüz gönderilmedi:",
+      "same": "Bu mesaj kaldırıldı."
+    },
+    "filesWent": "Dosyaları ilk sürümle gitti.",
+    "addToBox": "Mesaj kutusuna ekle",
+    "jump_one": "1 mesaj sırada",
+    "jump_other": "{{count}} mesaj sırada",
+    "jumpHold_one": "1 mesaj beklemede",
+    "jumpHold_other": "{{count}} mesaj beklemede",
+    "placeholder": "Yazmaya devam edin veya bekleyenleri gönderin.",
+    "line": {
+      "next": "Sırada ilk, başlangıç {{since}}",
+      "place": "Sıra numarası {{place}}, başlangıç {{since}}",
+      "agent": "Bu ajanın {{going}} / {{limit}} çalıştırması etkin",
+      "server": "Bu sunucudaki {{going}} / {{limit}} ajan çalıştırması etkin",
+      "stop": "Beklemeyi durdur",
+      "placeholder": "Mesajınız sırada. Yazmaya devam edebilirsiniz."
+    }
   },
   "status": {
     "working": "Çalışıyor…",
@@ -392,17 +443,20 @@
         "done": {
           "install": "{{kind}} {{name}} kuruldu",
           "delete": "{{kind}} {{name}} kaldırıldı",
-          "upgrade": "{{kind}} {{name}} yükseltildi"
+          "upgrade": "{{kind}} {{name}} yükseltildi",
+          "rollback": "{{kind}} {{name}} geri döndürüldü"
         },
         "failed": {
           "install": "{{kind}} {{name}}: kurulum başarısız",
           "delete": "{{kind}} {{name}}: kaldırma başarısız",
-          "upgrade": "{{kind}} {{name}}: yükseltme başarısız"
+          "upgrade": "{{kind}} {{name}}: yükseltme başarısız",
+          "rollback": "{{kind}} {{name}}: geri dönüş başarısız"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: kurulum iptal edildi",
           "delete": "{{kind}} {{name}}: kaldırma iptal edildi",
-          "upgrade": "{{kind}} {{name}}: yükseltme iptal edildi"
+          "upgrade": "{{kind}} {{name}}: yükseltme iptal edildi",
+          "rollback": "{{kind}} {{name}}: geri dönüş iptal edildi"
         },
         "needsReview": {
           "install": "{{name}} eklentisinin kurulması için incelemen gerekiyor"
@@ -500,7 +554,7 @@
     "ops": {
       "needsAttention": "İlgi bekliyor",
       "inProgress": "Devam ediyor",
-      "seeAll": "Tüm etkinliği gör",
+      "seeAll": "Tüm değişiklikleri göster",
       "waiting": "Bekliyor",
       "node": "Düğüm {{current}} / {{total}}",
       "emptyTitle": "Çalışan bir şey yok",
@@ -509,7 +563,8 @@
         "installing": "{{name}} kuruluyor",
         "upgrading": "{{name}} güncelleniyor",
         "removing": "{{name}} kaldırılıyor",
-        "staging": "{{name}} hazırlanıyor"
+        "staging": "{{name}} hazırlanıyor",
+        "rollingBack": "{{name}} geri döndürülüyor"
       },
       "failedTitle": {
         "installing": "{{name}} kurulamadı",
@@ -522,7 +577,8 @@
         "installed": "{{name}} kuruldu",
         "upgraded": "{{name}} güncellendi",
         "removed": "{{name}} kaldırıldı",
-        "staged": "{{name}} hazırlandı"
+        "staged": "{{name}} hazırlandı",
+        "rolledBack": "{{name}} geri döndürüldü"
       }
     },
     "chatsOff": "Sohbetler kapalı",
@@ -531,7 +587,7 @@
     "runStarted": "Başladı: {{when}}",
     "viewProgress": "İlerlemeyi gör",
     "seeRun": "Çalıştırmayı gör",
-    "openUpdates": "Güncellemeleri aç",
+    "openUpdates": "Değişiklikler’i aç",
     "updatesPending_one": "{{count}} güncelleme var",
     "updatesPending_other": "{{count}} güncelleme var",
     "updatesNone": "Her şey güncel",
@@ -1413,7 +1469,6 @@
     }
   },
   "loops": {
-    "region": "Bu sohbetin döngüleri",
     "unit": {
       "seconds_one": "{{count}} saniye",
       "seconds_other": "{{count}} saniye",
@@ -1437,7 +1492,6 @@
       "cancel": "İptal"
     },
     "chip": {
-      "name": "Döngü",
       "every": "her {{every}}",
       "selfPaced": "kendi hızında",
       "run_one": "{{count}}. çalıştırma",
@@ -1478,12 +1532,8 @@
       "stopped_other": "{{count}} döngü durduruldu."
     },
     "wait": {
-      "name": "Bekleniyor",
       "kind": "Bekleme",
-      "pending": "Onayını bekliyor",
       "paused": "Bekleme duraklatıldı",
-      "stop": "Beklemeyi durdur",
-      "details": "Bekleme ayrıntıları",
       "watching": "İzleniyor: {{source}}",
       "until": "Şu olana kadar: {{condition}}",
       "notChecked": "Henüz kontrol edilmedi",
@@ -1494,7 +1544,9 @@
       "outcome": {
         "unchanged": "değişiklik yok",
         "changed": "değişti",
-        "error": "başarısız"
+        "error": "başarısız",
+        "baseline": "başlangıç kaydedildi",
+        "not_yet": "henüz değil"
       },
       "ago": "{{span}} önce",
       "justNow": "az önce",
@@ -1518,12 +1570,14 @@
         "failing_other": "Durduruldu: kaynak üst üste {{count}} kez başarısız oldu",
         "timedOut": "Zaman aşımına uğradı, koşul sağlanmadı",
         "stopped": "Bekleme durduruldu",
-        "jobGone": "Durduruldu: iş, düğümüyle birlikte kayboldu"
+        "jobGone": "Durduruldu: iş, düğümüyle birlikte kayboldu",
+        "notMet": "Sona erdi: koşul sağlanmadı"
       },
       "waking": {
         "met": "Koşul sağlandı. Modele ne yapılacağı soruluyor.",
         "failing": "Kaynak başarısız oldu. Modele ne yapılacağı soruluyor.",
-        "timedOut": "Zaman aşımına uğradı, koşul sağlanmadı. Modele ne yapılacağı soruluyor."
+        "timedOut": "Zaman aşımına uğradı, koşul sağlanmadı. Modele ne yapılacağı soruluyor.",
+        "notMet": "Koşul sağlanmadı. Modele ne yapılacağı soruluyor."
       },
       "phase": {
         "waiting": "bekliyor",
@@ -1536,25 +1590,13 @@
         "condition_met": "koşul sağlandı",
         "source_failing": "kaynak başarısız oldu",
         "timed_out": "zaman aşımı",
-        "stopped": "durduruldu"
+        "stopped": "durduruldu",
+        "condition_not_met": "koşul sağlanmadı"
       },
-      "group": {
-        "collapse": "Beklemeleri gizle",
-        "deadline": "En yakın son tarih: {{time}} ({{when}})",
-        "expand": "Beklemeleri göster",
-        "lastCheck": "Son kontrol: {{ago}}",
-        "paused_one": "{{count}} duraklatıldı",
-        "paused_other": "{{count}} duraklatıldı",
-        "stopAll": "Tümünü durdur",
-        "title_one": "{{count}} bekliyor",
-        "title_other": "{{count}} bekliyor"
-      }
+      "progress": "{{total}} öğeden {{matched}} tamamlandı"
     },
     "job": {
       "stop": "Durdur",
-      "details": "İş ayrıntıları",
-      "done_one": "{{count}} biten iş",
-      "done_other": "{{count}} biten iş",
       "runTime": "{{span}} süredir çalışıyor",
       "ranFor": "{{span}} çalıştı",
       "lastOutput": "son çıktı {{ago}}",
@@ -1589,6 +1631,45 @@
         "shutdown": "Bitti: sunucu durdu",
         "start_failed": "Başlatılamadı"
       }
+    },
+    "tray": {
+      "region": "Bu sohbetteki etkinlik",
+      "active": "Sürüyor",
+      "done": "Bitti",
+      "count_one": "{{count}} görev",
+      "count_other": "{{count}} görev",
+      "attention_one": "{{count}} bakılacak",
+      "attention_other": "{{count}} bakılacak",
+      "next": "sonraki kontrol: {{when}}",
+      "soon": "sıradaki: {{when}}",
+      "earlier_one": "{{count}} önceki kontrol",
+      "earlier_other": "{{count}} önceki kontrol",
+      "finished_one": "{{count}} bitti",
+      "finished_other": "{{count}} bitti",
+      "stopWaits": "Tüm beklemeleri durdur",
+      "clear": "Tümünü temizle",
+      "data": "Tüm veriler",
+      "waitedFor": "Beklenen: {{reason}}",
+      "again": "{{time}} saatinden beri yeniden bekliyor",
+      "name": {
+        "tool": "Bir değişiklik bekleniyor",
+        "url": "Bir web sayfası izleniyor",
+        "script": "Bir komut bekleniyor",
+        "job": "Bir arka plan işi bekleniyor",
+        "agent": "Bir alt ajan bekleniyor"
+      },
+      "until": {
+        "change": "Çıktı değişene kadar",
+        "match": "Çıktı {{pattern}} ile eşleşene kadar",
+        "equals": "{{field}} alanı {{value}} olana kadar",
+        "exitZero": "Komut başarılı olana kadar",
+        "jobExit": "İş bitene kadar",
+        "jobStall": "İş {{span}} boyunca hiçbir şey yazmayana kadar",
+        "agentExit": "Alt ajan bitirene kadar",
+        "agentStall": "Alt ajan {{span}} boyunca ilerlemeyene kadar",
+        "all": "Tüm öğeler şu değere ulaşana kadar: {{field}} = {{value}}",
+        "allSelected": "Seçilen tüm öğeler şu değere ulaşana kadar: {{field}} = {{value}}"
+      }
     }
   },
   "changes": {
@@ -1600,6 +1681,7 @@
       "profile": "Profil",
       "skill": "Yetenek",
       "page": "Sayfa",
+      "page_grant": "Sayfa erişimi",
       "dashboard": "Pano",
       "knowledge": "Bilgi",
       "voice_profile": "Ses profili",
@@ -1759,6 +1841,27 @@
         "still": "{{addon}} ayarları yine de oraya veya başka bir yere gönderebilir.",
         "stillDefault": "{{bots}}, {{addon}} için varsayılan bağlantıdır ve mesajlarını almaya devam eder. Eklentinin kendi ayarları yine de oraya veya başka bir yere gönderebilir."
       }
+    },
+    "pageGrant": {
+      "label": "Bir sayfa için yayımlanacak erişim",
+      "page": "Sayfa",
+      "what": "Kullanım",
+      "runsAs": "Çalışma hesabı",
+      "runsAsYou": "Sen: çağrılar senin hesabını ve kotanı kullanır",
+      "limits": "Kişi başına sınırlar",
+      "limitsValue": "Dakikada {{rate}} çağrı, günde {{tokens}} token",
+      "limitsDefault": "Sayfanın bildirdiği sınırlar",
+      "kind": {
+        "model": "Model",
+        "agent": "Ajan"
+      },
+      "warn": "Bu sayfayı açabilen herkes bunu senin adına, bu sınırlar içinde, sen geri çekene kadar kullanabilir.",
+      "sharedAgent": "Bu ortak tek bir ajandır: sayfayı kullanan herkes aynı ajanla konuşur ve bağlamını paylaşır.",
+      "help": "Yalnızca sayfanın bu sürümü için geçerlidir. Sayfada yapılan bir değişiklik yeni bir onay gerektirir. Sayfanın yapay zekâ erişimi ayarlarından veya Geri al ile geri çekebilirsin.",
+      "confirm": "Yayımla",
+      "unread": "Bu erişim okunamıyor. Onaylama.",
+      "direct": "Oturum açmış ve sayfayı açabilen herkes onu bu sınırlar içinde doğrudan çağırabilir.",
+      "agentTools": "Ajan, sayfayı kullanan herkes için kendi araçları, becerileri ve senin erişiminle çalışır."
     }
   },
   "proposalsPage": {
@@ -2154,6 +2257,20 @@
         "unsupported": "Kendi imajlarınızla profil eklemek için bu eklentiyi güncelleyin."
       }
     }
+  },
+  "hostCommands": {
+    "label": "Bu makinede çalıştır",
+    "offNote": "Bu sohbetin komutları sanal alanda (sandbox) çalışır.",
+    "onNote": "Bu sohbetin komutları doğrudan bu makinede çalışır.",
+    "warning": "Yalıtım yok. Komutlar LocalAI'ın okuyabildiği her şeyi okuyabilir ve ağınıza erişebilir. Yalnızca bu sohbet etkilenir.",
+    "asks": "Her komut onayınızı bekler.",
+    "inactive": "Sunucu şu anda bu sohbet için bunu yapamıyor, bu yüzden komutları yine sanal alanda çalışır.",
+    "notAllowed": "Bunu yalnızca bir yönetici açabilir ve yalnızca sunucu komutları bu makinede çalıştırıyorsa.",
+    "adminError": "Bir sohbetin komutlarını bu makinede yalnızca bir yönetici çalıştırabilir.",
+    "offError": "Bu sunucu komutları bu makinede çalıştırmaz.",
+    "noSandboxError": "Kurulu bir sanal alan yok, bu yüzden atlanacak bir şey yok.",
+    "chatError": "Bu sohbet komutları bu makinede çalıştıramaz.",
+    "saveError": "Seçim kaydedilemedi."
   },
   "harness": {
     "title": "Bu modelin bağlam penceresi sohbet için çok küçük",

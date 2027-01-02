@@ -79,12 +79,21 @@ type ManagementOp[T any, E any] struct {
 	// ModelUpgrade holds the options; the gallery service hands the op to
 	// its ModelUpgrader.
 	Upgrade bool
+	// Rollback goes back to the previous version that is kept. Upgrade is set
+	// too: a roll back fails, and is never cleaned up after, like an upgrade.
+	Rollback bool
+	// RollbackTo is the version a roll back goes back to, for the history.
+	RollbackTo string
 
 	// InRun is true for an operation that an upgrade run started. The run
 	// writes its own rows in the inbox, so OnOpFinished reports the end of
 	// such an operation with OpResult.InRun set.
 	InRun bool
 
+	// Origin says who asked for the operation, for the change log.
+	Origin Origin
+	// resumed marks a paused install that goes on: the change log has it.
+	resumed bool
 	// ModelUpgrade are the options of a model upgrade. Nil means the
 	// defaults.
 	ModelUpgrade *ModelUpgradeOptions
@@ -105,8 +114,14 @@ type ModelUpgradeOptions struct {
 	Choices map[string]string `json:"choices,omitempty"`
 	// Retry runs a failed upgrade again.
 	Retry bool `json:"retry,omitempty"`
+	// EndHold upgrades a held model and ends its hold.
+	EndHold bool `json:"end_hold,omitempty"`
+	// Rollback goes back to the previous version that is kept.
+	Rollback bool `json:"-"`
 	// InRun marks the upgrade as one of an upgrade run (ManagementOp.InRun).
 	InRun bool `json:"-"`
+	// Origin says who asked (ManagementOp.Origin).
+	Origin Origin `json:"-"`
 }
 
 // MessageCompleted is the Message of the final status of an operation that
@@ -114,12 +129,18 @@ type ModelUpgradeOptions struct {
 // of finished operations) compare with it, so every writer must use it.
 const MessageCompleted = "completed"
 
+// messageOtherInstance starts the message of an operation that did nothing
+// because another frontend already works on the same element.
+const messageOtherInstance = "already being processed by another instance"
+
 type OpStatus struct {
 	Deletion bool `json:"deletion"` // Deletion is true if the operation is a deletion
 	// Upgrade is true if the operation re-installs a backend to move it to a
 	// newer build. Without it an upgrade reads as an install: the UI needs the
 	// difference for its wording and for what Retry has to call.
-	Upgrade  bool   `json:"upgrade,omitempty"`
+	Upgrade bool `json:"upgrade,omitempty"`
+	// Rollback is true if the operation goes back to the previous version.
+	Rollback bool   `json:"rollback,omitempty"`
 	FileName string `json:"file_name"`
 	// FileIndex and FileCount place the file being downloaded in the files of
 	// the operation: file FileIndex (from 1) of FileCount. FileCount is 0 when
@@ -161,6 +182,10 @@ type OpStatus struct {
 	GalleryElementName string   `json:"gallery_element_name"`
 	Cancelled          bool     `json:"cancelled"`   // Cancelled is true if the operation was cancelled
 	Cancellable        bool     `json:"cancellable"` // Cancellable is true if the operation can be cancelled
+	// Pausable is true for an install that a pause would keep and a resume
+	// continue. Admission sets it and it holds while the operation can be
+	// cancelled.
+	Pausable bool `json:"pausable,omitempty"`
 
 	// Nodes is the per-node breakdown for a fanned-out backend install.
 	// Populated by DistributedBackendManager (per-node terminal status)
@@ -180,6 +205,7 @@ type OpStatus struct {
 type opStatusWire struct {
 	Deletion           bool                  `json:"deletion"`
 	Upgrade            bool                  `json:"upgrade,omitempty"`
+	Rollback           bool                  `json:"rollback,omitempty"`
 	FileName           string                `json:"file_name"`
 	FileIndex          int                   `json:"file_index,omitempty"`
 	FileCount          int                   `json:"file_count,omitempty"`
@@ -200,6 +226,7 @@ type opStatusWire struct {
 	GalleryElementName string                `json:"gallery_element_name"`
 	Cancelled          bool                  `json:"cancelled"`
 	Cancellable        bool                  `json:"cancellable"`
+	Pausable           bool                  `json:"pausable,omitempty"`
 	Nodes              []NodeProgress        `json:"nodes,omitempty"`
 }
 
@@ -207,6 +234,7 @@ func (o OpStatus) MarshalJSON() ([]byte, error) {
 	w := opStatusWire{
 		Deletion:           o.Deletion,
 		Upgrade:            o.Upgrade,
+		Rollback:           o.Rollback,
 		FileName:           o.FileName,
 		FileIndex:          o.FileIndex,
 		FileCount:          o.FileCount,
@@ -221,6 +249,7 @@ func (o OpStatus) MarshalJSON() ([]byte, error) {
 		GalleryElementName: o.GalleryElementName,
 		Cancelled:          o.Cancelled,
 		Cancellable:        o.Cancellable,
+		Pausable:           o.Pausable,
 		Nodes:              o.Nodes,
 	}
 	w.ErrorKey = o.ErrorKey
@@ -241,6 +270,7 @@ func (o *OpStatus) UnmarshalJSON(data []byte) error {
 	}
 	o.Deletion = w.Deletion
 	o.Upgrade = w.Upgrade
+	o.Rollback = w.Rollback
 	o.FileName = w.FileName
 	o.FileIndex = w.FileIndex
 	o.FileCount = w.FileCount
@@ -255,6 +285,7 @@ func (o *OpStatus) UnmarshalJSON(data []byte) error {
 	o.GalleryElementName = w.GalleryElementName
 	o.Cancelled = w.Cancelled
 	o.Cancellable = w.Cancellable
+	o.Pausable = w.Pausable
 	o.Nodes = w.Nodes
 	o.ErrorKey = w.ErrorKey
 	o.StorageLimit = w.StorageLimit
@@ -642,6 +673,8 @@ func (m *OpCache) recordTerminal(jobID string, src terminalSource) {
 	if status != nil {
 		if status.Deletion {
 			rec.TaskType = "deletion"
+		} else if status.Rollback {
+			rec.TaskType = TaskRollback
 		} else if status.Upgrade {
 			rec.TaskType = TaskUpgrade
 		}
@@ -663,14 +696,33 @@ func (m *OpCache) recordTerminal(jobID string, src terminalSource) {
 	m.started.Delete(jobID)
 }
 
-// History returns finished operations, newest first.
+// History returns finished operations, newest first: the change log when the
+// server keeps one, else what this process or the gallery store remembers.
+func (m *OpCache) History() []OpRecord {
+	if m.galleryService != nil {
+		if s := m.galleryService.changeStore(); s != nil {
+			recs, err := s.Finished()
+			if err == nil {
+				out := make([]OpRecord, 0, len(recs))
+				for _, r := range recs {
+					out = append(out, recordFromChange(r))
+				}
+				return out
+			}
+			xlog.Warn("Could not read the change log; falling back to the operations in memory", "error", err)
+		}
+	}
+	return m.recentHistory()
+}
+
+// recentHistory is the history without a change log.
 //
 // With a gallery store wired the record comes from PostgreSQL, so every replica
 // answers with the same history: the in-memory ring only holds what this
 // replica happened to serve, which makes the page's contents depend on which
 // replica the poll was routed to and leaves a replica added by a scale-out or a
 // rolling deploy blank forever.
-func (m *OpCache) History() []OpRecord {
+func (m *OpCache) recentHistory() []OpRecord {
 	m.mu.RLock()
 	store := m.store
 	m.mu.RUnlock()
@@ -707,6 +759,13 @@ func (m *OpCache) History() []OpRecord {
 // failed delete makes the record vanish from the page and come straight back on
 // the next fetch, with nothing said about why.
 func (m *OpCache) ClearHistory() error {
+	if m.galleryService != nil {
+		if s := m.galleryService.changeStore(); s != nil {
+			if err := s.ClearFinished(); err != nil {
+				return fmt.Errorf("clearing the change log: %w", err)
+			}
+		}
+	}
 	m.mu.RLock()
 	store := m.store
 	m.mu.RUnlock()

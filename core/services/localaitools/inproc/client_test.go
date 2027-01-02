@@ -13,14 +13,19 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
+	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
+	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"github.com/mudler/LocalAI/pkg/system"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -30,7 +35,7 @@ import (
 // unconditional: with a never-read gallery channel and a pre-cancelled
 // ctx, InstallModel must surface ctx.Err() instead of blocking forever.
 // The same guarantee covers ImportModelURI, DeleteModel, InstallBackend,
-// UpgradeBackend — they all share sendModelOp / sendBackendOp.
+// UpgradeBackend — they all share queueModelOp / queueBackendOp.
 var _ = Describe("inproc.Client cancellation", func() {
 	It("InstallModel returns context.Canceled when the gallery channel is never drained", func() {
 		gs := &galleryop.GalleryService{
@@ -56,6 +61,48 @@ var _ = Describe("inproc.Client cancellation", func() {
 		var err error
 		Eventually(done, time.Second).Should(Receive(&err))
 		Expect(errors.Is(err, context.Canceled)).To(BeTrue(), "got: %v", err)
+	})
+})
+
+var _ = Describe("inproc.Client gallery operations", func() {
+	It("records the Assistant as the source and lists the operation", func() {
+		dir := GinkgoT().TempDir()
+		state, err := system.GetSystemState(system.WithModelPath(dir))
+		Expect(err).NotTo(HaveOccurred())
+		cfg := &config.ApplicationConfig{SystemState: state}
+		db, err := sqlitedb.Open(filepath.Join(dir, "log.db"), &gorm.Config{})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() {
+			if raw, err := db.DB(); err == nil {
+				_ = raw.Close()
+			}
+		})
+		store, err := distributed.NewChangeLogStore(db)
+		Expect(err).NotTo(HaveOccurred())
+		gs := galleryop.NewGalleryService(cfg, nil)
+		gs.SetChangeLog(store)
+		listed := map[string]string{}
+		c := &Client{AppConfig: cfg, SystemState: state, Gallery: gs, ConfigLoader: config.NewModelConfigLoader(dir),
+			GalleryJobs: func(element, jobID string, _ bool) { listed[element] = jobID }}
+
+		ctx := localaitools.WithUser(context.Background(), &auth.User{ID: "u1"})
+		id, err := c.InstallModel(ctx, localaitools.InstallModelRequest{ModelName: "qwen"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(gs.GetStatus(id).IsQueued()).To(BeTrue())
+		_, err = c.InstallBackend(ctx, localaitools.InstallBackendRequest{BackendName: "piper"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(c.DeleteModel(ctx, "old")).To(Succeed())
+		Expect(listed).To(HaveLen(3))
+		for _, job := range listed {
+			Expect(gs.CancelOperation(job)).To(Succeed())
+		}
+		recs, err := store.Finished()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(recs).To(HaveLen(3))
+		for _, r := range recs {
+			Expect(r.Source).To(BeEquivalentTo(galleryop.SourceAssistant))
+			Expect(r.UserID).To(Equal("u1"))
+		}
 	})
 })
 
@@ -478,5 +525,109 @@ var _ = Describe("Storage reclaim", func() {
 
 		_, err = c.StorageReclaim(context.Background(), "cache", true, 0)
 		Expect(err).To(HaveOccurred())
+	})
+})
+
+// revisionBus records what the client tells the other frontends.
+type revisionBus struct {
+	messaging.MessagingClient
+	events []messaging.CacheInvalidateEvent
+}
+
+func (b *revisionBus) Publish(subject string, data any) error {
+	if evt, ok := data.(messaging.CacheInvalidateEvent); ok && subject == messaging.SubjectCacheInvalidateModels {
+		b.events = append(b.events, evt)
+	}
+	return nil
+}
+
+type noReplicaCleanup struct{}
+
+func (noReplicaCleanup) Cleanup(context.Context, []nodes.NodeModel, bool) int { return 0 }
+
+// A chat can change the config of the model it runs on through the assistant's
+// tools. The next request of that chat carries the new revision, so the change
+// must reach the node registry, as it does through the REST routes.
+var _ = Describe("inproc.Client model config changes in a cluster", func() {
+	var (
+		ctx      context.Context
+		registry *nodes.NodeRegistry
+		bus      *revisionBus
+		c        *Client
+	)
+
+	// request does what the router does first with the revision of a request.
+	request := func() error {
+		cfg, err := c.ConfigLoader.LoadModelConfigFileByNameDefaultOptions("chat", c.AppConfig)
+		if err != nil {
+			return err
+		}
+		return registry.EstablishModelConfigRevision(ctx, "chat", cfg.PersistedConfigRevision())
+	}
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db")), &gorm.Config{})
+		Expect(err).ToNot(HaveOccurred())
+		registry, err = nodes.NewNodeRegistry(db)
+		Expect(err).ToNot(HaveOccurred())
+
+		dir := GinkgoT().TempDir()
+		systemState, err := system.GetSystemState(system.WithModelPath(dir))
+		Expect(err).ToNot(HaveOccurred())
+		appConfig := config.NewApplicationConfig(config.WithSystemState(systemState))
+		Expect(os.WriteFile(filepath.Join(dir, "chat.yaml"), []byte("name: chat\nbackend: llama-cpp\ncontext_size: 4096\n"), 0o600)).To(Succeed())
+		loader := config.NewModelConfigLoader(dir)
+		Expect(loader.LoadModelConfigsFromPath(dir, appConfig.ToConfigLoaderOptions()...)).To(Succeed())
+
+		bus = &revisionBus{}
+		gs := galleryop.NewGalleryService(appConfig, nil)
+		gs.SetNATSClient(bus)
+		c = New(appConfig, systemState, loader, nil, gs, registry)
+		c.ModelRevisionLifecycle = func() modeladmin.ModelRevisionLifecycle {
+			return modeladmin.NewDistributedModelRevisionLifecycle(registry, noReplicaCleanup{})
+		}
+		Expect(request()).To(Succeed(), "precondition: the chat works before the change")
+	})
+
+	expectPublished := func() {
+		Expect(request()).To(Succeed(), "the next request of the chat")
+		revision, err := registry.GetModelConfigRevision(ctx, "chat")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(bus.events).To(ConsistOf(messaging.CacheInvalidateEvent{Element: "chat", Op: "install", ConfigRevision: revision}))
+	}
+
+	It("publishes the revision of an edited config", func() {
+		Expect(c.EditModelConfig(ctx, "chat", map[string]any{"context_size": 8192})).To(Succeed())
+		expectPublished()
+	})
+
+	It("publishes the revision of a disabled model", func() {
+		Expect(c.ToggleModelState(ctx, "chat", modeladmin.ActionDisable)).To(Succeed())
+		expectPublished()
+	})
+})
+
+var _ = Describe("inproc.Client model files", func() {
+	It("lists the files of the models directory", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.Mkdir(filepath.Join(dir, "loras"), 0o750)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "loras", "a.safetensors"), []byte("abc"), 0o600)).To(Succeed())
+		c := &Client{SystemState: &system.SystemState{Model: system.Model{ModelsPath: dir}}}
+
+		Expect(os.WriteFile(filepath.Join(dir, "loras", "b.safetensors"), []byte("abc"), 0o600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "loras", "a.txt"), nil, 0o600)).To(Succeed())
+
+		out, err := c.ListModelFiles(context.Background(), localaitools.ListModelFilesRequest{
+			Folder: "loras", Extension: "safetensors", Name: "safe", LoRA: "unknown", Limit: 1,
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out).To(Equal(&localaitools.ListModelFilesResponse{
+			Folder: "loras", Truncated: true, NextOffset: 1,
+			Files: []localaitools.ModelFile{{Path: "loras/a.safetensors", Bytes: 3, LoRA: "unknown"}},
+		}))
+		out, err = c.ListModelFiles(context.Background(), localaitools.ListModelFilesRequest{Folder: "loras", Extension: "safetensors", Offset: 1})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out.Files).To(Equal([]localaitools.ModelFile{{Path: "loras/b.safetensors", Bytes: 3, LoRA: "unknown"}}))
 	})
 })

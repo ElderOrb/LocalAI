@@ -234,19 +234,12 @@
       "staging": "Preparazione modello",
       "removing": "Rimozione {{kind}}",
       "failedRemoval": "Impossibile rimuovere {{kind}}",
-      "failedStaging": "Impossibile preparare il modello"
-    },
-    "filter": {
-      "addons": "Add-on",
-      "all": "Tutti",
-      "models": "Modelli",
-      "backends": "Backend",
-      "cluster": "Cluster"
+      "failedStaging": "Impossibile preparare il modello",
+      "paused": "In pausa",
+      "rollingBack": "Ritorno alla versione precedente: {{kind}}",
+      "failedRollback": "Ritorno alla versione precedente non riuscito: {{kind}}"
     },
     "upgradeVersions": "da {{from}} a {{to}}",
-    "rowUpgraded": "Aggiornato in {{duration}}",
-    "rowUpgradedPlain": "Aggiornato",
-    "viewInAddons": "Vedi in Add-on",
     "upgradeWaiting": "In attesa dell'avvio del servizio dei componenti aggiuntivi. Prossimo controllo tra {{seconds}} s.",
     "addonStage": {
       "submitting": "Invio aggiornamento in corso",
@@ -300,44 +293,21 @@
     "reviewLabel": "Controlla {{name}}",
     "fileOf": "File {{index}} di {{count}}: {{name}}",
     "file": "File: {{name}}",
-    "title": "Attività",
-    "filterLabel": "Filtra operazioni",
     "hideNodes": "Nascondi dettagli per nodo",
     "showNodes": "Mostra {{count}} nodi",
     "waitingForInstaller": "in attesa dell'installer",
     "timeLeft": "{{value}} rimanenti",
     "pause": "Pausa",
     "pauseLabel": "Metti in pausa {{name}} e conserva i dati scaricati",
+    "resume": "Riprendi",
+    "resumeLabel": "Riprendi {{name}}",
+    "resumeFailed": "Impossibile riprendere: {{message}}",
     "dismiss": "Ignora",
     "nodeCount": "{{count}} nodi",
-    "clearHistory": "Cancella cronologia",
-    "inProgress": "In corso",
-    "needsAttention": "Richiede attenzione",
-    "record": "Registro",
-    "historyNote": "Conserva le ultime 50 operazioni. La cronologia è in memoria e si resetta al riavvio di LocalAI.",
-    "emptyTitle": "Nessuna operazione dall'avvio",
-    "emptyBody": "Installazioni di modelli e backend appaiono qui mentre sono in corso e restano come registro successivamente. La cronologia è in memoria, quindi si resetta al riavvio di LocalAI.",
     "browseModels": "Sfoglia modelli",
-    "viewInModels": "Visualizza in Modelli",
-    "viewInBackends": "Visualizza in Backend",
     "startAgain": "Riavvia",
-    "startAgainTitle": "Avvia di nuovo l'installazione. Un download in pausa riprende da dove si è interrotto; uno annullato riparte da zero.",
-    "startAgainNode": "L'installazione di un nodo non può essere riavviata da qui",
-    "startedAgain": "{{name}} riavviato",
-    "rowInstalled": "installato in {{duration}}",
-    "rowFailed": "non riuscita: {{error}}",
-    "rowCancelled": "annullata",
-    "rowRemoved": "rimosso",
-    "rowInstalledPlain": "installato",
-    "summaryRunning_one": "{{count}} operazione in corso.",
-    "summaryRunning_other": "{{count}} operazioni in corso.",
-    "summaryFailed_one": "{{count}} operazione richiede attenzione.",
-    "summaryFailed_other": "{{count}} operazioni richiedono attenzione.",
-    "summaryQuiet_one": "Nessuna operazione in corso. {{count}} operazione dall'avvio.",
-    "summaryQuiet_other": "Nessuna operazione in corso. {{count}} operazioni dall’avvio.",
-    "summaryIdle": "Nessuna operazione in corso.",
-    "emptyFiltered": "Nessuna operazione corrisponde a questo filtro.",
-    "showAll": "Mostra tutti"
+    "startAgainTitle": "Avvia di nuovo l'installazione.",
+    "startedAgain": "{{name}} riavviato"
   },
   "overview": {
     "title": "Panoramica",
@@ -357,7 +327,6 @@
     "ofTotal": "di {{total}}",
     "loaded": "Caricati",
     "inFlight": "In corso",
-    "memory": "Memoria",
     "disk": "Disco",
     "diskFree": "{{free}} liberi su {{total}}",
     "traffic": "Traffico, {{hours}} h",
@@ -366,26 +335,48 @@
     "failed": "Fallite",
     "p95": "P95",
     "barsLabel": "Richieste delle ultime {{hours}} ore",
-    "access": "Accesso",
-    "users": "Utenti",
-    "waiting": "In attesa",
-    "admins": "Amministratori",
-    "openUsers": "Apri utenti",
     "needsUnknown": "Non è possibile sapere cosa richiede il tuo intervento.",
     "needsUnread": "Lettura non riuscita: {{sources}}. {{message}}. Potrebbero esserci problemi non elencati qui.",
     "workersFailed": "Impossibile caricare i worker.",
     "machineFailed": "Impossibile caricare questa macchina.",
     "trafficFailed": "Impossibile caricare il traffico.",
-    "usersFailed": "Impossibile caricare gli utenti.",
     "sources": {
       "nodes": "worker",
       "operations": "operazioni",
       "updates": "aggiornamenti",
       "users": "iscrizioni",
-      "loads": "caricamenti dei modelli"
+      "loads": "caricamenti dei modelli",
+      "runs": "aggiornamenti in corso e recenti",
+      "crashes": "processi dei backend"
     },
     "openLog": "Apri log",
-    "dismissFailed": "Impossibile ignorare: {{message}}"
+    "dismissFailed": "Impossibile ignorare: {{message}}",
+    "running_one": "{{count}} modifica in corso.",
+    "running_other": "{{count}} modifiche in corso.",
+    "happening": "In questo momento",
+    "seeRunning": "Vedi in corso",
+    "nothingRunning": "Niente in corso.",
+    "canStart_one": "{{count}} aggiornamento può partire.",
+    "canStart_other": "{{count}} aggiornamenti possono partire.",
+    "automatic": "Installati in automatico: {{names}}.",
+    "waitForYou": "In attesa che li avvii tu: {{names}}.",
+    "seeUpdates": "Vedi gli aggiornamenti",
+    "models": "Modelli",
+    "openModels": "Apri i modelli",
+    "installed": "Installati",
+    "modelsFailed": "Impossibile caricare i modelli.",
+    "onWorkers_one": "{{count}} worker",
+    "onWorkers_other": "{{count}} worker",
+    "onMachines_one": "su {{count}} macchina",
+    "onMachines_other": "su {{count}} macchine",
+    "more": "altri {{count}}",
+    "gpu": "GPU",
+    "ram": "RAM",
+    "down": "giù",
+    "recent": "Modifiche recenti",
+    "allChanges": "Tutte le modifiche",
+    "recentFailed": "Impossibile leggere tutte le modifiche recenti.",
+    "recentNone": "Ancora nessuna modifica."
   },
   "status": {
     "ledger": "Stato di questa installazione",
@@ -427,7 +418,15 @@
     "loadFailed": "{{name}} non è partito",
     "loadFailedOn": "{{name}} non è partito su {{worker}}",
     "loadFailing_one": "{{name}} fallisce su {{failed}} di {{count}} worker",
-    "loadFailing_other": "{{name}} fallisce su {{failed}} di {{count}} worker"
+    "loadFailing_other": "{{name}} fallisce su {{failed}} di {{count}} worker",
+    "updateHeld": "{{name}} {{version}} chiede nuovi accessi",
+    "updateHeldBody": "L’aggiornamento attende la tua risposta.",
+    "runAttention_one": "{{count}} aggiornamento non completato",
+    "runAttention_other": "{{count}} aggiornamenti non completati",
+    "crashed": "{{name}} è andato in crash",
+    "crashedOn": "{{name}} è andato in crash su {{worker}}",
+    "crashedRepeated_one": "{{name}} è andato in crash {{count}} volta nell'ultima ora",
+    "crashedRepeated_other": "{{name}} è andato in crash {{count}} volte nell'ultima ora"
   },
   "running": {
     "none": "Nulla è in esecuzione.",
@@ -475,9 +474,7 @@
     "dataTable": "Tabella dati",
     "time": "Ora",
     "inUse": "In uso",
-    "capacityColumn": "Capacità",
-    "scopeHost": "Da quando hai aperto questa pagina. LocalAI non conserva lo storico della memoria.",
-    "waitingHost": "Il grafico inizia con la seconda rilevazione, circa 5 secondi dopo l'apertura di questa pagina. Mostra solo le rilevazioni effettuate mentre questa pagina è aperta."
+    "capacityColumn": "Capacità"
   },
   "unload": {
     "title": "Arrestare {{name}}?",
@@ -493,8 +490,6 @@
   "machine": {
     "title": "Questa macchina",
     "subtitle": "Modelli caricati su questa istanza LocalAI e la capacità dell'host su cui gravitano.",
-    "scaleOut": "Aggiungi una macchina",
-    "hideScaleOut": "Nascondi configurazione",
     "hostOverview": "Panoramica host",
     "gpuMemory": "Memoria GPU",
     "gpuMemoryUsed": "Memoria GPU, {{used}} di {{total}} in uso",
@@ -550,7 +545,10 @@
     "cpuNone": "CPU non riportata",
     "viewLogs": "Visualizza log",
     "stopModel": "Ferma modello…",
-    "stopping": "Arresto in corso…"
+    "stopping": "Arresto in corso…",
+    "poolUnavailable": "I worker non sono disponibili: {{reason}}",
+    "controllerTitle": "Questo controller",
+    "controllerSubtitle": "Il server che assegna il lavoro ai worker. Non è un worker; queste sono le sue letture."
   },
   "logs": {
     "title": "Log",
@@ -558,7 +556,7 @@
     "supportingCluster": "Cosa stampa ogni modello, su ogni worker, e perché un modello non è partito.",
     "listFailed": "Impossibile caricare i log.",
     "noProcessesTitle": "Nessun modello ha stampato nulla",
-    "noProcessesBody": "Un log inizia quando un modello viene caricato. Il server lo conserva finché non si ferma.",
+    "noProcessesBody": "Un log inizia quando un modello viene caricato.",
     "noProcessesLink": "Apri i modelli installati",
     "find": "Trova un modello",
     "findNone": "Nessun log ha questo nome.",
@@ -566,14 +564,16 @@
     "group": {
       "failed": "Non partiti",
       "loaded": "Caricati",
-      "stopped": "Non caricati, output conservato"
+      "stopped": "Non caricati, output conservato",
+      "crashed": "In crash"
     },
     "state": {
       "failed": "Non partito",
       "loaded": "Caricato",
       "stopped": "Fermato",
       "idle": "Non caricato",
-      "offline": "Non risponde"
+      "offline": "Non risponde",
+      "crashed": "In crash"
     },
     "thisServer": "Questo server",
     "workers_one": "{{count}} worker",
@@ -593,7 +593,7 @@
     "offlineTitle_other": "{{workers}} non rispondono",
     "offlineBody": "Un worker conserva il proprio log. Potrai leggerlo quando il worker torna.",
     "noneTitle": "Nessun output da questo modello",
-    "noneBody": "{{model}} non ha stampato nulla da quando il server è partito.",
+    "noneBody": "Il server non ha output di {{model}}.",
     "failure": {
       "label": "Perché non è partito",
       "title": "{{model}} non è partito ({{time}})",
@@ -608,7 +608,8 @@
       "worker": "Apri worker",
       "machine": "Apri Questa macchina",
       "reported": "Errore riportato: {{message}}",
-      "noReason": "Il server non ne conosce il motivo."
+      "noReason": "Il server non ne conosce il motivo.",
+      "process": "Processo del backend: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Sembra che il modello non entri nella memoria della GPU. Scarica un altro modello, oppure usa una variante più piccola o un contesto più corto.",
@@ -687,6 +688,58 @@
     "clearing": "Cancellazione del log",
     "clearNow": "Cancella ora",
     "cleared": "Log cancellato",
-    "clearFailed": "Impossibile cancellare: {{message}}"
+    "clearFailed": "Impossibile cancellare: {{message}}",
+    "offlineReport": "Il worker ha comunicato i suoi processi l'ultima volta alle {{time}}.",
+    "lastKnown": "Non in diretta: queste sono le ultime righe che questo server ha letto da {{worker}}, alle {{time}}. Quello che il modello ha stampato dopo non è qui.",
+    "unread": "Impossibile leggere questo log.",
+    "storage": {
+      "kept_one": "I log restano sul disco di questo server per {{count}} giorno, al massimo {{size}} MiB.",
+      "kept_other": "I log restano sul disco di questo server per {{count}} giorni, al massimo {{size}} MiB.",
+      "memory": "I log sono solo in memoria. Un riavvio del server li cancella.",
+      "workers": "Ogni worker conserva i log dei suoi modelli. Le sue opzioni ne stabiliscono la durata.",
+      "error": "Impossibile salvare i log: {{message}}. Un riavvio del server può cancellarli."
+    },
+    "crash": {
+      "label": "Come è andato in crash",
+      "title": "{{model}} è andato in crash ({{time}})",
+      "titleOn": "{{model}} è andato in crash su {{worker}} ({{time}})",
+      "crashedCode": "Il processo del backend è terminato con codice di uscita {{code}}. LocalAI non lo ha fermato.",
+      "crashedSignalName": "{{signal}} ha terminato il processo del backend. LocalAI non ha inviato questo segnale.",
+      "crashedSignal": "Un segnale ha terminato il processo del backend. LocalAI non lo ha inviato.",
+      "crashed": "Il processo del backend è terminato con un errore. LocalAI non lo ha fermato.",
+      "lastError": "L'ultimo errore che ha stampato:",
+      "load": "Carica di nuovo"
+    },
+    "run": {
+      "pick": "Processo",
+      "all": "Tutte le righe recenti",
+      "noLines": "Nessuna riga di questo processo è conservata.",
+      "earlier": "Esecuzione precedente",
+      "started": "Processo avviato",
+      "running": "In esecuzione",
+      "crashed": "Crash",
+      "crashedCode": "Crash, codice di uscita {{code}}",
+      "crashedSignalName": "Crash, {{signal}}",
+      "crashedSignal": "Crash, terminato da un segnale",
+      "exited": "Terminato da solo, codice di uscita 0",
+      "exitedSignal": "Terminato su richiesta esterna a LocalAI, {{signal}}",
+      "unknown": "Non si sa come è terminato",
+      "lastReport": "Era in esecuzione all'ultima comunicazione del worker. Dopo non si sa.",
+      "stopped": {
+        "unload": "Fermato: il modello è stato scaricato dalla memoria",
+        "idle": "Fermato: il modello era inattivo",
+        "busy": "Fermato: il modello era occupato da troppo tempo",
+        "memory": "Fermato per liberare memoria",
+        "limit": "Fermato: troppi modelli caricati",
+        "group": "Fermato per un altro modello del suo gruppo",
+        "evicted": "Fermato per fare spazio sul worker",
+        "failed_load": "Fermato: il caricamento non è riuscito",
+        "replaced": "Fermato: lo ha sostituito un nuovo processo",
+        "backend_change": "Fermato per cambiare il backend",
+        "worker_serves": "Fermato: il modello gira su un worker",
+        "shutdown": "Fermato: LocalAI si è spento",
+        "other": "Fermato da LocalAI"
+      }
+    }
   }
 }

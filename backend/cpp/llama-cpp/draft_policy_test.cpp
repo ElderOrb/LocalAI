@@ -857,12 +857,16 @@ struct multi_sim {
     double carry = 0.0;
     bool   idle_seen = false;
     int    cap = 8;
+    int64_t task = 1;  // the request of every stream; a new value is a new request on each
+    int    long_steps = 0; // steps with a draft of 7 or more
+    int    start_steps = 0;  // the first steps of each run_multi call (a new request) accept start_acc
+    double start_acc = 1.0;
 };
 
 static void run_multi(policy & pol, multi_sim & m, int steps) {
     std::vector<slot_in> in;
     for (int i = 0; i < m.n; ++i) {
-        in.push_back({ i, 1, m.cap, 100 });
+        in.push_back({ i, m.task, m.cap, 100 });
     }
     for (int s = 0; s < steps; ++s) {
         const auto k = pol.plan(in);
@@ -878,7 +882,8 @@ static void run_multi(policy & pol, multi_sim & m, int steps) {
         for (int i = 0; i < m.n; ++i) {
             if (k[i] > 0) {
                 m.max_len = std::max(m.max_len, (int) k[i]);
-                m.carry += m.acc;
+                m.long_steps += (i == 0 && k[i] >= 7) ? 1 : 0;
+                m.carry += s < m.start_steps ? m.start_acc : m.acc;
                 const int a = std::min((int) m.carry, (int) k[i]);
                 m.carry -= a;
                 pol.observe_accept(i, k[i], a, nullptr);
@@ -926,6 +931,219 @@ static void test_multi_recovers() {
     EXPECT(m.draft_steps > 0.7 * m.steps, "drafts again after acceptance rises");
 }
 
+// The hold after a lost verdict: level text (ratio between 1/1.03 and 1.03) keeps the short hold, a clear
+// loss doubles it, and new requests end a long hold (multi_hold_fix).
+static void test_multi_hold_fix() {
+    for (int fix = 0; fix < 2; ++fix) {
+        mode_params mp = waking_multi();
+        mp.multi_hold_fix = fix != 0;
+        // level: (1 + 1.15) * 60 / 130 = 0.99
+        multi_sim lv; lv.acc = 1.15;
+        policy pl(params(), true, mp);
+        run_multi(pl, lv, 4000);
+        const double share = (double) lv.draft_steps / lv.steps;
+        if (fix) {
+            EXPECT(share > 0.2, "level text: drafting is measured again after the short hold");
+        } else {
+            EXPECT(share < 0.12, "level text without the fix: the hold doubles up to 512 steps");
+        }
+        // a clear loss (0.92x) for long, then new requests that draft well (1.66x)
+        multi_sim m; m.acc = 1.0;
+        policy pol(params(), true, mp);
+        run_multi(pol, m, 3000);
+        EXPECT(m.draft_steps < 0.15 * m.steps, "mostly plain while drafts lose clearly");
+        m.task = 2; m.acc = 2.6;
+        m.draft_steps = 0; m.steps = 0;
+        run_multi(pol, m, 300);
+        if (fix) {
+            EXPECT(m.draft_steps > 0.6 * m.steps, "new requests end the long hold");
+        } else {
+            EXPECT(m.draft_steps < 0.5 * m.steps, "without the fix the long hold goes on into new requests");
+        }
+    }
+    setenv("LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX", "0", 1);
+    EXPECT(!mode_params().multi_hold_fix, "LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX");
+    EXPECT(mode_params().multi_hold_fix, "on by default");
+}
+
+// The acceptance gate forgets the text of the earlier requests (gate_forget). One stream, a fixed block of 3 and a
+// gate length of 7. Every request starts with 12 steps that accept one token a draft (the first drafts of a reply
+// accept less on all text). Structured requests accept 2.8 tokens a draft, documents 1.5 (score 0.75, under the
+// close mark). The gate must stay open from one structured request to the next and close early on documents.
+static void test_gate_forgets_across_requests() {
+    int struct_long[2] = { 0, 0 }, docs_long[2] = { 0, 0 };
+    for (int fg = 0; fg < 2; ++fg) {
+        mode_params mp = waking_multi();
+        mp.multi_len = 3;
+        mp.multi_fixed = false;
+        mp.multi_streams = 1;
+        mp.one_fixed_len = 3;
+        mp.one_gate_len = 7;
+        mp.gate_forget = fg != 0;
+        policy pol(params(), true, mp);
+        multi_sim m;
+        m.n = 1;
+        m.start_steps = 12;
+        m.start_acc = 1.0;
+        for (int r = 0; r < 5; ++r) { // structured requests
+            m.task++;
+            m.acc = 2.8;
+            m.long_steps = 0;
+            run_multi(pol, m, 150);
+            if (r >= 2) {
+                struct_long[fg] += m.long_steps;
+            }
+        }
+        m.task++; // the first documents request after them
+        m.acc = 1.5;
+        m.long_steps = 0;
+        run_multi(pol, m, 150);
+        docs_long[fg] = m.long_steps;
+        if (std::getenv("DPT_DEBUG")) {
+            std::fprintf(stderr, "gate_forget %d: long steps in structured requests 3 to 5: %d of 450; in the documents: %d of 150\n",
+                         fg, struct_long[fg], docs_long[fg]);
+        }
+    }
+    EXPECT(struct_long[1] >= struct_long[0] - 10, "the gate stays open from one structured request to the next");
+    EXPECT(struct_long[1] > 400, "structured requests draft the gate length");
+    EXPECT(docs_long[1] < 70, "documents after structured requests close the gate after the fresh drafts");
+    EXPECT(docs_long[0] > docs_long[1] + 30, "without gate_forget the old memory keeps the gate open longer");
+    // a closed gate does not open on the fresh drafts: prose that never opens it stays at the fixed length
+    {
+        mode_params mp = waking_multi();
+        mp.multi_len = 3;
+        mp.multi_fixed = false;
+        mp.multi_streams = 1;
+        mp.one_fixed_len = 3;
+        mp.one_gate_len = 7;
+        policy pol(params(), true, mp);
+        multi_sim m;
+        m.n = 1;
+        m.acc = 1.5;
+        for (int r = 0; r < 6; ++r) {
+            m.task++;
+            run_multi(pol, m, 100);
+        }
+        EXPECT(m.max_len == 3, "documents alone never open the gate");
+    }
+    setenv("LLAMA_LOCALAI_SPEC_GATE_FORGET", "0", 1);
+    EXPECT(!mode_params().gate_forget, "LLAMA_LOCALAI_SPEC_GATE_FORGET=0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_GATE_FORGET");
+    EXPECT(mode_params().gate_forget, "on by default");
+}
+
+// A random one-stream sim of the acceptance gate: position i of a draft is accepted with probability p[i] once the
+// earlier ones were; the first start_rounds rounds of a request accept with p scaled by start_scale (the first drafts
+// of a reply accept less on all text). Returns the share of rounds with a draft of 7 or more.
+struct rand_text {
+    std::vector<double> p;
+};
+static const rand_text TEXT_STRUCT = { { 0.87, 0.87, 0.80, 0.75, 0.70, 0.65, 0.60 } };
+static const rand_text TEXT_DOCS   = { { 0.81, 0.77, 0.70, 0.60, 0.55, 0.50, 0.45 } };
+static const rand_text TEXT_PROSE  = { { 0.72, 0.68, 0.60, 0.50, 0.45, 0.40, 0.35 } };
+
+struct rand_one {
+    uint64_t rng = 1;
+    int64_t  task = 100;
+    int      start_rounds = 10;
+    double   start_scale = 0.8;
+    double   tok = 0.0, us = 0.0; // of the last request
+    double next() {
+        rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+        return (double) (rng >> 11) / (double) (1ULL << 53);
+    }
+    double request(policy & pol, const rand_text & t, int rounds) {
+        task++;
+        int lng = 0;
+        tok = 0.0;
+        us = 0.0;
+        for (int r = 0; r < rounds; ++r) {
+            const auto k = pol.plan({ { 0, task, 8, 100 } });
+            pol.observe_step(30000 + 1000 * k[0], 1 + k[0], true);
+            us += 30000 + 1000 * k[0];
+            tok += 1;
+            if (k[0] <= 0) {
+                continue;
+            }
+            lng += k[0] >= 7;
+            int a = 0;
+            while (a < k[0] && a < (int) t.p.size() && next() < t.p[a] * (r < start_rounds ? start_scale : 1.0)) {
+                a++;
+            }
+            pol.observe_accept(0, k[0], a, nullptr);
+            tok += a;
+        }
+        return (double) lng / rounds;
+    }
+};
+
+static mode_params one_gate_params() {
+    mode_params mp = waking_multi();
+    mp.multi_len = 3;
+    mp.multi_fixed = false;
+    mp.multi_streams = 1;
+    mp.one_fixed_len = 3;
+    mp.one_gate_len = 7;
+    return mp;
+}
+
+// The gate at one stream, random acceptance (rand_one). After 3 prose requests, 4 structured ones, then documents and
+// prose. Mean over seeds of the share of long rounds in each request.
+static void gate_rand_scenario(const mode_params & mp, int seeds, double out[9], double spd[9] = nullptr) {
+    double dummy[9];
+    if (!spd) spd = dummy;
+    for (int i = 0; i < 9; ++i) out[i] = spd[i] = 0.0;
+    for (int sd = 0; sd < seeds; ++sd) {
+        policy pol(params(), true, mp);
+        rand_one g;
+        g.rng = 1000 + 7919 * (uint64_t) sd;
+        for (int i = 0; i < 3; ++i) g.request(pol, TEXT_PROSE, 100);
+        const rand_text * seq[9] = { &TEXT_STRUCT, &TEXT_STRUCT, &TEXT_STRUCT, &TEXT_STRUCT, &TEXT_DOCS, &TEXT_DOCS,
+                                     &TEXT_PROSE, &TEXT_PROSE, &TEXT_DOCS };
+        for (int i = 0; i < 9; ++i) {
+            out[i] += g.request(pol, *seq[i], 100) / seeds;
+            spd[i] += 1e6 * g.tok / g.us / seeds;
+        }
+    }
+}
+
+// gate_fresh_open: structured requests after prose open the gate within the request; documents and prose are not
+// slower (random acceptance, 400 seeds, sim time of a round 30 ms plus 1 ms a draft token).
+static void test_gate_fresh_open() {
+    double o_off[9], v_off[9], o_on[9], v_on[9];
+    mode_params mp = one_gate_params();
+    mp.gate_fresh_open = false;
+    gate_rand_scenario(mp, 400, o_off, v_off);
+    mp.gate_fresh_open = true;
+    gate_rand_scenario(mp, 400, o_on, v_on);
+    EXPECT(v_on[0] > 1.04 * v_off[0] && v_on[1] > 1.04 * v_off[1], "the first structured requests after prose are faster");
+    EXPECT(o_on[1] > 0.5, "the second structured request drafts the gate length for most of its rounds");
+    for (int i = 2; i < 9; ++i) {
+        EXPECT(v_on[i] > 0.985 * v_off[i], "no request is slower");
+    }
+    EXPECT(o_on[6] < 0.06 && o_on[7] < 0.02, "prose seldom opens the gate");
+    setenv("LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN", "0", 1);
+    EXPECT(!mode_params().gate_fresh_open, "LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN=0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN");
+    EXPECT(mode_params().gate_fresh_open, "on by default");
+}
+
+static void test_gate_rand_report() {
+    if (!std::getenv("DPT_GATE_RAND")) {
+        return;
+    }
+    for (const double at : { 0.0, 0.84, 0.86, 0.88 }) {
+        mode_params mp = one_gate_params();
+        mp.gate_fresh_open = at > 0.0;
+        mp.gate_fresh_open_at = at;
+        double o[9], v[9];
+        gate_rand_scenario(mp, 400, o, v);
+        std::fprintf(stderr, "fresh_open at %.2f: long share struct %.2f %.2f %.2f %.2f | docs %.3f %.3f | prose %.3f %.3f | docs %.3f\n", at, o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7], o[8]);
+        std::fprintf(stderr, "                  tok/s    struct %.2f %.2f %.2f %.2f | docs %.3f %.3f | prose %.3f %.3f | docs %.3f\n", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+    }
+}
+
 static void test_multi_respects_caps_and_one_stream() {
     // a slot with cap 2 drafts at most 2; one stream keeps the arms and rests like before
     policy pol(params(), true, waking_multi());
@@ -953,6 +1171,146 @@ static void test_multi_takes_the_users_length() {
     policy p2(params(), true, mp);
     run_multi(p2, lose, 4000);
     EXPECT(lose.draft_steps < 0.15 * lose.steps, "the user's length is still kept only while it pays");
+}
+
+
+// Measured draft length: a step costs base + per_token * length microseconds, every drafted position is
+// accepted with probability `acc` (given the one before). The policy has to settle near the length with the
+// most tokens a second, and a stream count above one gets its own length.
+struct tune_sim {
+    int    n = 1;
+    double base = 30000.0, per_token = 2500.0, acc = 0.8;
+    uint64_t rng = 12345;
+    double tokens = 0.0, us = 0.0;
+    std::vector<int> lens;
+    double u() {
+        rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+        return (double) (rng >> 11) / 9007199254740992.0;
+    }
+    double rate(int len) const {
+        double e = 0.0, c = 1.0;
+        for (int j = 0; j < len; ++j) {
+            c *= acc;
+            e += c;
+        }
+        return (1.0 + e) / (base + per_token * len);
+    }
+    int best(int cap) const {
+        int b = 1;
+        for (int l = 1; l <= cap; ++l) {
+            if (rate(l) > rate(b)) {
+                b = l;
+            }
+        }
+        return b;
+    }
+};
+
+static void run_tune(policy & pol, tune_sim & m, int steps, int cap = 8) {
+    std::vector<slot_in> in;
+    for (int i = 0; i < m.n; ++i) {
+        in.push_back({ i, 1, cap, 100 });
+    }
+    for (int s = 0; s < steps; ++s) {
+        const auto k = pol.plan(in);
+        const int len = k[0];
+        const double t = m.base + m.per_token * len;
+        pol.observe_step((int64_t) t, m.n + m.n * len, true);
+        double got = 0.0;
+        for (int i = 0; i < m.n; ++i) {
+            int a = 0;
+            while (a < k[i] && m.u() < m.acc) {
+                ++a;
+            }
+            if (k[i] > 0) {
+                pol.observe_accept(i, k[i], a, nullptr);
+            }
+            got += a;
+        }
+        m.tokens += m.n + got;
+        m.us += t;
+        m.lens.push_back(len);
+    }
+}
+
+static mode_params tuning() {
+    mode_params mp = waking_multi();
+    mp.len_tune = true;
+    mp.multi_streams = 1;
+    mp.multi_len = 3;
+    return mp;
+}
+
+static double tail_mean(const std::vector<int> & v, size_t n) {
+    double s = 0.0;
+    for (size_t i = v.size() - n; i < v.size(); ++i) {
+        s += v[i];
+    }
+    return s / (double) n;
+}
+
+static void test_tune_finds_the_best_length() {
+    for (const double acc : { 0.45, 0.65, 0.8, 0.92 }) {
+        for (const double per_token : { 800.0, 2500.0, 6000.0 }) {
+            tune_sim m;
+            m.acc = acc;
+            m.per_token = per_token;
+            policy pol(params(), true, tuning());
+            run_tune(pol, m, 12000);
+            // the speed of the last 4000 steps against the best fixed length
+            tune_sim chk = m;
+            const int b = m.best(8);
+            double r = 0.0;
+            for (size_t i = m.lens.size() - 4000; i < m.lens.size(); ++i) {
+                r += m.rate(m.lens[i]);
+            }
+            r /= 4000.0;
+            if (std::getenv("DPT_DEBUG")) {
+                std::fprintf(stderr, "tune acc %.2f per_token %.0f: best %d, tail mean length %.2f, speed %.3f of best\n",
+                             acc, per_token, b, tail_mean(m.lens, 4000), r / chk.rate(b));
+            }
+            EXPECT(r > 0.97 * chk.rate(b), "the measured length is within 3% of the best fixed length");
+        }
+    }
+}
+
+static void test_tune_follows_the_text() {
+    tune_sim m;
+    m.acc = 0.9;
+    m.per_token = 1500.0;
+    policy pol(params(), true, tuning());
+    run_tune(pol, m, 8000);
+    EXPECT(tail_mean(m.lens, 2000) >= 4.5, "long drafts while the acceptance is high");
+    m.acc = 0.5;
+    m.lens.clear();
+    run_tune(pol, m, 12000);
+    double r = 0.0;
+    for (size_t k = m.lens.size() - 2000; k < m.lens.size(); ++k) {
+        r += m.rate(m.lens[k]);
+    }
+    EXPECT(r / 2000.0 > 0.97 * m.rate(m.best(8)), "a length near the best one after the acceptance falls");
+}
+
+static void test_tune_many_streams_and_off() {
+    tune_sim m;
+    m.n = 4;
+    m.acc = 0.7;
+    m.per_token = 4000.0;
+    policy pol(params(), true, tuning());
+    run_tune(pol, m, 10000);
+    const int b = m.best(8);
+    EXPECT(std::abs(tail_mean(m.lens, 3000) - b) <= 1.2, "four streams settle near their best length");
+    // without the switch the length stays the fixed one
+    mode_params off = waking_multi();
+    off.multi_streams = 1;
+    tune_sim fix;
+    policy p2(params(), true, off);
+    run_tune(p2, fix, 3000);
+    int most = 0;
+    for (const int l : fix.lens) {
+        most = std::max(most, l);
+    }
+    EXPECT(most == 3, "no tuning without the switch");
 }
 
 static void test_multi_fixed_from_two_streams() {
@@ -1039,6 +1397,66 @@ static void test_multi_fixed_from_one_stream() {
     EXPECT(mode_params().multi_streams == 2, "two streams when unset");
 }
 
+static void test_one_fixed_len_one_stream_only() {
+    // localai_dflash_one_stream: one stream drafts a fixed block (no arms, no rests, no verdicts); two and more
+    // streams keep the verdicts of the many-stream path
+    mode_params mp = waking_multi();
+    mp.multi_len = 3;
+    mp.multi_fixed = false;
+    mp.multi_streams = 1;
+    mp.one_fixed_len = 3;
+    mp.one_gate_len = 7;
+    multi_sim one;
+    one.n = 1;
+    one.acc = 0.3; // drafts that lose: the fixed length is drafted anyway, and the gate stays closed
+    policy pol(params(), true, mp);
+    run_multi(pol, one, 500);
+    EXPECT(one.draft_steps >= one.steps - mp.wake - 1, "one stream drafts at every step");
+    EXPECT(one.max_len == 3, "one stream drafts the fixed length while few drafts are accepted");
+    EXPECT(!one.idle_seen, "the drafter never rests");
+    EXPECT(!pol.mode().settled(1), "the arms of one stream are not used");
+    multi_sim good;
+    good.n = 1;
+    good.acc = 2.8; // the first two positions are nearly always accepted: the gate opens
+    policy pg(params(), true, mp);
+    run_multi(pg, good, 600);
+    EXPECT(good.max_len == 7, "one stream drafts the gate length on text that accepts the drafts");
+    mp.one_gate_len = 0;
+    multi_sim nogate;
+    nogate.n = 1;
+    nogate.acc = 2.8;
+    policy pn(params(), true, mp);
+    run_multi(pn, nogate, 600);
+    EXPECT(nogate.max_len == 3, "without the gate length one stream keeps the fixed length");
+    mp.one_gate_len = 7;
+    multi_sim many;
+    many.n = 4;
+    many.acc = 0.3;
+    policy p4(params(), true, mp);
+    run_multi(p4, many, 4000);
+    EXPECT(many.max_len == 3, "four streams keep the many-stream length");
+    EXPECT(many.draft_steps < 0.15 * many.steps, "four streams keep the verdicts");
+    mp.multi_streams = 2; // the path does not start at one stream: the length is not used
+    multi_sim off;
+    off.n = 1;
+    policy po(params(), true, mp);
+    for (int i = 0; i < 400; ++i) {
+        const auto q = po.plan({ { 0, 1, 8, 100 } });
+        po.observe_step(10000 + 2000 * q[0], 1 + q[0], true);
+    }
+    EXPECT(po.mode().settled(1), "without the path at one stream, one stream keeps the controller");
+    setenv("LLAMA_LOCALAI_SPEC_ONE_FIXED_LEN", "7", 1);
+    EXPECT(mode_params().one_fixed_len == 7, "the variable sets the length");
+    unsetenv("LLAMA_LOCALAI_SPEC_ONE_FIXED_LEN");
+    EXPECT(mode_params().one_fixed_len == 0, "off when unset");
+    setenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM", "1", 1);
+    EXPECT(mode_params().one_fixed_len == 3, "the switch drafts 3 tokens");
+    EXPECT(mode_params().one_gate_len == 7, "and 7 while the gate is open");
+    setenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM", "0", 1);
+    EXPECT(mode_params().one_fixed_len == 0, "the switch at 0 is off");
+    unsetenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM");
+}
+
 static void test_short_mtp_group() {
     short_mtp_group group;
     std::vector<slot_in> in;
@@ -1072,6 +1490,457 @@ static void test_short_mtp_group() {
     in.front().task = 99;
     EXPECT(!group.pause(in, get), "slot reuse does not inherit the pause");
     EXPECT(!group.pause({}, get), "empty batch");
+}
+
+// ---- pending drafts are not rests
+
+// A step in which no slot may draft because every slot still holds a draft to verify: the batch carries
+// those drafts (more tokens than slots), so the drafter processes it and no wake follows. A real pause
+// (a batch of one token per slot) still rests the drafter.
+static void test_new_requests_after_a_rest_draft_at_once() {
+    // the last steps of the earlier requests rest the drafter (no slot may draft, one token each); the next
+    // requests arrive together and the drafter reads their prompts: they draft at once, without a wake
+    for (const int variant : { 0, 1, 2 }) {
+        // 0: the fix; 1: LLAMA_LOCALAI_SPEC_PENDING_REST=1; 2: the measured length path, which keeps the old reading
+        const bool old_reading = variant != 0;
+        mode_params mp = waking_multi();
+        mp.multi_fixed   = variant != 2;
+        mp.multi_streams = 1;
+        mp.multi_len     = 3;
+        mp.pending_rest  = variant == 1;
+        policy pol(params(), true, mp);
+        std::vector<slot_in> in, next, pending;
+        for (int i = 0; i < 4; ++i) {
+            in.push_back({ i, 1, 6, 100 });
+            next.push_back({ i, 2, 6, 100 });
+            pending.push_back({ i, 2, 0, 100 });
+        }
+        for (int s = 0; s < 50; ++s) {
+            const auto k = pol.plan(in);
+            pol.observe_step(50000, 4 + 4 * k[0], true);
+            for (int i = 0; i < 4; ++i) {
+                pol.observe_accept(i, k[i], 2, nullptr);
+            }
+        }
+        pol.plan({ { 0, 1, 0, 100 } }); // the last token of the last request: a real rest
+        pol.observe_step(40000, 1, true);
+        pol.plan(pending);                // the first step after the prompts: every slot holds its draft
+        pol.observe_step(50000, 16, true);
+        const auto k = pol.plan(next);
+        if (old_reading) {
+            EXPECT(k[0] == 0, "the old reading: new requests wait for a wake");
+        } else {
+            EXPECT(k[0] == 3, "new requests whose prompts the drafter read draft at once");
+        }
+        pol.observe_step(50000, 4 + 4 * k[0], true);
+    }
+}
+
+static void test_pending_drafts_are_not_rests() {
+    for (const bool old_reading : { false, true }) {
+        mode_params mp = waking_multi();
+        mp.multi_fixed  = true;
+        mp.multi_len    = 3;
+        mp.pending_rest = old_reading;
+        policy pol(params(), true, mp);
+        std::vector<slot_in> in, pending;
+        for (int i = 0; i < 4; ++i) {
+            in.push_back({ i, 1, 6, 100 });
+            pending.push_back({ i, 1, 0, 100 });
+        }
+        for (int s = 0; s < 50; ++s) {
+            const auto k = pol.plan(in);
+            pol.observe_step(50000, 4 + 4 * k[0], true);
+            for (int i = 0; i < 4; ++i) {
+                pol.observe_accept(i, k[i], 2, nullptr);
+            }
+        }
+        pol.plan(pending);
+        pol.observe_step(50000, 16, true); // four slots, each with its draft of 3
+        const auto k = pol.plan(in);
+        if (old_reading) {
+            EXPECT(k[0] == 0, "the old reading: a wake after the step of pending drafts");
+        } else {
+            EXPECT(k[0] == 3, "pending drafts: the next round drafts at once");
+        }
+        pol.observe_step(50000, 4 + 4 * k[0], true);
+    }
+    mode_params mp = waking_multi();
+    mp.multi_fixed = true;
+    policy pol(params(), true, mp);
+    std::vector<slot_in> in = { { 0, 1, 6, 100 }, { 1, 1, 6, 100 } };
+    for (int s = 0; s < 20; ++s) {
+        const auto k = pol.plan(in);
+        pol.observe_step(40000, 2 + 2 * k[0], true);
+    }
+    pol.plan({ { 0, 1, 0, 100 }, { 1, 1, 0, 100 } });
+    EXPECT(pol.idle(), "a pause rests the drafter");
+    pol.observe_step(30000, 2, true); // plain batch: the drafter skipped it
+    int plain = 0;
+    for (int s = 0; s < 40; ++s) {
+        const auto k = pol.plan(in);
+        if (k[0] > 0) {
+            break;
+        }
+        plain++;
+        pol.observe_step(30000, 2, true);
+    }
+    EXPECT(plain == mp.wake, "a real pause still wakes the drafter before it drafts");
+}
+
+// ---- window price
+
+// n streams; a round of drafts of `len` costs base + row * n * len + draft * len microseconds; drafted position
+// j is accepted (given the one before) with chance acc(j). `rate(len)` is the true speed of a fixed length.
+struct wp_sim {
+    int    n = 4;
+    double base = 28000.0, row = 1600.0, draft = 1500.0;
+    std::vector<double> acc = { 0.8, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75 };
+    double hard_long = -1.0; // >= 0: rounds longer than the floor accept every position with this chance (a trap)
+    int    floor_len = 3;
+    double warm = 1.0;       // the first 2 rounds of each length cost this many times more (a new graph)
+    int    seen[33] = {};
+    uint64_t rng = 99;
+    double tokens = 0.0, us = 0.0;
+    std::vector<int> lens;
+    double u() {
+        rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+        return (double) (rng >> 11) / 9007199254740992.0;
+    }
+    double cost(int len) const { return base + row * n * len + draft * len; }
+    double rate(int len) const {
+        double e = 0.0, c = 1.0;
+        for (int j = 0; j < len; ++j) {
+            c *= acc[std::min<size_t>(j, acc.size() - 1)];
+            e += c;
+        }
+        return n * (1.0 + e) / cost(len);
+    }
+    int best(int cap) const {
+        int b = 1;
+        for (int l = 1; l <= cap; ++l) {
+            if (rate(l) > rate(b)) {
+                b = l;
+            }
+        }
+        return b;
+    }
+};
+
+static mode_params pricing(int floor_len = 3) {
+    mode_params mp = waking_multi();
+    mp.multi_fixed   = true;
+    mp.multi_streams = 1;
+    mp.multi_len     = floor_len;
+    mp.window_price  = true;
+    return mp;
+}
+
+static void run_wp(policy & pol, wp_sim & m, int rounds, int cap = 8) {
+    std::vector<slot_in> in;
+    for (int i = 0; i < m.n; ++i) {
+        in.push_back({ i, 1, cap, 100 });
+    }
+    for (int s = 0; s < rounds; ++s) {
+        const auto k = pol.plan(in);
+        const int len = k[0];
+        const double t = m.cost(len) * (m.seen[std::min(len, 32)]++ < 2 ? m.warm : 1.0);
+        pol.observe_step((int64_t) t, m.n + m.n * len, true);
+        double got = 0.0;
+        for (int i = 0; i < m.n; ++i) {
+            int a = 0;
+            while (a < k[i]) {
+                const double q = m.hard_long >= 0.0 && len > m.floor_len ? m.hard_long : m.acc[std::min<size_t>(a, m.acc.size() - 1)];
+                if (m.u() >= q) {
+                    break;
+                }
+                ++a;
+            }
+            if (k[i] > 0) {
+                pol.observe_accept(i, k[i], a, nullptr);
+            }
+            got += a;
+        }
+        m.tokens += m.n + got;
+        m.us += t;
+        m.lens.push_back(len);
+    }
+}
+
+static void test_wp_finds_the_best_length() {
+    for (const int n : { 2, 4, 8 }) {
+        for (const double a : { 0.45, 0.65, 0.8, 0.92 }) {
+            for (const double row : { 600.0, 1600.0, 3000.0 }) {
+                wp_sim m;
+                m.n = n;
+                m.row = row;
+                m.acc.assign(8, a);
+                policy pol(params(), true, pricing());
+                run_wp(pol, m, 6000);
+                double r = 0.0;
+                for (size_t i = m.lens.size() - 3000; i < m.lens.size(); ++i) {
+                    r += m.rate(m.lens[i]);
+                }
+                r /= 3000.0;
+                const int b = m.best(8);
+                if (std::getenv("DPT_DEBUG")) {
+                    std::fprintf(stderr, "wp n %d acc %.2f row %.0f: best %d, tail mean length %.2f, speed %.3f of best, %.3f of floor 3\n",
+                                 n, a, row, b, tail_mean(m.lens, 3000), r / m.rate(b), r / m.rate(3));
+                }
+                EXPECT(r > 0.95 * m.rate(b), "the priced length is within 5% of the best fixed length");
+                EXPECT(r > 0.99 * m.rate(3), "never below the floor length by more than 1%");
+            }
+        }
+    }
+}
+
+static void test_wp_follows_the_text() {
+    // the text alternates every 300 rounds between one that accepts much and one that accepts little: the price
+    // follows it within a few rounds and beats every fixed length
+    wp_sim m;
+    m.n = 4;
+    policy pol(params(), true, pricing());
+    std::vector<slot_in> in;
+    double best_fixed = 0.0;
+    wp_sim hi = m, lo = m;
+    hi.acc.assign(8, 0.92);
+    lo.acc.assign(8, 0.45);
+    for (int l = 1; l <= 8; ++l) {
+        best_fixed = std::max(best_fixed, 2.0 / (1.0 / hi.rate(l) + 1.0 / lo.rate(l)));
+    }
+    for (int phase = 0; phase < 20; ++phase) {
+        m.acc = phase % 2 ? lo.acc : hi.acc;
+        run_wp(pol, m, 300);
+    }
+    // the speed over the run (time weighted) against the best fixed length on the same mix
+    EXPECT(m.tokens / m.us > 1.05 * best_fixed, "the per-round length beats the best fixed length by 5% on a changing text");
+}
+
+static void test_wp_guard_falls_back_to_the_floor() {
+    // a trap: rounds longer than the floor accept little, the floor rounds much, so the pooled counts mislead the
+    // price. The checks against the floor length catch it and the path drafts the floor.
+    wp_sim m;
+    m.n = 4;
+    m.row = 300.0;
+    m.draft = 300.0;
+    m.acc.assign(8, 0.95);
+    m.hard_long = 0.05;
+    policy pol(params(), true, pricing());
+    run_wp(pol, m, 20000);
+    wp_sim floor_only = m;
+    double r_floor = floor_only.rate(3);
+    double r = 0.0;
+    for (size_t i = m.lens.size() - 5000; i < m.lens.size(); ++i) {
+        r += m.lens[i] > 3 ? 0.0 : 1.0;
+    }
+    if (std::getenv("DPT_DEBUG")) {
+        std::fprintf(stderr, "wp trap: speed %.3f of the floor, %.2f of the last 5000 rounds at the floor or shorter\n",
+                     (m.tokens / m.us) / r_floor, r / 5000.0);
+    }
+    EXPECT(r / 5000.0 > 0.8, "the floor length after lost checks");
+    EXPECT(m.tokens / m.us > 0.85 * r_floor, "the trap costs at most 15% over the whole run");
+    const std::string log = pol.report(1);
+    EXPECT(log.find("window price off") != std::string::npos, "the fallback is logged");
+}
+
+static void test_wp_off_keeps_the_fixed_length() {
+    mode_params mp = pricing();
+    mp.window_price = false;
+    wp_sim m;
+    m.acc.assign(8, 0.92);
+    policy pol(params(), true, mp);
+    run_wp(pol, m, 500);
+    int most = 0;
+    for (const int l : m.lens) {
+        most = std::max(most, l);
+    }
+    EXPECT(most == 3, "without the switch the fixed length stays");
+    setenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "1", 1);
+    EXPECT(mode_params().window_price, "the variable turns it on");
+    setenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "0", 1);
+    EXPECT(!mode_params().window_price, "0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE");
+    EXPECT(!mode_params().window_price, "off when unset");
+}
+
+// ---- acceptance gate
+
+static mode_params gated(int floor_len = 3) {
+    mode_params mp = waking_multi();
+    mp.multi_fixed   = true;
+    mp.multi_streams = 1;
+    mp.multi_len     = floor_len;
+    mp.accept_gate   = true;
+    mp.gate_yields   = false;
+    return mp;
+}
+
+static double share_of(const std::vector<int> & lens, size_t from, int len) {
+    double n = 0.0;
+    for (size_t i = from; i < lens.size(); ++i) {
+        n += lens[i] == len ? 1.0 : 0.0;
+    }
+    return n / (double) (lens.size() - from);
+}
+
+static void test_accept_gate_pure() {
+    // opens only at the upper mark and on enough drafts, closes only at the lower mark
+    EXPECT(!accept_gate_next(false, 0.90, 0.90, 10.0, 10.0, 0.84, 0.79, 48.0), "not on few drafts");
+    EXPECT(accept_gate_next(false, 0.90, 0.80, 100.0, 80.0, 0.84, 0.79, 48.0), "opens at a mean of 0.85");
+    EXPECT(!accept_gate_next(false, 0.86, 0.80, 100.0, 80.0, 0.84, 0.79, 48.0), "stays closed at a mean of 0.83");
+    EXPECT(accept_gate_next(true, 0.82, 0.80, 100.0, 80.0, 0.84, 0.79, 48.0), "stays open between the marks");
+    EXPECT(!accept_gate_next(true, 0.80, 0.78, 100.0, 80.0, 0.84, 0.79, 48.0), "closes at the lower mark");
+    EXPECT(accept_gate_next(false, 0.85, 0.0, 100.0, 0.0, 0.84, 0.79, 48.0), "the first position alone when the second is unknown");
+    // the guard: a long round too long, or too few tokens for its time
+    EXPECT(accept_gate_stop(70000.0, 98000.0, 2.7, 4.3, 1.5, 0.9) == 0, "more tokens a ms: goes on");
+    EXPECT(accept_gate_stop(70000.0, 110000.0, 2.7, 4.3, 1.5, 0.9) == 1, "a round 1.57 times longer is too long");
+    EXPECT(accept_gate_stop(70000.0, 98000.0, 2.7, 3.2, 1.5, 0.9) == 2, "under 0.9 of the floor's tokens a ms pauses it");
+    EXPECT(accept_gate_stop(0.0, 98000.0, 2.7, 3.2, 1.5, 0.9) == 0, "no verdict before both lengths are timed");
+    // a measured case: 5 drafts, 74.8 ms and 4.01 tokens a slot against 55.2 ms and 3.51 predicted for 3 drafts,
+    // in a cell that ran 5% faster with the long length: the default mark does not pause it
+    EXPECT(accept_gate_stop(55200.0, 74800.0, 3.51, 4.01, mode_params().gate_stretch, mode_params().gate_gain) == 0,
+           "the default mark leaves a length that is faster within the error of the comparison");
+}
+
+static void test_accept_gate_follows_the_text() {
+    for (const int n : { 1, 4, 8 }) {
+        const int floor_len = n <= 4 ? 3 : 2;
+        // predictable text: the long length; the cost model makes a long round under 1.5 times the floor round
+        wp_sim hi;
+        hi.n = n;
+        hi.row = 600.0;
+        hi.acc.assign(8, 0.88);
+        policy pol(params(), true, gated(floor_len));
+        run_wp(pol, hi, 600);
+        EXPECT(share_of(hi.lens, 200, 5) > 0.95, "high acceptance drafts the long length");
+        // the text changes to prose: back to the fixed length, and it stays there
+        wp_sim lo;
+        lo.n = n;
+        lo.row = 600.0;
+        lo.acc = { 0.76, 0.72, 0.72, 0.72, 0.72 };
+        run_wp(pol, lo, 600);
+        EXPECT(share_of(lo.lens, 200, floor_len) == 1.0, "low acceptance drafts the fixed length");
+        // and a policy that only ever saw prose or conversation never drafts the long length
+        for (const double a : { 0.60, 0.70, 0.78 }) {
+            wp_sim m;
+            m.n = n;
+            m.acc.assign(8, a);
+            policy p2(params(), true, gated(floor_len));
+            run_wp(p2, m, 1500);
+            EXPECT(share_of(m.lens, 0, floor_len) >= (a < 0.75 ? 1.0 : 0.97), "the gate stays closed under its upper mark");
+            if (std::getenv("DPT_DEBUG")) {
+                std::fprintf(stderr, "gate n %d acc %.2f: fixed length share %.4f\n", n, a, share_of(m.lens, 0, floor_len));
+            }
+        }
+    }
+}
+
+static void test_accept_gate_guard_and_switches() {
+    // rows that cost more: at 8 streams a round of 5 drafts takes 1.76 times the round of 2 and one of 4 takes
+    // 1.51 times, so the guard shortens the long length to 3 (1.25 times) and logs it
+    wp_sim m;
+    m.n = 8;
+    m.acc.assign(8, 0.9);
+    policy pol(params(), true, gated(2));
+    std::string log;
+    for (int i = 0; i < 10; ++i) {
+        run_wp(pol, m, 100);
+        log += pol.report(1);
+    }
+    EXPECT(share_of(m.lens, 500, 3) > 0.95, "the guard settles on the longest length under the stretch");
+    EXPECT(log.find("acceptance gate drafts 3, not 4") != std::string::npos, "the shorter length is logged");
+    // long drafts that the model rejects (a trap): the acceptance falls and the gate closes itself
+    wp_sim trap;
+    trap.n = 4;
+    trap.row = 600.0;
+    trap.acc.assign(8, 0.9);
+    trap.hard_long = 0.3;
+    policy p_trap(params(), true, gated(3));
+    run_wp(p_trap, trap, 2000);
+    EXPECT(share_of(trap.lens, 0, 5) < 0.2, "long rounds that are rejected stay few");
+    // off without the switch; the window price replaces it; the confidence cut owns one stream
+    mode_params off = gated();
+    off.accept_gate = false;
+    wp_sim a;
+    a.acc.assign(8, 0.92);
+    policy p_off(params(), true, off);
+    run_wp(p_off, a, 400);
+    EXPECT(share_of(a.lens, 0, 3) == 1.0, "without the switch the fixed length stays");
+    mode_params cut = gated();
+    cut.gate_yields = true;
+    wp_sim one, four;
+    one.n = 1;
+    one.acc.assign(8, 0.92);
+    four.acc.assign(8, 0.92);
+    four.row = 600.0;
+    policy p_one(params(), true, cut), p_four(params(), true, cut);
+    run_wp(p_one, one, 400);
+    run_wp(p_four, four, 400);
+    EXPECT(share_of(one.lens, 0, 3) == 1.0, "with the confidence cut on, one stream is not the gate's");
+    EXPECT(share_of(four.lens, 200, 5) > 0.95, "and four streams are");
+    // where the draft length is measured, not fixed (multi_fixed off), the gate does nothing
+    mode_params tuned = gated();
+    tuned.multi_fixed = false;
+    wp_sim t1, t2;
+    t1.acc.assign(8, 0.92);
+    t2.acc.assign(8, 0.92);
+    policy p_tuned(params(), true, tuned);
+    tuned.accept_gate = false;
+    policy p_plain(params(), true, tuned);
+    run_wp(p_tuned, t1, 600);
+    run_wp(p_plain, t2, 600);
+    EXPECT(t1.lens == t2.lens, "off the fixed-length path the switch changes no draft length");
+    setenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "1", 1);
+    EXPECT(mode_params().accept_gate, "the variable turns it on");
+    setenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "0", 1);
+    EXPECT(!mode_params().accept_gate, "0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE");
+    EXPECT(!mode_params().accept_gate, "off when unset");
+}
+
+static void test_wp_one_stream_keeps_its_length() {
+    // one stream: the verify pass is most of the round, so the price stays out and the floor length runs
+    wp_sim m;
+    m.n = 1;
+    m.acc.assign(8, 0.92);
+    policy pol(params(), true, pricing());
+    run_wp(pol, m, 600);
+    bool all3 = true;
+    for (const int l : m.lens) {
+        all3 = all3 && l == 3;
+    }
+    EXPECT(all3, "one stream drafts the floor length with the switch on");
+}
+
+static void test_wp_new_shapes_are_not_timed() {
+    // the first rounds of each length cost 6 times more (the graph of a new batch shape): the price still finds a
+    // length within 5% of the best, because those rounds are not timed
+    wp_sim m;
+    m.n = 4;
+    m.acc.assign(8, 0.9);
+    m.row = 600.0;
+    m.warm = 6.0;
+    policy pol(params(), true, pricing());
+    run_wp(pol, m, 4000);
+    double r = 0.0;
+    for (size_t i = m.lens.size() - 2000; i < m.lens.size(); ++i) {
+        r += m.rate(m.lens[i]);
+    }
+    r /= 2000.0;
+    EXPECT(r > 0.95 * m.rate(m.best(8)), "new shapes do not price a length out");
+}
+
+static void test_wp_respects_caps() {
+    // a slot near the end of its reply has a smaller cap: it drafts at most that; the length never passes the ceiling
+    policy pol(params(), true, pricing());
+    std::vector<slot_in> in = { { 0, 1, 2, 100 }, { 1, 1, 5, 100 } };
+    for (int s = 0; s < 400; ++s) {
+        const auto k = pol.plan(in);
+        EXPECT(k[0] <= 2 && k[1] <= 5, "caps bound the draft");
+        pol.observe_step(30000 + 2000 * k[1], 2 + k[0] + k[1], true);
+        pol.observe_accept(0, k[0], k[0], nullptr);
+        pol.observe_accept(1, k[1], k[1], nullptr);
+    }
 }
 
 int main() {
@@ -1118,11 +1987,31 @@ int main() {
     test_multi_drafts_when_it_pays();
     test_multi_falls_back_to_plain();
     test_multi_recovers();
+    test_multi_hold_fix();
+    test_gate_forgets_across_requests();
+    test_gate_fresh_open();
+    test_gate_rand_report();
     test_multi_respects_caps_and_one_stream();
     test_multi_fixed_from_two_streams();
     test_multi_fixed_few_streams_length();
     test_multi_fixed_from_one_stream();
+    test_one_fixed_len_one_stream_only();
     test_multi_takes_the_users_length();
+    test_tune_finds_the_best_length();
+    test_tune_follows_the_text();
+    test_tune_many_streams_and_off();
+    test_pending_drafts_are_not_rests();
+    test_new_requests_after_a_rest_draft_at_once();
+    test_wp_finds_the_best_length();
+    test_wp_follows_the_text();
+    test_wp_guard_falls_back_to_the_floor();
+    test_wp_off_keeps_the_fixed_length();
+    test_wp_one_stream_keeps_its_length();
+    test_accept_gate_pure();
+    test_accept_gate_follows_the_text();
+    test_accept_gate_guard_and_switches();
+    test_wp_new_shapes_are_not_timed();
+    test_wp_respects_caps();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

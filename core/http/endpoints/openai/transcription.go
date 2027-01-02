@@ -57,6 +57,16 @@ func resolveTranscriptionTranslate(formTranslate string, configTranslate bool) b
 	return configTranslate
 }
 
+// resolveTranscriptionDiarize reads the `diarize` form field. Diarization
+// stays on unless the field is a valid bool that says otherwise, so "0" and
+// "False" (what Python's requests sends for False) turn it off like "false".
+func resolveTranscriptionDiarize(formDiarize string) bool {
+	if b, err := strconv.ParseBool(formDiarize); err == nil {
+		return b
+	}
+	return true
+}
+
 // uploadedFile reads a required multipart file field. Any failure here (no
 // multipart boundary, malformed body, missing field) is caused by the request,
 // so it maps to 400 instead of leaking the parser error as a 500.
@@ -81,9 +91,14 @@ func TranscriptEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			return echo.ErrBadRequest
 		}
 
-		diarize := c.FormValue("diarize") != "false"
+		diarize := resolveTranscriptionDiarize(c.FormValue("diarize"))
 		prompt := c.FormValue("prompt")
 		responseFormat := schema.TranscriptionResponseFormatType(c.FormValue("response_format"))
+		// OpenAI and the docs call the plain-text format "text"; "txt" is
+		// still accepted for existing clients.
+		if responseFormat == "text" {
+			responseFormat = schema.TranscriptionResponseFormatText
+		}
 
 		// OpenAI accepts `temperature` as a string in multipart form. Tolerate
 		// missing/invalid values rather than failing the whole request.
@@ -217,20 +232,22 @@ func TranscriptEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			}
 			for _, word := range tr.Words {
 				trs.Words = append(trs.Words, schema.TranscriptionWordSeconds{
-					Start:   word.Start.Seconds(),
-					End:     word.End.Seconds(),
-					Text:    word.Text,
-					Speaker: word.Speaker,
+					Start:      word.Start.Seconds(),
+					End:        word.End.Seconds(),
+					Text:       word.Text,
+					Speaker:    word.Speaker,
+					Confidence: word.Confidence,
 				})
 			}
 			for _, seg := range tr.Segments {
 				segWords := []schema.TranscriptionWordSeconds{}
 				for _, word := range seg.Words {
 					segWords = append(segWords, schema.TranscriptionWordSeconds{
-						Start:   word.Start.Seconds(),
-						End:     word.End.Seconds(),
-						Text:    word.Text,
-						Speaker: word.Speaker,
+						Start:      word.Start.Seconds(),
+						End:        word.End.Seconds(),
+						Text:       word.Text,
+						Speaker:    word.Speaker,
+						Confidence: word.Confidence,
 					})
 				}
 				trs.Segments = append(trs.Segments, schema.TranscriptionSegmentSeconds{

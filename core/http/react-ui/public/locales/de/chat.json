@@ -159,7 +159,9 @@
     "notAChat": "Diese Datei ist kein Chat-Export.",
     "imported": "\"{{title}}\" importiert.",
     "importFailed": "Der Chat konnte nicht importiert werden: {{message}}",
-    "modelChanged": "Der nächste Turn verwendet {{model}}."
+    "modelChanged": "Der nächste Turn verwendet {{model}}.",
+    "focusModeAutoCollapsed": "Fokusmodus hat die Seitenleiste eingeklappt.",
+    "dontShowAgain": "Nicht mehr anzeigen"
   },
   "menu": {
     "trigger": "Chats",
@@ -259,7 +261,8 @@
   "message": {
     "you": "You",
     "loopRun": "Schleife, Lauf {{run}}",
-    "assistant": "Assistent"
+    "assistant": "Assistent",
+    "wake": "Ein Wartevorgang ist beendet"
   },
   "tools": {
     "label": "Werkzeuge",
@@ -508,6 +511,8 @@
       "fetch": "Abgerufen",
       "websearch": "Im Web gesucht nach",
       "webfetch": "Gelesen",
+      "recall": "Frühere Nachrichten gelesen",
+      "recallsearch": "Frühere Nachrichten durchsucht nach",
       "delegate": "Einen Agenten gefragt",
       "used": "Verwendet"
     },
@@ -523,6 +528,7 @@
     "minutes": "{{min}} Min {{sec}} s",
     "tool": "Werkzeug",
     "input": "Eingabe",
+    "confirmed": "bestätigt",
     "showLess": "Weniger zeigen",
     "running": "Läuft",
     "failed": "Fehlgeschlagen",
@@ -603,7 +609,7 @@
       "timeout": "Versuche es erneut oder nutze ein kleineres oder schnelleres Modell.",
       "cancelled": "Versuche es erneut, wenn du bereit bist.",
       "model_backend_outdated": "Bitte einen Administrator, das Backend zu aktualisieren, und versuche es dann erneut.",
-      "model_backend_outdated_admin": "Aktualisiere das Backend auf der Seite Updates und versuche es dann erneut."
+      "model_backend_outdated_admin": "Aktualisiere das Backend auf der Seite Änderungen und versuche es dann erneut."
     },
     "openBackends": "Backends öffnen",
     "titleInterrupted": "Die Antwort wurde unterbrochen",
@@ -618,7 +624,7 @@
     "updateBackendBusy": "Wird aktualisiert...",
     "updateBackendStarted": "Die Aktualisierung von {{backend}} hat begonnen. Versuche es erneut, wenn sie fertig ist.",
     "updateBackendFailed": "Die Aktualisierung konnte nicht gestartet werden.",
-    "openUpdates": "Updates öffnen"
+    "openUpdates": "Änderungen öffnen"
   },
   "allChats": {
     "search": "Alle Chats durchsuchen",
@@ -688,6 +694,8 @@
       "search": "Sucht",
       "list": "Listet auf",
       "read": "Liest",
+      "recall": "Liest frühere Nachrichten",
+      "recallsearch": "Durchsucht frühere Nachrichten",
       "create": "Erstellt",
       "write": "Schreibt",
       "change": "Ändert",
@@ -1247,14 +1255,5 @@
     "dismiss": "Nicht jetzt",
     "done": "{{imported}} importiert, {{skipped}} übersprungen, {{failed}} fehlgeschlagen.",
     "failed": "Die alten Chats konnten nicht importiert werden: {{message}}"
-  },
-  "wait": {
-    "agent": "<b>Warteschlange:</b> {{going}} von {{limit}} möglichen Läufen dieses Agenten sind aktiv. Ihr Lauf startet, sobald einer endet.",
-    "server": "<b>Warteschlange:</b> {{going}} von {{limit}} möglichen Agentenläufen auf diesem Server sind aktiv. Ihr Lauf startet, sobald einer endet.",
-    "next": "Als Nächstes in der Warteschlange. Wartet seit {{since}}.",
-    "place": "Platz {{place}} in der Warteschlange. Wartet seit {{since}}.",
-    "stop": "Warten beenden",
-    "placeholder": "Ihre Nachricht steht in der Warteschlange. Sie können weiterhin schreiben; sie wird nach dieser Nachricht gesendet.",
-    "lapsed": "Nicht gestartet. Nach {{minutes}} Minuten war noch kein Platz für einen weiteren Lauf dieses Agenten frei. Ihre Nachricht bleibt erhalten."
   }
 }

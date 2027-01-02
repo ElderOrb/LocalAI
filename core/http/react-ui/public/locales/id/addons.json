@@ -55,6 +55,10 @@
     "confirm": "Konfirmasi",
     "cancel": "Batal",
     "close": "Tutup",
+    "done": {
+      "applied": "Selesai. Perubahan sudah diterapkan.",
+      "cancelled": "Perubahan dibatalkan."
+    },
     "states": {
       "pending": "Menunggu keputusan Anda",
       "applied": "Diterapkan",
@@ -198,7 +202,7 @@
     "busy": "Server add-on sedang sibuk dan tidak menjawab tepat waktu. Coba lagi sebentar lagi.",
     "needsNewerHost": "Add-on ini membutuhkan LocalAI yang lebih baru. Perbarui LocalAI, lalu coba lagi. Tidak ada yang terpasang.",
     "requiredByDeployment": "Server ini mewajibkan add-on ini. Tidak ada yang diubah.",
-    "identityChanged": "Berkas ini berasal dari pustaka, kanal, atau penanda tangan lain daripada add-on yang terpasang atau memiliki data di server ini. Copot dan hapus datanya terlebih dahulu.",
+    "identityChanged": "Build ini berasal dari pustaka, kanal, atau penanda tangan lain daripada add-on yang terpasang atau memiliki data di server ini. Copot add-on itu, lalu hapus datanya di halaman Add-on, pada “Add-on yang dicopot dengan data”.",
     "incompatibleData": "Versi ini tidak dapat membaca data yang dimiliki add-on di server ini."
   },
   "installed": {
@@ -595,6 +599,16 @@
     "stopped": "Saya sudah menghentikan listener sumber",
     "resume": "Lanjutkan konektor"
   },
+  "retained": {
+    "title": "Add-on yang dicopot dengan data",
+    "lead": "Menghapus add-on tetap menyimpan datanya, sehingga data dipakai lagi saat add-on diinstal ulang. Selama data ada di sini, build dari pustaka, kanal, atau penanda tangan lain tidak dapat diinstal.",
+    "data": "Data: {{size}}",
+    "backups": "Cadangan: {{count}} ({{size}})",
+    "copies": "Salinan yang disisihkan: {{count}}",
+    "noData": "Datanya sudah dihapus, jadi build apa pun dari add-on ini dapat diinstal. Yang tercantum di sini masih disimpan.",
+    "delete": "Hapus data…",
+    "deleteNamed": "Hapus data {{name}}…"
+  },
   "recovery": {
     "title": "Pemulihan data",
     "loading": "Membaca status pemulihan",
@@ -825,11 +839,11 @@
     },
     "waitingService": "Layanan add-on sedang dimulai. LocalAI menanyakan pembaruan lagi dalam {{seconds}} dtk.",
     "checkAgain": "Periksa sekarang",
-    "open": "Buka Pembaruan",
+    "open": "Buka Perubahan",
     "cancelledNote": "Pembaruan {{name}} dibatalkan. Versi {{version}} tetap berjalan.",
     "cancelling": "Membatalkan…",
-    "openCount_one": "Buka Pembaruan, {{count}} tersedia",
-    "openCount_other": "Buka Pembaruan, {{count}} tersedia",
+    "openCount_one": "Buka Perubahan, {{count}} pembaruan tersedia",
+    "openCount_other": "Buka Perubahan, {{count}} pembaruan tersedia",
     "checkNowShort": "Periksa sekarang"
   },
   "install": {
@@ -927,9 +941,10 @@
   "attention": {
     "label": "Perlu perhatian",
     "failedTitle": "{{name}} berhenti.",
-    "failedRestarts_one": "Gagal dimulai {{count}} kali berturut-turut.",
-    "failedRestarts_other": "Gagal dimulai {{count}} kali berturut-turut.",
-    "failedOnce": "Add-on tidak dimulai.",
+    "failedRestarts_one": "Add-on berhenti atau gagal dimulai {{count}} kali berturut-turut. LocalAI terus mencoba memulainya.",
+    "failedRestarts_other": "Add-on berhenti atau gagal dimulai {{count}} kali berturut-turut. LocalAI terus mencoba memulainya.",
+    "failedOnce": "Add-on berhenti atau tidak dimulai.",
+    "retry": "Coba lagi",
     "toolsOff_one": "{{count}} alat chat-nya mati sampai add-on berjalan lagi.",
     "toolsOff_other": "{{count}} alat chat-nya mati sampai add-on berjalan lagi.",
     "pageOff": "Halamannya tidak tersedia sampai add-on berjalan lagi.",
@@ -943,7 +958,7 @@
     "count_other": "{{count}} perlu perhatian Anda",
     "reviewAll": "Tinjau semua",
     "hide": "Sembunyikan daftar",
-    "sumFailed": "{{name}} gagal dimulai",
+    "sumFailed": "{{name}} tidak berjalan",
     "sumSetup": "{{name}} perlu disiapkan"
   },
   "meta": {
@@ -1235,6 +1250,8 @@
     "unsignedTitle": "Berkas lokal, tanpa tanda tangan",
     "unsignedNotice": "Tidak ada yang menandatangani berkas ini, jadi LocalAI tidak bisa tahu siapa yang membuatnya. Pasang hanya jika Anda memercayai asalnya.",
     "unsignedControlAck": "Saya memercayai berkas ini dan ingin memberinya kendali tersebut.",
+    "unsignedThemeAck": "Saya memercayai berkas ini dan ingin menambahkan tema ini.",
+    "unsignedThemeNotice": "Tidak ada tanda tangan pada berkas ini, sehingga LocalAI tidak dapat mengetahui pembuatnya. Berkas ini adalah tema: tidak menjalankan kode, tetapi mengubah warna antarmuka bagi semua orang yang memilihnya.",
     "unsignedControlNotice": "Tidak ada tanda tangan pada berkas ini, sehingga LocalAI tidak dapat mengetahui pembuatnya. Berkas ini meminta kendali atas instance ini, termasuk kredensial unduhannya.",
     "unsignedShort": "Berkas lokal, tanpa tanda tangan",
     "badge": "Berkas lokal, tanpa tanda tangan",

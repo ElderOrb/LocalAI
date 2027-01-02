@@ -12,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/gallery/importers"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
@@ -32,10 +33,19 @@ var knownPrefOnlyBackends = []schema.KnownBackend{
 	// core/gallery/importers/privacy-filter.go); the importer registry entry
 	// supersedes any pref-only line here, which the /backends/known merge would
 	// dedupe away.
+	// basalt: a .basalt model file is Basalt's own format, converted with its
+	// tools; a Hugging Face repository does not say whether it holds one, so
+	// there is nothing to detect.
+	{Name: "basalt", Modality: "text", AutoDetect: false, Description: "Basalt engine (experimental, NVIDIA Blackwell, CUDA 13): .basalt model files (preference-only)"},
 	{Name: "sglang", Modality: "text", AutoDetect: false, Description: "SGLang runtime (preference-only)"},
-	{Name: "tinygrad", Modality: "text", AutoDetect: false, Description: "tinygrad runtime (preference-only)"},
 	{Name: "trl", Modality: "text", AutoDetect: false, Description: "Transformers Reinforcement Learning (preference-only)"},
 	{Name: "mlx-vlm", Modality: "text", AutoDetect: false, Description: "MLX vision-language models (preference-only)"},
+	// llama-cpp-omni serves MiniCPM-o, whose LLM GGUF looks like any other
+	// llama.cpp GGUF; only the module folders beside it (audio/, vision/, tts/,
+	// token2wav-gguf/) set it apart, and an importer cannot rely on a remote
+	// repository keeping that layout. "text" is the modality the import form
+	// knows; speech and realtime voice are named in the description.
+	{Name: "llama-cpp-omni", Modality: "text", AutoDetect: false, Description: "llama.cpp-omni: MiniCPM-o any-to-any (text, image, audio and video in; text and speech out; realtime voice) (preference-only)"},
 	// ASR
 	{Name: "whisperx", Modality: "asr", AutoDetect: false, Description: "WhisperX transcription (preference-only)"},
 	{Name: "crispasr", Modality: "asr", AutoDetect: false, Description: "CrispASR multi-architecture transcription (preference-only)"},
@@ -177,6 +187,7 @@ func (mgs *BackendEndpointService) ApplyBackendEndpoint(systemState *system.Syst
 			return err
 		}
 		mgs.backendApplier.EnqueueBackendOp(galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uuid.String(),
 			GalleryElementName: input.ID,
 			Galleries:          mgs.galleries,
@@ -266,6 +277,7 @@ func (mgs *BackendEndpointService) DeleteBackendEndpoint() echo.HandlerFunc {
 		// deletion ran under an empty ID and StatusURL pointed at a job that
 		// could never have a status.
 		mgs.backendApplier.EnqueueBackendOp(galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uuid.String(),
 			Delete:             true,
 			GalleryElementName: backendName,
@@ -374,6 +386,7 @@ func (mgs *BackendEndpointService) UpgradeBackendEndpoint() echo.HandlerFunc {
 		}
 
 		mgs.backendApplier.EnqueueBackendOp(galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uuid.String(),
 			GalleryElementName: backendName,
 			Galleries:          mgs.galleries,

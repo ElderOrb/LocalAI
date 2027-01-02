@@ -14,7 +14,8 @@ fields, duplicate keys, trailing values, and nesting beyond 64 levels.
 See `tests/addons/fixtures/contracts` for service-only, headless service/tool,
 page/navigation, chat-action-only, and incompatible-host fixtures.
 
-The required fields are `schemaVersion` (1), `id`, `version`, `executable`, `os`,
+The required fields are `schemaVersion` (1), `id`, `version`, `executable` (not for a
+[theme add-on]({{% relref "/addons/theme-addons" %}}), which has `kind: "theme"` and none), `os`,
 `arch`, `host`, `api`, `protocol`, `dataFormat`, and `capabilities`. The optional
 `osSettings` block holds OS-specific runtime settings (see [OS settings](#os-settings)). Compatibility
 ranges are inclusive positive integer `{min,max}` pairs, not semver expressions.
@@ -79,7 +80,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 42. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 43. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -181,6 +182,12 @@ level**: one integer that counts the additive manifest features it understands.
 - Level 42 adds no manifest field. A host sends the `requester` field of the request
   envelope to an add-on that declares it. See
   [Who asked]({{% relref "/addons/contract-reference/owner-forwarding#who-asked-feature-level-42" %}}).
+- Level 43 adds no manifest field. A host sends the `language` field of the request
+  envelope to an add-on that declares it. See
+  [The language of the person]({{% relref "/addons/contract-reference/owner-forwarding#the-language-of-the-person-feature-level-43" %}}).
+- Level 44 adds the top-level `kind` (only `"theme"`) and `capabilities.theme`. A theme
+  add-on has no `executable`, the platform `any`, and no other capability. See
+  [Theme add-ons]({{% relref "/addons/theme-addons" %}}).
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`. The host access preview and the upload of a file answer

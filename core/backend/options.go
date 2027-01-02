@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/promptcache"
 	"github.com/mudler/LocalAI/core/trace"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -326,6 +327,9 @@ func EffectiveContextSize(c config.ModelConfig) int {
 //
 // Clients read this through /v1/models/capabilities to budget a request, so it
 // must be the per-request limit, not the size of the whole KV cache.
+//
+// Zero means unknown (a proxied model without context_size): callers must not
+// limit or refuse a request on it.
 func EffectiveRequestContextSize(c config.ModelConfig) int {
 	// A chain answers from any target, so a request must fit the smallest.
 	if targets := c.ChainTargets(); len(targets) > 0 {
@@ -334,11 +338,15 @@ func EffectiveRequestContextSize(c config.ModelConfig) int {
 			if t.ContextSize == nil {
 				t.ContextSize = c.ContextSize
 			}
-			if n := EffectiveRequestContextSize(t); smallest == 0 || n < smallest {
+			// A target of unknown window cannot bound the chain.
+			if n := EffectiveRequestContextSize(t); n > 0 && (smallest == 0 || n < smallest) {
 				smallest = n
 			}
 		}
 		return smallest
+	}
+	if c.ContextWindowUnknown() {
+		return 0
 	}
 	ctx := EffectiveContextSize(c)
 	parallel, unified := 1, true
@@ -696,17 +704,6 @@ func LoadOptionsFinalizer(configs ModelConfigGetter) func(ctx context.Context, m
 	}
 }
 
-// hideOutputFor hides the output of the model's backend from the server's
-// log and the backend logs while a request that may not keep content runs
-// (see model.ModelLoader.HideBackendOutput). The release is a no-op for any
-// other request.
-func hideOutputFor(ctx context.Context, loader *model.ModelLoader, c config.ModelConfig) (release func()) {
-	if loader == nil || privacy.Allows(ctx, privacy.StoreContent) {
-		return func() {}
-	}
-	return loader.HideBackendOutput(c.ModelID())
-}
-
 // withRequestPrivacy drops every cache that would outlive a request that may
 // not keep content: the prompt cache file of the model goes, and the backend
 // is told with NoPromptCache (see backend.proto).
@@ -735,11 +732,33 @@ func withRequestPriority(ctx context.Context, opts *pb.PredictOptions) {
 // never decide whose cache a request reads. A request that may not keep
 // content still carries the salt: the backend keeps it in RAM only.
 func withPromptCacheSalt(ctx context.Context, opts *pb.PredictOptions, c config.ModelConfig, o *config.ApplicationConfig) {
+	opts.PromptCacheSalt = promptCacheSalt(ctx, c, o)
+}
+
+func promptCacheSalt(ctx context.Context, c config.ModelConfig, o *config.ApplicationConfig) string {
 	ns := promptcache.NamespaceFrom(ctx)
 	if o != nil && config.PromptCacheShared(c.Options, o.PromptCache) {
 		ns = promptcache.Shared
 	}
-	opts.PromptCacheSalt = promptcache.Salt(ns)
+	return promptcache.Salt(ns)
+}
+
+// withPromptCacheHint names the disk prompt cache entries of the request for
+// the distributed router, which asks the picked node to fetch them from the
+// cluster copy. There is no hint when the copy is off, for a model that is kept
+// out of it or has its disk tier off, and for a request that may not keep content. The prompt length is a
+// rough estimate, four bytes to a token: it only weighs a wait.
+func withPromptCacheHint(ctx context.Context, c config.ModelConfig, o *config.ApplicationConfig, prompt string) context.Context {
+	if o == nil || !o.PromptCache.Cluster || o.PromptCache.DiskDisabled ||
+		!config.UsesLlamaCppServingOptions(c.Backend) || !config.PromptCacheModelCluster(c.Options) ||
+		!config.PromptCacheModelDisk(c.Options) ||
+		!privacy.Allows(ctx, privacy.StoreContent) {
+		return ctx
+	}
+	return distributedhdr.WithPromptCacheHint(ctx, distributedhdr.PromptCacheHint{
+		NSID:         promptcache.NSID(promptCacheSalt(ctx, c, o)),
+		PromptTokens: int64(len(prompt) / 4),
+	})
 }
 
 func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions {

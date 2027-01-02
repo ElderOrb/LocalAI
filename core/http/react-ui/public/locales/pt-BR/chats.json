@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} instalado",
           "delete": "{{kind}} {{name}} removido",
-          "upgrade": "{{kind}} {{name}} atualizado"
+          "upgrade": "{{kind}} {{name}} atualizado",
+          "rollback": "{{kind}} {{name}}: voltou à versão anterior"
         },
         "failed": {
           "install": "{{kind}} {{name}}: falha na instalação",
           "delete": "{{kind}} {{name}}: falha na remoção",
-          "upgrade": "{{kind}} {{name}}: falha na atualização"
+          "upgrade": "{{kind}} {{name}}: falha na atualização",
+          "rollback": "{{kind}} {{name}}: falha ao voltar à versão anterior"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: instalação cancelada",
           "delete": "{{kind}} {{name}}: remoção cancelada",
-          "upgrade": "{{kind}} {{name}}: atualização cancelada"
+          "upgrade": "{{kind}} {{name}}: atualização cancelada",
+          "rollback": "{{kind}} {{name}}: volta cancelada"
         },
         "needsReview": {
           "install": "O complemento {{name}} precisa da sua revisão para ser instalado"
@@ -935,7 +938,7 @@
     "ops": {
       "needsAttention": "Precisa de atenção",
       "inProgress": "Em andamento",
-      "seeAll": "Ver toda a atividade",
+      "seeAll": "Ver todas as alterações",
       "waiting": "Aguardando",
       "node": "Nó {{current}} de {{total}}",
       "emptyTitle": "Nada em andamento",
@@ -944,7 +947,8 @@
         "installing": "Instalando {{name}}",
         "upgrading": "Atualizando {{name}}",
         "removing": "Removendo {{name}}",
-        "staging": "Transferindo {{name}}"
+        "staging": "Transferindo {{name}}",
+        "rollingBack": "Voltando {{name}} à versão anterior"
       },
       "failedTitle": {
         "installing": "Não foi possível instalar {{name}}",
@@ -957,7 +961,8 @@
         "installed": "{{name}} instalado",
         "upgraded": "{{name}} atualizado",
         "removed": "{{name}} removido",
-        "staged": "{{name}} transferido"
+        "staged": "{{name}} transferido",
+        "rolledBack": "{{name}} voltou à versão anterior"
       }
     },
     "chatsOff": "Os chats estão desativados",
@@ -966,7 +971,7 @@
     "runStarted": "Iniciada {{when}}",
     "viewProgress": "Ver o progresso",
     "seeRun": "Ver a rodada",
-    "openUpdates": "Abrir Atualizações",
+    "openUpdates": "Abrir Alterações",
     "updatesPending_one": "{{count}} atualização disponível",
     "updatesPending_other": "{{count}} atualizações disponíveis",
     "updatesNone": "Tudo está atualizado",
@@ -1061,7 +1066,6 @@
     }
   },
   "loops": {
-    "region": "Loops deste chat",
     "unit": {
       "seconds_one": "{{count}} segundo",
       "seconds_other": "{{count}} segundos",
@@ -1085,7 +1089,6 @@
       "cancel": "Cancelar"
     },
     "chip": {
-      "name": "Loop",
       "every": "a cada {{every}}",
       "selfPaced": "no ritmo do modelo",
       "run_one": "execução {{count}}",
@@ -1126,12 +1129,8 @@
       "stopped_other": "{{count}} loops parados."
     },
     "wait": {
-      "name": "Aguardando",
       "kind": "Espera",
-      "pending": "Aguarda o seu sim",
       "paused": "Espera pausada",
-      "stop": "Parar espera",
-      "details": "Detalhes da espera",
       "watching": "Vigia {{source}}",
       "until": "Até {{condition}}",
       "notChecked": "Ainda não verificado",
@@ -1142,7 +1141,9 @@
       "outcome": {
         "unchanged": "sem mudança",
         "changed": "mudou",
-        "error": "falhou"
+        "error": "falhou",
+        "baseline": "referência registrada",
+        "not_yet": "ainda não"
       },
       "ago": "há {{span}}",
       "justNow": "agora mesmo",
@@ -1166,12 +1167,14 @@
         "failing_other": "Parada: a fonte falhou {{count}} vezes seguidas",
         "timedOut": "Tempo esgotado, a condição não foi atendida",
         "stopped": "Espera parada",
-        "jobGone": "Interrompida: o job sumiu junto com o nó dele"
+        "jobGone": "Interrompida: o job sumiu junto com o nó dele",
+        "notMet": "Encerrada: a condição não foi atendida"
       },
       "waking": {
         "met": "A condição foi atendida. Perguntando ao modelo o que fazer.",
         "failing": "A fonte falhou. Perguntando ao modelo o que fazer.",
-        "timedOut": "Tempo esgotado, a condição não foi atendida. Perguntando ao modelo o que fazer."
+        "timedOut": "Tempo esgotado, a condição não foi atendida. Perguntando ao modelo o que fazer.",
+        "notMet": "A condição não foi atendida. Perguntando ao modelo o que fazer."
       },
       "phase": {
         "waiting": "aguardando",
@@ -1184,25 +1187,13 @@
         "condition_met": "condição atendida",
         "source_failing": "fonte falhou",
         "timed_out": "tempo esgotado",
-        "stopped": "parada"
+        "stopped": "parada",
+        "condition_not_met": "condição não atendida"
       },
-      "group": {
-        "collapse": "Ocultar as esperas",
-        "deadline": "Próximo prazo {{time}} ({{when}})",
-        "expand": "Mostrar as esperas",
-        "lastCheck": "Última verificação {{ago}}",
-        "paused_one": "{{count}} em pausa",
-        "paused_other": "{{count}} em pausa",
-        "stopAll": "Parar todas",
-        "title_one": "{{count}} espera",
-        "title_other": "{{count}} esperas"
-      }
+      "progress": "{{matched}} de {{total}} concluídos"
     },
     "job": {
       "stop": "Parar",
-      "details": "Detalhes do job",
-      "done_one": "{{count}} job encerrado",
-      "done_other": "{{count}} jobs encerrados",
       "runTime": "em execução há {{span}}",
       "ranFor": "durou {{span}}",
       "lastOutput": "última saída há {{ago}}",
@@ -1237,6 +1228,45 @@
         "shutdown": "Encerrado: o servidor parou",
         "start_failed": "Não foi possível iniciar"
       }
+    },
+    "tray": {
+      "region": "Atividade neste chat",
+      "active": "Em andamento",
+      "done": "Concluído",
+      "count_one": "{{count}} tarefa",
+      "count_other": "{{count}} tarefas",
+      "attention_one": "{{count}} para ver",
+      "attention_other": "{{count}} para ver",
+      "next": "próxima verificação {{when}}",
+      "soon": "a próxima {{when}}",
+      "earlier_one": "{{count}} verificação anterior",
+      "earlier_other": "{{count}} verificações anteriores",
+      "finished_one": "{{count}} concluída",
+      "finished_other": "{{count}} concluídas",
+      "stopWaits": "Parar todas as esperas",
+      "clear": "Limpar tudo",
+      "data": "Dados completos",
+      "waitedFor": "Esperava: {{reason}}",
+      "again": "esperando de novo desde {{time}}",
+      "name": {
+        "tool": "Esperando uma mudança",
+        "url": "Observando uma página web",
+        "script": "Esperando um comando",
+        "job": "Esperando um job em segundo plano",
+        "agent": "Esperando um subagente"
+      },
+      "until": {
+        "change": "Até a saída mudar",
+        "match": "Até a saída corresponder a {{pattern}}",
+        "equals": "Até {{field}} ser {{value}}",
+        "exitZero": "Até o comando dar certo",
+        "jobExit": "Até o job terminar",
+        "jobStall": "Até o job não escrever nada por {{span}}",
+        "agentExit": "Até o subagente terminar",
+        "agentStall": "Até o subagente ficar {{span}} sem avançar",
+        "all": "Até todos os itens terem {{field}}: {{value}}",
+        "allSelected": "Até todos os itens selecionados terem {{field}}: {{value}}"
+      }
     }
   },
   "changes": {
@@ -1248,6 +1278,7 @@
       "profile": "Perfil",
       "skill": "Skill",
       "page": "Página",
+      "page_grant": "Acesso da página",
       "dashboard": "Painel",
       "knowledge": "Conhecimento",
       "voice_profile": "Perfil de voz",
@@ -1407,6 +1438,27 @@
         "still": "As configurações próprias de {{addon}} ainda podem enviar para lá ou para outro lugar.",
         "stillDefault": "{{bots}} é uma conexão padrão de {{addon}} e continua recebendo as mensagens. As configurações próprias ainda podem enviar para lá ou para outro lugar."
       }
+    },
+    "pageGrant": {
+      "label": "Acesso a publicar para uma página",
+      "page": "Página",
+      "what": "Uso",
+      "runsAs": "Roda como",
+      "runsAsYou": "Você: as chamadas usam a sua conta e a sua cota",
+      "limits": "Limites por pessoa",
+      "limitsValue": "{{rate}} chamadas por minuto, {{tokens}} tokens por dia",
+      "limitsDefault": "Os limites que a página declara",
+      "kind": {
+        "model": "Modelo",
+        "agent": "Agente"
+      },
+      "warn": "Quem puder abrir esta página pode usar isto como você, dentro destes limites, até você revogar.",
+      "sharedAgent": "Este é um agente compartilhado: todas as pessoas que usam a página falam com o mesmo agente e compartilham o contexto dele.",
+      "help": "Vale só para esta versão da página. Uma mudança na página precisa de nova confirmação. Você pode revogar nas configurações de acesso à IA da página ou com Desfazer.",
+      "confirm": "Publicar",
+      "unread": "Não é possível ler este acesso. Não confirme.",
+      "direct": "Qualquer pessoa conectada que possa abrir a página pode chamá-lo diretamente, dentro desses limites.",
+      "agentTools": "O agente roda com suas próprias ferramentas e skills e com o seu acesso, para todos que usam a página."
     }
   },
   "proposalsPage": {
@@ -1900,6 +1952,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Executar nesta máquina",
+    "offNote": "Os comandos deste chat são executados no sandbox.",
+    "onNote": "Os comandos deste chat são executados diretamente nesta máquina.",
+    "warning": "Sem isolamento. Os comandos podem ler o que o LocalAI pode ler e acessar sua rede. Afeta apenas este chat.",
+    "asks": "Cada comando aguarda o seu sim.",
+    "inactive": "O servidor não pode fazer isso para este chat agora, então os comandos dele continuam sendo executados no sandbox.",
+    "notAllowed": "Somente um administrador pode ativar isto, e somente quando o servidor executa comandos nesta máquina.",
+    "adminError": "Somente um administrador pode executar os comandos de um chat nesta máquina.",
+    "offError": "Este servidor não executa comandos nesta máquina.",
+    "noSandboxError": "Nenhum sandbox está instalado, então não há nada a contornar.",
+    "chatError": "Este chat não pode executar comandos nesta máquina.",
+    "saveError": "Não foi possível salvar a escolha."
+  },
   "harness": {
     "title": "A janela de contexto deste modelo é pequena demais para o chat",
     "admin": {
@@ -2205,13 +2271,64 @@
   "pending": {
     "header_one": "1 mensagem aguardando",
     "header_other": "{{count}} mensagens aguardando",
-    "note": "Elas chegam ao modelo juntas, em ordem, no próximo passo dele.",
-    "afterStop": "Você parou o turno. Estas mensagens estão aguardando você.",
-    "afterFailure": "O turno terminou antecipadamente. Estas mensagens estão aguardando você.",
+    "label": "Mensagens na fila",
+    "next_one": "Na fila · entra no próximo passo",
+    "next_other": "{{count}} na fila · entram juntas no próximo passo",
+    "loading_one": "Na fila · entra quando o modelo estiver em execução",
+    "loading_other": "{{count}} na fila · entram juntas quando o modelo estiver em execução",
+    "held": "A mensagem em edição, e o que vem depois dela, espera a edição terminar",
+    "stopped_one": "Em espera: você parou o turno",
+    "stopped_other": "{{count}} em espera: você parou o turno",
+    "failed_one": "Em espera: o último turno falhou",
+    "failed_other": "{{count}} em espera: o último turno falhou",
+    "lapsed_one": "Em espera: nenhuma execução livre deste agente em {{minutes}} minutos",
+    "lapsed_other": "{{count}} em espera: nenhuma execução livre deste agente em {{minutes}} minutos",
+    "idle_one": "Em espera",
+    "idle_other": "{{count}} em espera",
+    "also_one": "Uma nova mensagem também a envia.",
+    "also_other": "Uma nova mensagem também as envia.",
+    "earlier_one": "1 mensagem anterior",
+    "earlier_other": "{{count}} mensagens anteriores",
+    "showAll": "Mostrar tudo",
+    "showLess": "Mostrar menos",
     "edit": "Editar",
-    "cancel": "Cancelar",
+    "editLabel": "Editar a mensagem na fila",
+    "remove": "Remover",
+    "removeAll": "Remover todas",
+    "removeAllTitle": "Remover {{count}} mensagens da fila?",
+    "removeAllText": "O modelo não as leu. Não será possível recuperá-las.",
     "save": "Salvar",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "keys": "Enter salva, Shift+Enter adiciona uma linha.",
+    "filesStay": "Os arquivos ficam com a mensagem.",
+    "elsewhere": "Em edição em outra janela",
+    "elsewhereError": "Outra janela está editando esta mensagem. Seu texto continua aqui; salve-o quando essa edição terminar.",
+    "saveFailed": "Não foi salvo: {{message}}",
+    "taken": {
+      "boxed": "O modelo pegou esta mensagem enquanto você a editava. Sua versão está abaixo, pronta para enviar.",
+      "kept": "O modelo pegou esta mensagem enquanto você a editava. Sua versão não foi enviada:",
+      "same": "O modelo pegou esta mensagem antes de você alterá-la."
+    },
+    "removed": {
+      "boxed": "Esta mensagem foi removida enquanto você a editava. Sua versão está abaixo, pronta para enviar.",
+      "kept": "Esta mensagem foi removida enquanto você a editava. Sua versão não foi enviada:",
+      "same": "Esta mensagem foi removida."
+    },
+    "filesWent": "Os arquivos dela foram com a primeira versão.",
+    "addToBox": "Adicionar à caixa de mensagem",
+    "jump_one": "1 na fila",
+    "jump_other": "{{count}} na fila",
+    "jumpHold_one": "1 em espera",
+    "jumpHold_other": "{{count}} em espera",
+    "placeholder": "Escreva mais, ou envie o que está esperando.",
+    "line": {
+      "next": "Próxima da fila desde {{since}}",
+      "place": "Número {{place}} na fila desde {{since}}",
+      "agent": "{{going}} de {{limit}} execuções deste agente estão ativas",
+      "server": "{{going}} de {{limit}} execuções de agentes neste servidor estão ativas",
+      "stop": "Parar de esperar",
+      "placeholder": "Sua mensagem está na fila. Você ainda pode escrever."
+    }
   },
   "status": {
     "working": "Trabalhando…",

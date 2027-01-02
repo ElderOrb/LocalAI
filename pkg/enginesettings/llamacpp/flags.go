@@ -288,6 +288,11 @@ var flags = []es.Flag{
 		Doc: "Let all users share the disk prompt cache of this model. Turn on only when every user may see the prompts of the others.",
 	},
 	{
+		Key: "prompt_cache_disk_cluster", Target: es.TargetOption, Path: "options", Option: "prompt_cache_disk_cluster",
+		Type: es.TypeBool, Default: "the server setting (off)", Group: GroupMemory, LocalAIOnly: true,
+		Doc: "In distributed mode, copy the disk prompt cache of this model to the central store when the server does so. Off keeps the entries on the node.",
+	},
+	{
 		Key: "prompt_cache_disk_low_free_mib", Target: es.TargetOption, Path: "options", Option: "prompt_cache_disk_low_free_mib",
 		Type: es.TypeInt, Min: es.F64(0), Default: "the server setting (0)", Group: GroupMemory, LocalAIOnly: true,
 		Doc: "Free disk, in MiB, under which the disk prompt cache stops writing and shrinks. 0: 15% of the disk, between 10 GiB and 50 GiB.",
@@ -335,6 +340,11 @@ var flags = []es.Flag{
 		Key: "swa_full", Target: es.TargetOption, Path: "options", Option: "swa_full",
 		CLI: []string{"--swa-full"}, Type: es.TypeBool, Default: "false", Group: GroupAdvanced,
 		Doc: "Keep the whole context in the sliding-window layers too. Uses much more memory; helps prompt cache reuse.",
+	},
+	{
+		Key: "act_type", Target: es.TargetOption, Path: "options", Option: "act_type",
+		CLI: []string{"--act-type"}, Type: es.TypeEnum, Enum: []string{"f32", "bf16"}, Default: "f32", Group: GroupAdvanced,
+		Doc: "Data type of the activations. bf16 is used only where the model and the devices support it, else f32.",
 	},
 	{
 		Key: "fit_target", Target: es.TargetOption, Path: "options", Option: "fit_params_target",
@@ -520,7 +530,7 @@ var flags = []es.Flag{
 		Key: "spec_vocab_trim", Target: es.TargetOption, Path: "options", Option: "spec_vocab_trim",
 		Type: es.TypeEnum, Enum: []string{"auto", "off", "16384", "32768", "49152", "65536"}, Default: "auto", Group: GroupSpeculative, LocalAIOnly: true,
 		Doc: "How many token ids the MTP head scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which on a model with a vocabulary of about 250,000 tokens is the largest weight a drafting step reads. " +
-			"A shortlist of the most common ids makes the step cheaper. The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. " +
+			"A shortlist of the most common ids makes the step cheaper. The model still checks every drafted token over the whole vocabulary, so mainly how many drafts are accepted changes. The text is the same as without the shortlist, apart from small numeric differences between batched and single-row steps, which can change a few tokens where two tokens are almost equally likely. It is exactly the same only with localai_exact_verify on, which makes decoding slower. " +
 			"Auto (the default) picks the size from the vocabulary and keeps whichever of the shortlist and the full head is faster on the running server. " +
 			"Off scores the whole vocabulary. A number is the size of the shortlist. " +
 			"Also takes a number not in this list, or the path of a file of token ids (a JSON array, or one id per line), in the model options.",

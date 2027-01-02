@@ -43,6 +43,9 @@ var instanceSettingReasons = map[string]string{
 	"prefer_development_backends":       "read once at the start of the process by its backend resolver",
 	"debug":                             "the log level of this process",
 	"enable_backend_logging":            "captures the output of the backends this process starts",
+	"backend_logs_persist":              "stores the output of the backends this process starts on this host's disk",
+	"backend_logs_max_size_mb":          "the size of a store on this host's disk",
+	"backend_logs_retention_days":       "the age limit of a store on this host's disk",
 	"enable_tracing":                    "each frontend keeps its own in-memory trace buffer",
 	"tracing_max_items":                 "the size of this frontend's trace buffer",
 	"tracing_max_body_bytes":            "the size of this frontend's trace buffer",
@@ -63,7 +66,7 @@ var clusterSettingKeys = []string{
 	// Who may call the API, and from which origins.
 	"api_keys", "cors", "csrf", "cors_allow_origins",
 	// Model sources and defaults.
-	"official_libraries", "auto_upgrade_backends", "auto_upgrade_addons",
+	"official_libraries", "auto_upgrade_backends", "auto_upgrade_addons", "keep_previous_versions",
 	"galleries", "backend_galleries", "autoload_galleries", "autoload_backend_galleries",
 	"context_size", "f16", "open_responses_store_ttl",
 	"distributed_disk_headroom_check", "local_inference", "pii_default_detectors",
@@ -94,7 +97,7 @@ var clusterSettingKeys = []string{
 	"chats_work_folder", "chats_index_files", "chats_index_max_text_bytes",
 	"chats_extract_max_bytes", "chats_extract_max_entries", "chats_extract_7z_rar",
 	"chats_suggestions", "shared_pages_enabled", "user_page_shares_enabled", "home_page_area_enabled",
-	"chats_host_exec", "chats_tool_providers",
+	"chats_host_exec", "chats_tool_providers", "mcp_stdio",
 	// P2P: whether every frontend runs a host, and how it is found. Each
 	// frontend still has its own identity and host.
 	"p2p_mode", "p2p_public_dht", "p2p_bootstrap_peers",
@@ -263,6 +266,10 @@ var securityRank = map[string]func(RuntimeSettings) int{
 	// ask in both cases, and looser than off in one.
 	"chats_host_exec": func(s RuntimeSettings) int {
 		return map[string]int{"on": 0, "ask": 1, "": 2, "off": 3}[*s.ChatsHostExec]
+	},
+	// Empty is admin with accounts and on without: between on and admin.
+	"mcp_stdio": func(s RuntimeSettings) int {
+		return map[string]int{"on": 0, "": 1, "admin": 2, "off": 3}[*s.MCPStdio]
 	},
 	"chats_egress_ceiling":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressCeiling) },
 	"chats_egress_default":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressDefault) },

@@ -134,6 +134,18 @@ var _ = Describe("ConfigService", func() {
 	})
 
 	Describe("PatchConfig", func() {
+		It("tells the loader's change listeners about the edit", func() {
+			writeModelYAML(svc, dir, "qwen", map[string]any{"backend": "llama-cpp"})
+			var seen []bool
+			svc.Loader.AddOnChange(func() {
+				cfg, ok := svc.Loader.GetModelConfig("qwen")
+				seen = append(seen, ok && cfg.IsPinned())
+			})
+			_, err := svc.PatchConfig(ctx, "qwen", map[string]any{"pinned": true})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(seen).To(ContainElement(true))
+		})
+
 		It("rejects a patched name change before mutating any state", func() {
 			lifecycle := &fakeRevisionLifecycle{}
 			svc.Lifecycle = lifecycle
@@ -335,6 +347,25 @@ var _ = Describe("ConfigService", func() {
 	})
 
 	Describe("EditYAML", func() {
+		It("refuses a stdio MCP server when mcp_stdio is off, and still saves a remote one", func() {
+			writeModelYAML(svc, dir, "qwen", map[string]any{"backend": "llama-cpp", "context_size": 4096})
+			svc.AppConfig.SetMCPStdio(config.MCPStdioOff)
+
+			stdio := []byte("name: qwen\nbackend: llama-cpp\nmcp:\n  stdio: |\n    mcpServers:\n      tool:\n        command: echo\n")
+			_, err := svc.EditYAML(ctx, "qwen", stdio)
+			Expect(err).To(MatchError(ErrInvalidConfig))
+			Expect(err.Error()).To(ContainSubstring("mcp_stdio is off"))
+			Expect(readMap(filepath.Join(dir, "qwen.yaml"))).NotTo(HaveKey("mcp"))
+
+			remote := []byte("name: qwen\nbackend: llama-cpp\nmcp:\n  remote: |\n    mcpServers:\n      site:\n        url: https://example.com/mcp\n")
+			_, err = svc.EditYAML(ctx, "qwen", remote)
+			Expect(err).NotTo(HaveOccurred())
+
+			svc.AppConfig.SetMCPStdio(config.MCPStdioAdmin)
+			_, err = svc.EditYAML(ctx, "qwen", stdio)
+			Expect(err).NotTo(HaveOccurred())
+		})
+
 		It("does not publish an in-place revision when preload preparation fails", func() {
 			materializer := &failingConfigMaterializer{err: errors.New("artifact unavailable")}
 			svc.Loader = config.NewModelConfigLoader(dir, config.WithArtifactMaterializer(materializer))

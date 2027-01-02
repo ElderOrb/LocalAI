@@ -236,7 +236,7 @@ nothing is deleted.
 A delete is a job in the same queue as installs and upgrades. When the model
 operations that run now take every slot (a long download, for example), the
 delete waits for them, and the files stay on disk until it runs. The page then
-says that the delete is queued, not that the model was deleted, and **Activity**
+says that the delete is queued, not that the model was deleted, and **Admin → Changes**
 shows the queued delete until it ends. A delete that fails shows its error.
 
 ## LFM2.5-24B-A2B
@@ -676,7 +676,7 @@ LocalAI lists the library as a default model source, `official-models`, next to 
 local-ai library remove official-models
 ```
 
-The gallery named `localai` keeps its own index. A source you add with `local-ai library add` is added to the defaults. If the library cannot be fetched or read, listing the models fails with an error; LocalAI does not fall back to the gallery, so the problem is never silent. Entries of another kind are skipped. The shipped `official-models` library has no mirrors, and the library has no signature policy of its own. A source you add can list mirrors (see below). The sha256 of each model file is still checked on install.
+The gallery named `localai` keeps its own index. A source you add with `local-ai library add` is added to the defaults. If the library cannot be fetched or read, listing the models fails with an error; LocalAI does not fall back to the gallery, so the problem is never silent. Entries of another kind are skipped. The library has no signature policy of its own. LocalAI reads it from the index mirror, `https://index.localai.io/model-library`, first and from GitHub (`raw.githubusercontent.com`) second. The mirror serves the same file, byte for byte. If the mirror is down, or answers with something that is not a list of entries (an error page, an empty file), LocalAI reads GitHub; if both fail, it uses the last copy it fetched. Only the two shipped libraries get this order. A source you add, or an official source whose URL you changed, is read from its own URL and its own mirrors only, as before. A source you add can list mirrors (see below). The sha256 of each model file is still checked on install.
 
 ### Edit the library, generate the gallery
 
@@ -1079,7 +1079,7 @@ installation. Their operation progresses through these phases:
 resolving -> downloading -> verifying -> committing -> persisting
 ```
 
-The **Activity** tab of the notification panel, the [Activity]({{% relref "/administration/activity" %}})
+The **Activity** tab of the notification panel, the [Changes]({{% relref "/administration/activity" %}})
 page and `GET /api/operations` expose `currentBytes` and `totalBytes` as raw
 transport bytes. Cancelling an active download leaves its partial files in
 place so a retry can resume. A verification failure never

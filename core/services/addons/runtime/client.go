@@ -167,7 +167,11 @@ func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
 	e.Request.Privacy = ""
 	e.Request.AgentLimit = nil
 	e.Request.Requester = nil
+	e.Request.Language = ""
 	e.Request.IdempotencyKey = ""
+	if l := contract.LanguageFrom(ctx); l != "" && c.featureLevel >= contract.LanguageFeatureLevel {
+		e.Request.Language = l
+	}
 	if k := contract.IdempotencyKeyFrom(ctx); k != "" && c.featureLevel >= contract.ActionsFeatureLevel && contract.ValidIdempotencyKey(k) {
 		e.Request.IdempotencyKey = k
 	}
@@ -321,9 +325,9 @@ func decode(body io.Reader, max int64, out any) error {
 	}
 	return nil
 }
+
+// health asks the process once whether it serves r. The caller bounds ctx.
 func (c *Client) health(ctx context.Context, r Registration) error {
-	ctx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
-	defer cancel()
 	resp, e := c.send(ctx, "/health", struct{}{})
 	if e != nil {
 		return e

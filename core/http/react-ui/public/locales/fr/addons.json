@@ -55,6 +55,10 @@
     "confirm": "Confirmer",
     "cancel": "Annuler",
     "close": "Fermer",
+    "done": {
+      "applied": "Terminé. La modification a été appliquée.",
+      "cancelled": "La modification a été annulée."
+    },
     "states": {
       "pending": "En attente de votre décision",
       "applied": "Appliquée",
@@ -201,7 +205,7 @@
     "busy": "Le serveur de modules est occupé et n'a pas répondu à temps. Réessayez dans un instant.",
     "needsNewerHost": "Cet add-on nécessite une version plus récente de LocalAI. Mettez LocalAI à jour, puis réessayez. Rien n'a été installé.",
     "requiredByDeployment": "Ce serveur exige ce module complémentaire. Rien n'a été modifié.",
-    "identityChanged": "Ce fichier vient d'une autre bibliothèque, d'un autre canal ou d'un autre signataire que l'extension installée ou qui a des données sur ce serveur. Désinstallez-la et supprimez d'abord ses données.",
+    "identityChanged": "Ce build vient d'une autre bibliothèque, d'un autre canal ou d'un autre signataire que le module installé ou qui a des données sur ce serveur. Désinstallez le module, puis supprimez ses données sur la page Modules, sous « Modules désinstallés avec des données ».",
     "incompatibleData": "Cette version ne peut pas lire les données que l'extension a sur ce serveur."
   },
   "installed": {
@@ -599,6 +603,16 @@
     "stopped": "J’ai arrêté les listeners de la source",
     "resume": "Reprendre les connecteurs"
   },
+  "retained": {
+    "title": "Modules désinstallés avec des données",
+    "lead": "Le retrait d'un module conserve ses données, qui sont reprises lors d'une nouvelle installation. Tant que les données sont ici, un build d'une autre bibliothèque, d'un autre canal ou d'un autre signataire ne peut pas être installé.",
+    "data": "Données : {{size}}",
+    "backups": "Sauvegardes : {{count}} ({{size}})",
+    "copies": "Copies mises de côté : {{count}}",
+    "noData": "Les données sont supprimées : tout build de ce module peut être installé. Ce qui est indiqué ici est encore conservé.",
+    "delete": "Supprimer les données…",
+    "deleteNamed": "Supprimer les données de {{name}}…"
+  },
   "recovery": {
     "title": "Récupération des données",
     "loading": "Lecture de l'état de récupération",
@@ -829,11 +843,11 @@
     },
     "waitingService": "Le service des modules démarre. LocalAI redemande l'état de la mise à jour dans {{seconds}} s.",
     "checkAgain": "Vérifier maintenant",
-    "open": "Ouvrir les mises à jour",
+    "open": "Ouvrir Modifications",
     "cancelledNote": "La mise à jour de {{name}} a été annulée. La version {{version}} continue de fonctionner.",
     "cancelling": "Annulation…",
-    "openCount_one": "Ouvrir les mises à jour, {{count}} disponible",
-    "openCount_other": "Ouvrir les mises à jour, {{count}} disponibles",
+    "openCount_one": "Ouvrir Modifications, {{count}} mise à jour disponible",
+    "openCount_other": "Ouvrir Modifications, {{count}} mises à jour disponibles",
     "checkNowShort": "Vérifier maintenant"
   },
   "install": {
@@ -931,9 +945,10 @@
   "attention": {
     "label": "À traiter",
     "failedTitle": "{{name}} s’est arrêté.",
-    "failedRestarts_one": "Son démarrage a échoué {{count}} fois de suite.",
-    "failedRestarts_other": "Son démarrage a échoué {{count}} fois de suite.",
-    "failedOnce": "Il n’a pas démarré.",
+    "failedRestarts_one": "Il s’est arrêté ou n’a pas démarré {{count}} fois de suite. LocalAI continue d’essayer de le démarrer.",
+    "failedRestarts_other": "Il s’est arrêté ou n’a pas démarré {{count}} fois de suite. LocalAI continue d’essayer de le démarrer.",
+    "failedOnce": "Il s’est arrêté ou n’a pas démarré.",
+    "retry": "Réessayer",
     "toolsOff_one": "Son outil de chat ({{count}}) est désactivé jusqu’à ce qu’il redémarre.",
     "toolsOff_other": "Ses {{count}} outils de chat sont désactivés jusqu’à ce qu’il redémarre.",
     "pageOff": "Sa page n’est pas disponible jusqu’à ce qu’il redémarre.",
@@ -947,7 +962,7 @@
     "count_other": "{{count}} demandent votre attention",
     "reviewAll": "Tout examiner",
     "hide": "Masquer la liste",
-    "sumFailed": "{{name}} n’a pas démarré",
+    "sumFailed": "{{name}} n’est pas en cours d’exécution",
     "sumSetup": "{{name}} est à configurer"
   },
   "meta": {
@@ -1239,6 +1254,8 @@
     "unsignedTitle": "Fichier local, non signé",
     "unsignedNotice": "Personne ne signe ce fichier, donc LocalAI ne peut pas savoir qui l’a créé. Ne l’installez que si vous faites confiance à son origine.",
     "unsignedControlAck": "Je fais confiance à ce fichier et je veux lui donner ce contrôle.",
+    "unsignedThemeAck": "Je fais confiance à ce fichier et je veux ajouter ce thème.",
+    "unsignedThemeNotice": "Rien ne signe ce fichier, LocalAI ne peut donc pas savoir qui l’a créé. C’est un thème : il n’exécute aucun code, mais il change les couleurs de l’interface pour toute personne qui le choisit.",
     "unsignedControlNotice": "Rien ne signe ce fichier, LocalAI ne peut donc pas savoir qui l’a créé. Il demande le contrôle de cette instance, y compris ses identifiants de téléchargement.",
     "unsignedShort": "Fichier local, non signé",
     "badge": "Fichier local, non signé",

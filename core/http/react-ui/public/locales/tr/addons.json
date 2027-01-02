@@ -55,6 +55,10 @@
     "confirm": "Onayla",
     "cancel": "İptal",
     "close": "Kapat",
+    "done": {
+      "applied": "Tamam. Değişiklik uygulandı.",
+      "cancelled": "Değişiklik iptal edildi."
+    },
     "states": {
       "pending": "Kararın bekleniyor",
       "applied": "Uygulandı",
@@ -198,7 +202,7 @@
     "busy": "Eklenti sunucusu meşgul ve zamanında yanıt vermedi. Biraz sonra yeniden dene.",
     "needsNewerHost": "Bu eklenti daha yeni bir LocalAI gerektiriyor. LocalAI'yi güncelle, ardından yeniden dene. Hiçbir şey kurulmadı.",
     "requiredByDeployment": "Bu sunucu bu eklentiyi zorunlu tutuyor. Hiçbir şey değiştirilmedi.",
-    "identityChanged": "Bu dosya, bu sunucuda kurulu olan veya verisi bulunan eklentiden farklı bir kitaplık, kanal veya imzalayandan geliyor. Önce eklentiyi kaldırın ve verilerini silin.",
+    "identityChanged": "Bu derleme, bu sunucuda kurulu olan veya verisi bulunan eklentiden farklı bir kitaplık, kanal veya imzalayandan geliyor. Eklentiyi kaldırın, ardından Eklentiler sayfasında “Verisi olan kaldırılmış eklentiler” altında verisini silin.",
     "incompatibleData": "Bu sürüm, eklentinin bu sunucudaki verilerini okuyamıyor."
   },
   "installed": {
@@ -595,6 +599,16 @@
     "stopped": "Kaynak dinleyicileri durdurdum",
     "resume": "Bağlayıcıları sürdür"
   },
+  "retained": {
+    "title": "Verisi olan kaldırılmış eklentiler",
+    "lead": "Bir eklentiyi kaldırmak verisini saklar; yeniden kurarsan veri kullanılmaya devam eder. Veri burada olduğu sürece başka bir kitaplıktan, kanaldan veya imzalayandan gelen bir derleme kurulamaz.",
+    "data": "Veri: {{size}}",
+    "backups": "Yedekler: {{count}} ({{size}})",
+    "copies": "Kenara ayrılan kopyalar: {{count}}",
+    "noData": "Veri silindi, bu yüzden bu eklentinin her derlemesi kurulabilir. Burada listelenenler hâlâ saklanıyor.",
+    "delete": "Veriyi sil…",
+    "deleteNamed": "{{name}} verisini sil…"
+  },
   "recovery": {
     "title": "Veri kurtarma",
     "loading": "Kurtarma durumu okunuyor",
@@ -825,11 +839,11 @@
     },
     "waitingService": "Eklenti hizmeti başlıyor. LocalAI güncellemeyi {{seconds}} sn sonra yeniden sorar.",
     "checkAgain": "Şimdi kontrol et",
-    "open": "Güncellemeleri aç",
+    "open": "Değişiklikler’i aç",
     "cancelledNote": "{{name}} güncellemesi iptal edildi. {{version}} sürümü çalışmaya devam ediyor.",
     "cancelling": "İptal ediliyor…",
-    "openCount_one": "Güncellemeleri aç, {{count}} var",
-    "openCount_other": "Güncellemeleri aç, {{count}} var",
+    "openCount_one": "Değişiklikler’i aç, {{count}} güncelleme var",
+    "openCount_other": "Değişiklikler’i aç, {{count}} güncelleme var",
     "checkNowShort": "Şimdi denetle"
   },
   "install": {
@@ -927,9 +941,10 @@
   "attention": {
     "label": "Dikkat gerektiriyor",
     "failedTitle": "{{name}} durdu.",
-    "failedRestarts_one": "Üst üste {{count}} kez başlatılamadı.",
-    "failedRestarts_other": "Üst üste {{count}} kez başlatılamadı.",
-    "failedOnce": "Başlamadı.",
+    "failedRestarts_one": "Üst üste {{count}} kez durdu veya başlatılamadı. LocalAI başlatmayı denemeye devam ediyor.",
+    "failedRestarts_other": "Üst üste {{count}} kez durdu veya başlatılamadı. LocalAI başlatmayı denemeye devam ediyor.",
+    "failedOnce": "Durdu veya başlamadı.",
+    "retry": "Yeniden dene",
     "toolsOff_one": "{{count}} sohbet aracı, eklenti yeniden çalışana kadar kapalı.",
     "toolsOff_other": "{{count}} sohbet aracı, eklenti yeniden çalışana kadar kapalı.",
     "pageOff": "Sayfası, eklenti yeniden çalışana kadar kullanılamaz.",
@@ -943,7 +958,7 @@
     "count_other": "{{count}} eklenti dikkatini bekliyor",
     "reviewAll": "Hepsini incele",
     "hide": "Listeyi gizle",
-    "sumFailed": "{{name}} başlatılamadı",
+    "sumFailed": "{{name}} çalışmıyor",
     "sumSetup": "{{name}} için kurulum gerekiyor"
   },
   "meta": {
@@ -1235,6 +1250,8 @@
     "unsignedTitle": "Yerel dosya, imzasız",
     "unsignedNotice": "Hiçbir şey bu dosyayı imzalamıyor, bu yüzden LocalAI kimin yaptığını söyleyemez. Yalnızca geldiği yere güveniyorsan kur.",
     "unsignedControlAck": "Bu dosyaya güveniyorum ve ona bu denetimi vermek istiyorum.",
+    "unsignedThemeAck": "Bu dosyaya güveniyorum ve bu temayı eklemek istiyorum.",
+    "unsignedThemeNotice": "Bu dosyayı hiçbir şey imzalamıyor, bu yüzden LocalAI onu kimin yaptığını bilemez. Bu bir temadır: kod çalıştırmaz, ancak onu seçen herkes için arayüzün renklerini değiştirir.",
     "unsignedControlNotice": "Bu dosyayı hiçbir şey imzalamıyor, bu yüzden LocalAI onu kimin yaptığını bilemez. Dosya, indirme kimlik bilgileri dahil bu örneğin denetimini istiyor.",
     "unsignedShort": "Yerel dosya, imzasız",
     "badge": "Yerel dosya, imzasız",

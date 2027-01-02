@@ -221,6 +221,19 @@ func SubjectNodePromptCacheUsage(nodeID string) string {
 	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".promptcache.usage"
 }
 
+// SubjectNodePromptCachePull asks a worker node to fetch cluster copies of
+// disk prompt cache entries (workerctl.PromptCachePullRequest).
+// Request-reply.
+func SubjectNodePromptCachePull(nodeID string) string {
+	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".promptcache.pull"
+}
+
+// SubjectNodeBackendPrevious acts on the previous build that a worker keeps of
+// a backend (workerctl.BackendPreviousRequest). Request-reply.
+func SubjectNodeBackendPrevious(nodeID string) string {
+	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".backend.previous"
+}
+
 // SubjectNodeReclaimStatus asks a worker node for its storage reclaim state
 // (workerctl.ReclaimStatusRequest). Request-reply.
 func SubjectNodeReclaimStatus(nodeID string) string {
@@ -307,6 +320,11 @@ const (
 	// that run a host reload theirs from the shared store at once instead of at
 	// the next periodic reload.
 	SubjectCacheInvalidateP2PPeers = "cache.invalidate.p2ppeers"
+	// SubjectPromptCacheStoreCheck asks every frontend to record which object
+	// store it uses for the cluster copy of the prompt cache. The frontend
+	// that turns the copy on broadcasts it (CacheInvalidateEvent), then reads
+	// the answers from the database.
+	SubjectPromptCacheStoreCheck = "cache.promptcache.storecheck"
 	// SubjectP2POwnerChanged is broadcast (CacheInvalidateEvent, Op claimed
 	// or released) when the frontend that runs a shared P2P identity
 	// changes.
@@ -318,7 +336,7 @@ const (
 // set was touched, do a full reload."
 type CacheInvalidateEvent struct {
 	Element        string `json:"element,omitempty"`
-	Op             string `json:"op,omitempty"` // "install" | "delete" | "upgrade"
+	Op             string `json:"op,omitempty"` // "install" | "delete" | "upgrade" | "rollback"
 	ConfigRevision string `json:"config_revision,omitempty"`
 }
 
